@@ -121,6 +121,8 @@ async function importLazyModule(name, path) {
             return await import("./version.js");
         case "maintainers":
             return await import("./maintainers.js");
+        case "wait":
+            return await import("./wait.js");
         case "doctor":
             return await import("./doctor.js");
         case "completion":

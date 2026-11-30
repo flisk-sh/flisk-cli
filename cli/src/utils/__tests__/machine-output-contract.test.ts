@@ -76,7 +76,8 @@ describe("machine output contract: every --json command emits the standard envel
   }
 
   function assertStandardEnvelope(stdout: string): MachineOutputEnvelope {
-    const lines = stdout.trim().split(/\r?\n/);
+    // Only the newline that ends the line may be dropped; blank lines around the JSON must fail.
+    const lines = stdout.replace(/\r?\n$/, "").split(/\r?\n/);
     expect(lines, "stdout must be a single compact JSON line").toHaveLength(1);
     const parsed = JSON.parse(lines[0] as string);
 
@@ -108,6 +109,8 @@ describe("machine output contract: every --json command emits the standard envel
     ["projects", ["projects", "--json"]],
     ["create --dry-run", ["create", "contract-app", "--dry-run", "--json"]],
     ["project --list", ["project", "--list", "--json"]],
+    ["wait", ["wait", "--json", "--timeout", "1"]],
+    ["tool list", ["tool", "list", "--json"]],
   ])(
     "command '%s' emits standard machine envelope with schemaVersion, data, errors in one compact line",
     (_, args) => {
