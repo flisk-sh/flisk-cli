@@ -33,8 +33,7 @@ describe("flisk projects --json", () => {
     const projectRoot = createProject(true);
     const result = runProjects(projectRoot, false);
     expect(result.status).toBe(0);
-    const lines = result.stdout.trim().split(/\r?\n/);
-    expect(lines).toHaveLength(1);
+    // parseEnvelope already asserts that stdout is exactly one JSON line.
     const envelope = parseEnvelope(result.stdout);
     expect(envelope.schemaVersion).toBe(1);
     expect(envelope.data.configured).toBe(true);
