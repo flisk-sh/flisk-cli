@@ -76,17 +76,9 @@ describe("machine output contract: every --json command emits the standard envel
   }
 
   function assertStandardEnvelope(stdout: string): MachineOutputEnvelope {
-    const text = stdout.trim();
-    // Parse the JSON envelope (handle either single line or multiline JSON like projects)
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      // Find the last JSON block/line
-      const lines = text.split(/\r?\n/).filter((l) => l.trim().startsWith("{"));
-      expect(lines.length).toBeGreaterThan(0);
-      parsed = JSON.parse(lines[lines.length - 1] as string);
-    }
+    const lines = stdout.trim().split(/\r?\n/);
+    expect(lines, "stdout must be a single compact JSON line").toHaveLength(1);
+    const parsed = JSON.parse(lines[0] as string);
 
     expect(isMachineOutputEnvelope(parsed)).toBe(true);
     const envelope = parsed as MachineOutputEnvelope;
@@ -101,18 +93,23 @@ describe("machine output contract: every --json command emits the standard envel
   }
 
   it.each([
-    ["projects", ["projects", "--json"]],
-    ["create --dry-run", ["create", "contract-app", "--dry-run", "--json"]],
-    ["project --list", ["project", "--list", "--json"]],
     ["stacks", ["stacks", "--json"]],
     ["resources", ["resources", "--json"]],
     ["status", ["status", "--json"]],
-    ["networks", ["networks", "--json"]],
     ["doctor", ["doctor", "--json", "--no-ping"]],
+    ["networks", ["networks", "--json"]],
+    ["down", ["down", "--dry-run", "--json"]],
+    ["up --dry-run", ["up", "--dry-run", "--json"]],
+    ["logs", ["logs", "--json"]],
     ["config verify", ["config", "verify", "--json"]],
+    ["distribute board", ["distribute", "board", "--json"]],
     ["version", ["version", "--json"]],
+    ["agent list", ["agent", "list", "--json"]],
+    ["projects", ["projects", "--json"]],
+    ["create --dry-run", ["create", "contract-app", "--dry-run", "--json"]],
+    ["project --list", ["project", "--list", "--json"]],
   ])(
-    "command '%s' emits standard machine envelope with schemaVersion, data, errors",
+    "command '%s' emits standard machine envelope with schemaVersion, data, errors in one compact line",
     (_, args) => {
       const projectRoot = createProject();
       const result = runCli(args, projectRoot);

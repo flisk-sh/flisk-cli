@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest";
-import { createTempProject, runFlisk } from "../../test-support/index.js";
+import { createTempProject, parseEnvelope, runFlisk } from "../../test-support/index.js";
 
 const masterConfigFiles = ["TILT_TECH_STACK.star", "TILT_RESOURCE_DEFAULTS.star", "spec.master"];
 
@@ -25,10 +25,21 @@ function runProjects(projectRoot: string, check: boolean) {
 function parseReport(result: ReturnType<typeof runProjects>) {
   expect(result.stderr).toBe("");
   expect(result.stdout).not.toContain("\u001b[");
-  return JSON.parse(result.stdout);
+  return parseEnvelope(result.stdout);
 }
 
 describe("flisk projects --json", () => {
+  it("prints the envelope as exactly one compact line of output (#145)", () => {
+    const projectRoot = createProject(true);
+    const result = runProjects(projectRoot, false);
+    expect(result.status).toBe(0);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    expect(lines).toHaveLength(1);
+    const envelope = parseEnvelope(result.stdout);
+    expect(envelope.schemaVersion).toBe(1);
+    expect(envelope.data.configured).toBe(true);
+  });
+
   it("prints the project report without --check and returns 1 for missing config with --check", () => {
     const projectRoot = createProject(false);
     const plain = runProjects(projectRoot, false);
