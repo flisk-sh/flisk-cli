@@ -30,7 +30,7 @@ export function buildKit(resource, dist) {
     const version = app.version?.trim() || "0.1.0";
     const owner = dist?.owner?.trim() || "REPLACE-ME";
     const githubOwner = dist?.githubOwner?.trim() || "REPLACE-ME";
-    const { tools, prompts } = isMcp
+    const { tools, prompts } = hasPlugin
         ? readToolsAndPrompts(resource.path)
         : { tools: [], prompts: [] };
     const warnings = [];
@@ -101,11 +101,14 @@ export function buildKit(resource, dist) {
     const resourceTypeLabel = resource.config?.appType ?? "unknown";
     const channelSection = CHANNELS.map((channel) => {
         const entry = app.channels?.[channel.id];
-        const applies = applicableIds.has(channel.id) || (entry !== undefined && entry.status !== "n/a");
+        const isExplicitNa = entry?.status === "n/a";
+        const applies = isExplicitNa ? false : applicableIds.has(channel.id) || entry !== undefined;
         const status = entry?.status ?? (applies ? "todo" : "n/a");
-        const notApplicableReason = channel.isMcpOnly
-            ? "- Not for this resource: it lists MCP servers only."
-            : `- Not for this resource type (${resourceTypeLabel}).`;
+        const notApplicableReason = isExplicitNa
+            ? `- Marked n/a in ${DISTRIBUTION_FILE}.`
+            : channel.isMcpOnly
+                ? "- Not for this resource: it lists MCP servers only."
+                : `- Not for this resource type (${resourceTypeLabel}).`;
         return [
             `### ${STATUS_ICONS[status]} ${channel.name}`,
             "",
@@ -139,11 +142,11 @@ export function buildKit(resource, dist) {
         "",
         "## Tools",
         "",
-        bullets(tools.map((t) => `\`${t}\``), isMcp ? "None found in the source; list them by hand." : "Not an MCP resource."),
+        bullets(tools.map((t) => `\`${t}\``), hasPlugin ? "None found in the source; list them by hand." : "Not an MCP resource."),
         "",
         "## Prompts",
         "",
-        bullets(prompts.map((p) => `\`${p}\``), isMcp ? "None found in the source; list them by hand." : "Not an MCP resource."),
+        bullets(prompts.map((p) => `\`${p}\``), hasPlugin ? "None found in the source; list them by hand." : "Not an MCP resource."),
         "",
         "## Reviewer notes",
         "",

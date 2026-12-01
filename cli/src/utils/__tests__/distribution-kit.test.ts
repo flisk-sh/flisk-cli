@@ -253,7 +253,7 @@ describe("buildKit files", () => {
     expect(listing).toContain("### — Official MCP Registry");
   });
 
-  it("writes plugin.json for a backend that ships a skill file (#161)", () => {
+  it("writes plugin.json, activates claude-plugin/skills-sh, and lists detected tools for a backend with skills or tools (#161)", () => {
     const root = createTempProject({
       resources: { api: { appType: "backend", port: 3100 } },
     });
@@ -262,10 +262,32 @@ describe("buildKit files", () => {
       path.join(root, "services", "api", "skills", "deploy", "SKILL.md"),
       "---\nname: deploy\n---\n",
     );
+    fs.mkdirSync(path.join(root, "services", "api", "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "services", "api", "src", "tools.ts"),
+      'server.registerTool("check_health", {});\nserver.registerPrompt("summarize_logs", {});\n',
+    );
     const api = discoverResourcesFromRoot(root).find((r) => r.name === "api");
     if (!api) throw new Error("no api");
     const kit = buildKit(api, null);
     expect(kit.files.map((f) => f.path)).toEqual([".claude-plugin/plugin.json", "listing.md"]);
+    const listing = kit.files[1]?.content ?? "";
+    expect(listing).toContain("### ⬜ Claude plugin directory");
+    expect(listing).toContain("### ⬜ skills.sh");
+    expect(listing).toContain("`check_health`");
+    expect(listing).toContain("`summarize_logs`");
+    expect(listing).not.toContain("- Not an MCP resource.");
+  });
+
+  it("respects an explicit n/a channel override in distribution.json (#161)", () => {
+    const dist: DistributionFile = {
+      schemaVersion: 1,
+      apps: { api: { channels: { npm: { status: "n/a" } } } },
+    };
+    const kit = buildKit(makeResource("api", "backend"), dist);
+    const listing = kit.files[0]?.content ?? "";
+    expect(listing).toContain("### — npm\n\n- Marked n/a in distribution.json.");
+    expect(listing).not.toContain("How to submit: npm publish from the package folder.");
   });
 });
 

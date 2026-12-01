@@ -532,6 +532,15 @@ describe("distribute status", () => {
       (c) => c.id,
     );
     for (const mcpChannel of mcpChannels) expect(addedChannels).not.toContain(mcpChannel);
+
+    await runDistribute(root, ["status", "--init"]);
+    logs = [];
+    const statusJson = await runDistribute(root, ["status", "--json"]);
+    const grid = parseEnvelope(statusJson).data.grid;
+    const registry = grid.channels.find((c: { id: string }) => c.id === "mcp-registry");
+    expect(registry?.cells["fe-react-web"]?.status).toBe("n/a");
+    const productHunt = grid.channels.find((c: { id: string }) => c.id === "product-hunt");
+    expect(productHunt?.cells["fe-react-web"]?.status).toBe("todo");
   });
 
   it("--json prints the grid envelope", async () => {

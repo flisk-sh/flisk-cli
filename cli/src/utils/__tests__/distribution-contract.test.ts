@@ -48,15 +48,16 @@ describe("distribution contract", () => {
     expect(merged).toEqual(initial);
     expect(barrel.mergeDistribution(merged, resources)).toEqual(merged);
 
-    const grid = barrel.buildStatusGrid(read);
+    const grid = barrel.buildStatusGrid(read, resources);
     expect(grid.apps).toEqual(["api", "helper"]);
     expect(grid.channels).toHaveLength(channelsModule.CHANNELS.length);
     const registry = grid.channels.find((c) => c.id === "mcp-registry");
+    expect(registry?.cells.api?.status).toBe("n/a");
     expect(registry?.cells.helper?.status).toBe("todo");
     const npm = grid.channels.find((c) => c.id === "npm");
     expect(npm?.cells.api?.status).toBe("todo");
     expect(npm?.cells.helper?.status).toBe("todo");
-    expect(barrel.formatStatusGrid(grid)).toContain("| npm | ⬜ | ⬜ |");
+    expect(barrel.formatStatusGrid(grid)).toContain("| Official MCP Registry | — | ⬜ |");
 
     const board = barrel.buildBoard(resources, read);
     expect(board.rows).toHaveLength(6);

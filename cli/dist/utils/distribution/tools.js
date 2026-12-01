@@ -65,12 +65,18 @@ export function hasPluginSurface(resource) {
     const { tools, prompts } = readToolsAndPrompts(resource.path);
     return tools.length > 0 || prompts.length > 0;
 }
-/** Channels that fit this resource's type (and packaging) for `flisk distribute status --init` and `kit`. */
+/** Channels that fit this resource's type, plugin/skill surface and packaging. */
 export function channelsForResource(resource) {
     const type = resource.config?.appType;
-    if (!type)
-        return CHANNELS.filter((c) => GENERAL_CHANNEL_IDS.has(c.id));
+    const hasPlugin = hasPluginSurface(resource);
+    const hasSkills = hasSkillFiles(resource.path);
     return CHANNELS.filter((channel) => {
+        if (channel.id === "claude-plugin" && hasPlugin)
+            return true;
+        if (channel.id === "skills-sh" && hasSkills)
+            return true;
+        if (!type)
+            return GENERAL_CHANNEL_IDS.has(channel.id);
         if (!channel.resourceTypes.includes(type))
             return false;
         if (channel.id === "npm" && !supportsNpmPackage(resource))

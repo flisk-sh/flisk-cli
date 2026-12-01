@@ -37,14 +37,22 @@ describe("hasPluginSurface", () => {
     expect(hasPluginSurface(makeResource("api", "backend"))).toBe(false);
   });
 
-  it("is true for a backend that ships a SKILL.md or registers MCP tools", () => {
+  it("is true for a backend that ships a SKILL.md or registers MCP tools and aligns channelsForResource", () => {
     const skillDir = createTempDir();
     writeSource(skillDir, "skills/lint/SKILL.md", "---\nname: lint\n---\n");
-    expect(hasPluginSurface({ ...makeResource("api", "backend"), path: skillDir })).toBe(true);
+    const skillApi = { ...makeResource("api", "backend"), path: skillDir };
+    expect(hasPluginSurface(skillApi)).toBe(true);
+    expect(channelsForResource(skillApi).map((c) => c.id)).toEqual(
+      expect.arrayContaining(["claude-plugin", "skills-sh"]),
+    );
 
     const toolDir = createTempDir();
     writeSource(toolDir, "src/index.ts", 'server.registerTool("check_health", {});\n');
-    expect(hasPluginSurface({ ...makeResource("api", "backend"), path: toolDir })).toBe(true);
+    const toolApi = { ...makeResource("api", "backend"), path: toolDir };
+    expect(hasPluginSurface(toolApi)).toBe(true);
+    const toolChannels = channelsForResource(toolApi).map((c) => c.id);
+    expect(toolChannels).toContain("claude-plugin");
+    expect(toolChannels).not.toContain("skills-sh");
   });
 });
 
