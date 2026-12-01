@@ -212,7 +212,7 @@ export function createMcpServer(
         }
         if (!tool) return fail(message.id, ERROR.invalidParams, `Unknown tool: ${String(name)}`);
         const args = message.params?.arguments;
-        if (        
+        if (
           args !== undefined &&
           (typeof args !== "object" || args === null || Array.isArray(args))
         ) {
