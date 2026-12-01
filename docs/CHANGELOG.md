@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk projects --json` (and its `flisk info --json` alias) now prints one compact line, like every other `--json` command. It had re-indented the envelope over 14 lines, so `--json | wc -l` was 14 and line-based consumers read the first line alone; `--check` and `--stale` had the same defect (#145).
+
 - The parked stalled-merge-queue workflow now pins its script to the same commit as its reusable workflow, restoring the guard that leaves requested, waiting and pending merge-group runs alone (#19).
 - The AI conflict-button helper skips rewriting an existing PR comment when its content is unchanged, while still updating buttons when conflicts appear, resolve or their prompt changes (#11).
 - The parked manual PR-branch update workflow now requires an explicit space-separated list of PR numbers, validates the whole list before any API call, and updates duplicate selections only once instead of discovering and updating every open PR (#9). It remains disabled.
