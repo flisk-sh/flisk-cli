@@ -191,7 +191,7 @@ export function createMcpServer(
       case "ping":
         return reply(message.id, {});
       case "tools/list":
-        return reply(message.id, {
+      return reply(message.id, {
           tools: tools.map(({ name, description, inputSchema, annotations }) => ({
             name,
             description,
@@ -207,9 +207,13 @@ export function createMcpServer(
           const text = policy.refusal(blocked);
           return reply(message.id, { content: [{ type: "text", text }], isError: true });
         }
+        if (name === undefined) {
+          return fail(message.id, ERROR.invalidParams, "name is required (string)");
+        }
         if (!tool) return fail(message.id, ERROR.invalidParams, `Unknown tool: ${String(name)}`);
         const args = message.params?.arguments;
         if (
+        
           args !== undefined &&
           (typeof args !== "object" || args === null || Array.isArray(args))
         ) {
