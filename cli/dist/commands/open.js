@@ -59,6 +59,45 @@ export function unknownFrontendSuggestions(name, targets) {
         "Run `flisk resources` to list all resources",
     ];
 }
+/** Explains why a named resource cannot be opened as a frontend (backend vs unknown). */
+function describeNamedResourceError(projectRoot, targets, resource) {
+    const { resources } = discoverResourcesWithProblems(projectRoot);
+    const matched = resources.find((entry) => entry.name === resource);
+    if (matched) {
+        const kind = matched.config?.appType ?? "non-frontend service";
+        const suggestions = [
+            ...(kind === "backend"
+                ? ["Run `flisk resources --type backend` to list backend services"]
+                : ["Run `flisk resources` to list all resources"]),
+            ...(targets.length > 0
+                ? [`Frontends: ${targets.map((target) => target.name).join(", ")}`]
+                : []),
+        ];
+        return {
+            code: "UNKNOWN_FRONTEND",
+            message: `"${resource}" is a ${kind}, not a frontend`,
+            suggestions,
+        };
+    }
+    if (targets.length > 0) {
+        return {
+            code: "UNKNOWN_FRONTEND",
+            message: `Resource "${resource}" not found`,
+            suggestions: unknownFrontendSuggestions(resource, targets),
+        };
+    }
+    const allNames = resources.map((entry) => entry.name);
+    const closest = suggestClosest(resource, allNames);
+    return {
+        code: "UNKNOWN_FRONTEND",
+        message: `Resource "${resource}" not found`,
+        suggestions: [
+            ...(closest ? [`Did you mean "${closest}"?`] : []),
+            ...(allNames.length > 0 ? [`Resources: ${allNames.join(", ")}`] : []),
+            "Run `flisk resources` to list all resources",
+        ],
+    };
+}
 /** True when the URL answers. A booting frontend needs a moment, so this is asked more than once. */
 export async function isFrontendReady(url, timeoutMs = 2000) {
     try {
@@ -110,14 +149,15 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
         return null;
     }
     const targets = await listFrontendTargets(projectRoot);
+    const selected = selectFrontends(targets, options.resource);
+    if (options.resource !== undefined && selected.length === 0) {
+        const err = describeNamedResourceError(projectRoot, targets, options.resource);
+        new FliskError(err.message, err.suggestions).display();
+        return null;
+    }
     if (targets.length === 0) {
         report(chalk.yellow("This project has no frontend service to open."));
         report(chalk.gray("Start the stack with `flisk up` and add a frontend with `flisk resource`."));
-        return null;
-    }
-    const selected = selectFrontends(targets, options.resource);
-    if (options.resource !== undefined && selected.length === 0) {
-        new FliskError(`Resource "${options.resource}" not found`, unknownFrontendSuggestions(options.resource, targets)).display();
         return null;
     }
     if (options.isPrintOnly) {
@@ -207,12 +247,13 @@ export const openCommand = new Command("open")
                 throw new JsonCommandError("NOT_IN_PROJECT", "Not in a Flisk project, so there is no frontend to open.", ["Run `flisk project --yes` first, or `flisk open` inside a project."]);
             }
             const targets = await listFrontendTargets(projectRoot);
-            if (targets.length === 0) {
-                throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Start the stack with `flisk up` and add a frontend with `flisk resource`."]);
-            }
             const selected = selectFrontends(targets, resource);
             if (resource !== undefined && selected.length === 0) {
-                throw new JsonCommandError("UNKNOWN_FRONTEND", `Resource "${resource}" not found`, unknownFrontendSuggestions(resource, targets));
+                const err = describeNamedResourceError(projectRoot, targets, resource);
+                throw new JsonCommandError(err.code, err.message, err.suggestions);
+            }
+            if (targets.length === 0) {
+                throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Start the stack with `flisk up` and add a frontend with `flisk resource`."]);
             }
             const shouldWait = await shouldWaitForFrontend(projectRoot);
             const first = await pickReadyFrontend(selected, shouldWait ? 120000 : 0);

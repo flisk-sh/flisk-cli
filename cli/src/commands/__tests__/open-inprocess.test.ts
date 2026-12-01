@@ -149,6 +149,36 @@ describe("openFirstFrontend, in process", () => {
     expect(openUrl).not.toHaveBeenCalled();
   });
 
+  it("reports resource not found for an unknown name even when the project has no frontend", async () => {
+    const root = createTempProject({ projectJson: { project: { name: "api-only" } } });
+    vi.mocked(discoverResourcesWithProblems).mockReturnValue({
+      resources: [makeResource("orders-api", "backend")],
+      problems: [],
+    } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
+
+    const pending = openFirstFrontend(root, { resource: "nosuch" });
+    await vi.runAllTimersAsync();
+    expect(await pending).toBeNull();
+    expect(stderr).toContain('Resource "nosuch" not found');
+    expect(stderr).toContain("Resources: orders-api");
+    expect(stdout).not.toContain("This project has no frontend service to open.");
+  });
+
+  it("reports that a named backend resource is a backend, not a frontend", async () => {
+    const root = createTempProject({ projectJson: { project: { name: "api-only" } } });
+    vi.mocked(discoverResourcesWithProblems).mockReturnValue({
+      resources: [makeResource("orders-api", "backend")],
+      problems: [],
+    } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
+
+    const pending = openFirstFrontend(root, { resource: "orders-api" });
+    await vi.runAllTimersAsync();
+    expect(await pending).toBeNull();
+    expect(stderr).toContain('"orders-api" is a backend, not a frontend');
+    expect(stderr).toContain("flisk resources --type backend");
+    expect(stdout).not.toContain("This project has no frontend service to open.");
+  });
+
   it("waits for a booting frontend, then opens the first one that answers", async () => {
     const root = shopProject();
     let calls = 0;
@@ -412,7 +442,8 @@ describe("flisk open, in process", () => {
     await print(root, ["orders-api", "--print"]);
 
     expect(stdout).toBe("");
-    expect(stderr).toContain('Resource "orders-api" not found');
+    expect(stderr).toContain('"orders-api" is a backend, not a frontend');
+    expect(stderr).toContain("flisk resources --type backend");
     expect(stderr).toContain("Frontends: admin, storefront");
     expect(process.exitCode).toBe(1);
   });
@@ -556,6 +587,34 @@ describe("flisk open, in process", () => {
       expect(envelope.errors[0]?.code).toBe("UNKNOWN_FRONTEND");
       expect(stdout).toContain("Frontends: admin, storefront");
       expect(openUrl).not.toHaveBeenCalled();
+    });
+
+    it("outputs UNKNOWN_FRONTEND for an unknown name when the project has 0 frontends", async () => {
+      const root = createTempProject({ projectJson: { project: { name: "api-only" } } });
+      vi.mocked(discoverResourcesWithProblems).mockReturnValue({
+        resources: [makeResource("orders-api", "backend")],
+        problems: [],
+      } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
+
+      const { envelope, status } = await runWithJson(root, ["nosuch", "--json"]);
+      expect(status).toBe(1);
+      expect(envelope.data).toBeNull();
+      expect(envelope.errors[0]?.code).toBe("UNKNOWN_FRONTEND");
+      expect(envelope.errors[0]?.message).toBe('Resource "nosuch" not found');
+    });
+
+    it("outputs UNKNOWN_FRONTEND with a backend message for a backend name when 0 frontends exist", async () => {
+      const root = createTempProject({ projectJson: { project: { name: "api-only" } } });
+      vi.mocked(discoverResourcesWithProblems).mockReturnValue({
+        resources: [makeResource("orders-api", "backend")],
+        problems: [],
+      } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
+
+      const { envelope, status } = await runWithJson(root, ["orders-api", "--json"]);
+      expect(status).toBe(1);
+      expect(envelope.data).toBeNull();
+      expect(envelope.errors[0]?.code).toBe("UNKNOWN_FRONTEND");
+      expect(envelope.errors[0]?.message).toBe('"orders-api" is a backend, not a frontend');
     });
 
     it("returns a prompt FRONTEND_NOT_READY envelope for a local project with no active run", async () => {
