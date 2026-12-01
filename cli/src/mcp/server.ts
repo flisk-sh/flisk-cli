@@ -191,7 +191,7 @@ export function createMcpServer(
       case "ping":
         return reply(message.id, {});
       case "tools/list":
-      return reply(message.id, {
+        return reply(message.id, {
           tools: tools.map(({ name, description, inputSchema, annotations }) => ({
             name,
             description,
@@ -212,8 +212,7 @@ export function createMcpServer(
         }
         if (!tool) return fail(message.id, ERROR.invalidParams, `Unknown tool: ${String(name)}`);
         const args = message.params?.arguments;
-        if (
-        
+        if (        
           args !== undefined &&
           (typeof args !== "object" || args === null || Array.isArray(args))
         ) {
