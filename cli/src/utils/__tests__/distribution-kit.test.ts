@@ -202,39 +202,45 @@ describe("buildKit files", () => {
     expect(listing).toContain("### ⬜ Official MCP Registry");
   });
 
-  it("omits plugin.json and MCP files for a backend without tools/skills and marks non-applicable channels n/a (#161)", () => {
-    const kit = buildKit(makeResource("api", "backend"), null);
-    expect(kit.files.map((f) => f.path)).toEqual(["listing.md"]);
-    expect(kit.warnings).toContain(
-      "Skipped .claude-plugin/plugin.json: api exposes no MCP server, skill or tool.",
-    );
-
-    const listing = kit.files[0]?.content ?? "";
-    expect(listing).toContain("### — Claude directory (connector)");
-    expect(listing).toContain("- Not for this resource: it lists MCP servers only.");
-    expect(listing).toContain("### — Claude plugin directory");
-    expect(listing).toContain("- Not for this resource type (backend).");
-    expect(listing).toContain("### ⬜ npm");
-    expect(listing).toContain("How to submit: npm publish from the package folder.");
-    expect(listing).toContain("- Not an MCP resource.");
-    expect(listing).not.toContain("## Server");
-  });
-
-  it("omits plugin.json for a frontend resource and only marks web discovery channels active (#161)", () => {
-    const kit = buildKit(makeResource("web", "frontend"), null);
-    expect(kit.files.map((f) => f.path)).toEqual(["listing.md"]);
-    expect(kit.warnings).toContain(
-      "Skipped .claude-plugin/plugin.json: web exposes no MCP server, skill or tool.",
-    );
-
-    const listing = kit.files[0]?.content ?? "";
-    expect(listing).toContain("### ⬜ Product Hunt");
-    expect(listing).toContain("### ⬜ Toolradar");
-    expect(listing).toContain("### ⬜ Awesome lists");
-    expect(listing).toContain("### — npm");
-    expect(listing).toContain("### — Docker Hub");
-    expect(listing).toContain("### — Official MCP Registry");
-  });
+  it.each([
+    {
+      name: "api",
+      type: "backend" as const,
+      expected: [
+        "### — Claude directory (connector)",
+        "- Not for this resource: it lists MCP servers only.",
+        "### — Claude plugin directory",
+        "- Not for this resource type (backend).",
+        "### ⬜ npm",
+        "How to submit: npm publish from the package folder.",
+        "- Not an MCP resource.",
+      ],
+    },
+    {
+      name: "web",
+      type: "frontend" as const,
+      expected: [
+        "### ⬜ Product Hunt",
+        "### ⬜ Toolradar",
+        "### ⬜ Awesome lists",
+        "### — npm",
+        "### — Docker Hub",
+        "### — Official MCP Registry",
+      ],
+    },
+  ])(
+    "omits plugin.json for a $type resource without tools/skills and marks non-applicable channels n/a (#161)",
+    ({ name, type, expected }) => {
+      const kit = buildKit(makeResource(name, type), null);
+      expect(kit.files.map((f) => f.path)).toEqual(["listing.md"]);
+      expect(kit.warnings).toContain(
+        `Skipped .claude-plugin/plugin.json: ${name} exposes no MCP server, skill or tool.`,
+      );
+      const listing = kit.files[0]?.content ?? "";
+      for (const fragment of expected) expect(listing).toContain(fragment);
+      expect(listing).not.toContain("## Server");
+    },
+  );
 
   it("writes plugin.json and listing.md (without MCP files) for an agent resource (#161)", () => {
     const kit = buildKit(makeResource("coach", "agent"), null);
