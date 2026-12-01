@@ -31,7 +31,8 @@ describe("distribution contract", () => {
 
     const initial = barrel.createInitialDistribution(resources);
     expect(Object.keys(initial.apps)).toEqual(["api", "helper"]);
-    expect(initial.apps.api?.channels?.["mcp-registry"]?.status).toBe("n/a");
+    expect(initial.apps.api?.channels?.["mcp-registry"]).toBeUndefined();
+    expect(initial.apps.api?.channels?.npm?.status).toBe("todo");
     expect(initial.apps.helper?.channels?.["mcp-registry"]?.status).toBe("todo");
 
     fs.writeFileSync(
@@ -51,12 +52,11 @@ describe("distribution contract", () => {
     expect(grid.apps).toEqual(["api", "helper"]);
     expect(grid.channels).toHaveLength(channelsModule.CHANNELS.length);
     const registry = grid.channels.find((c) => c.id === "mcp-registry");
-    expect(registry?.cells.api?.status).toBe("n/a");
     expect(registry?.cells.helper?.status).toBe("todo");
     const npm = grid.channels.find((c) => c.id === "npm");
     expect(npm?.cells.api?.status).toBe("todo");
     expect(npm?.cells.helper?.status).toBe("todo");
-    expect(barrel.formatStatusGrid(grid)).toContain("| Official MCP Registry | — | ⬜ |");
+    expect(barrel.formatStatusGrid(grid)).toContain("| npm | ⬜ | ⬜ |");
 
     const board = barrel.buildBoard(resources, read);
     expect(board.rows).toHaveLength(6);
@@ -122,6 +122,8 @@ describe("distribution contract", () => {
       ["distributionWarnings", barrel.distributionWarnings, fileModule.distributionWarnings],
       ["mergeDistribution", barrel.mergeDistribution, fileModule.mergeDistribution],
       ["readDistributionFile", barrel.readDistributionFile, fileModule.readDistributionFile],
+      ["channelsForResource", barrel.channelsForResource, toolsModule.channelsForResource],
+      ["hasPluginSurface", barrel.hasPluginSurface, toolsModule.hasPluginSurface],
       ["isMcpResource", barrel.isMcpResource, toolsModule.isMcpResource],
       ["readToolsAndPrompts", barrel.readToolsAndPrompts, toolsModule.readToolsAndPrompts],
       ["BOARD_COLUMNS", barrel.BOARD_COLUMNS, boardModule.BOARD_COLUMNS],
