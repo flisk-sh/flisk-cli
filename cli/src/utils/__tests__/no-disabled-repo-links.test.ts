@@ -21,7 +21,7 @@ const SKIPPED_DIRS = new Set([
   "coverage",
   "test-results",
 ]);
-const TEXT_FILE = /\.(md|mdx|txt|json|ya?ml|toml|ts|tsx|js|mjs|cjs|sh|star|tmpl|html|css)$/;
+const TEXT_FILE = /\.(md|mdx|txt|json|ya?ml|toml|ts|tsx|js|mjs|cjs|sh|star|tmpl|html|css|hbs)$/;
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
