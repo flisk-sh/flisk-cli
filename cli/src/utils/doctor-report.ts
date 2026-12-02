@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import type { CheckResult, DoctorAction, HostPortPlan } from "../types/index.js";
-import { normalizeCheckResult } from "../types/index.js";
+import { normalizeCheckResult } from "./doctor-check-result.js";
 import type { HostInfo } from "./agent-host.js";
 import type { ColimaDiskReport } from "./colima-disk.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";

@@ -1,6 +1,6 @@
 /** Runs doctor checks, skips container checks once the runtime failed, and orders and summarises results. */
 import type { CheckResult } from "../types/index.js";
-import { skippedCheck } from "../types/index.js";
+import { skippedCheck } from "./doctor-check-result.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";
 import { timeDoctorCheck } from "./doctor-report.js";
 import type { ExecAsync } from "./exec-async.js";

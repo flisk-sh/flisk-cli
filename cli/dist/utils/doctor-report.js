@@ -1,4 +1,4 @@
-import { normalizeCheckResult } from "../types/index.js";
+import { normalizeCheckResult } from "./doctor-check-result.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";
 import { rankDoctorFixes } from "./doctor-fix-first.js";
 /**

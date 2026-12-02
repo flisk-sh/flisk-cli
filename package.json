@@ -35,7 +35,6 @@
     "cli/dist-bundle/**/*.js",
     "cli/dist-bundle/build-info.json",
     "cli/dist/types/index.js",
-    "cli/dist/types/diagnostics.js",
     "cli/dist/types/app-types.js",
     "cli/dist/types/infra.js",
     "cli/dist/types/shared.js",

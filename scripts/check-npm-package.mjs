@@ -26,7 +26,6 @@ const TEST_PATH = /(^|\/)(__tests__|tests)\/|\.(test|spec)\.[^/]+$|(^|\/)test_[^
 // cli/dist-bundle/cli.js, which prepack always builds and which inlines every module of cli/dist/ it needs.
 export const MAIN_ENTRY_FILES = [
   "cli/dist/types/index.js",
-  "cli/dist/types/diagnostics.js",
   "cli/dist/types/app-types.js",
   "cli/dist/types/infra.js",
   "cli/dist/types/shared.js",

@@ -12,7 +12,7 @@ import type {
   PortOwnerDetails,
   ValidationResult,
 } from "../diagnostics.js";
-import { normalizeCheckResult, skippedCheck } from "../diagnostics.js";
+import { normalizeCheckResult, skippedCheck } from "../../utils/doctor-check-result.js";
 
 describe("diagnostics types", () => {
   it("shapes a skipped check with didPass null", () => {

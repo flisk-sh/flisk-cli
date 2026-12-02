@@ -19,9 +19,6 @@ export interface PortOwnerDetails {
   [key: string]: unknown;
 }
 
-/** Outcome of one doctor check for machine consumers (`flisk doctor --json`). */
-export type DoctorCheckStatus = "pass" | "fail" | "warn" | "skipped";
-
 export interface CheckResult {
   name: string;
   durationMs?: number;
@@ -38,48 +35,9 @@ export interface CheckResult {
   /** Informational warning that does not fail the check unless strict mode is enabled. */
   isWarning?: boolean;
   /** Explicit outcome; when omitted, derived from `didPass` / `isSkipped` / `isWarning`. */
-  status?: DoctorCheckStatus;
+  status?: "pass" | "fail" | "warn" | "skipped";
   /** Structured observed metadata (e.g. busy port owner, process, or container) for machine reports. */
   observed?: PortOwnerDetails | unknown;
-}
-
-/**
- * Build a skipped check result. `didPass` is `null` so a consumer that filters on
- * `didPass` does not treat an untested check as healthy (#214).
- */
-export function skippedCheck(
-  name: string,
-  message: string,
-  extras: Omit<CheckResult, "name" | "didPass" | "message" | "isSkipped" | "status"> = {},
-): CheckResult {
-  return {
-    name,
-    didPass: null,
-    isSkipped: true,
-    status: "skipped",
-    message,
-    ...extras,
-  };
-}
-
-/** Derive the machine-facing status for a check result. */
-export function doctorCheckStatus(check: CheckResult): DoctorCheckStatus {
-  if (check.isSkipped || check.didPass === null) return "skipped";
-  if (check.isWarning) return "warn";
-  if (check.didPass) return "pass";
-  return "fail";
-}
-
-/**
- * Normalize a check for JSON output: skipped checks always have `didPass: null` and
- * `status: "skipped"`, even if a probe still set `didPass: true`.
- */
-export function normalizeCheckResult(check: CheckResult): CheckResult {
-  const status = doctorCheckStatus(check);
-  if (status === "skipped") {
-    return { ...check, didPass: null, isSkipped: true, status };
-  }
-  return { ...check, didPass: Boolean(check.didPass), status };
 }
 
 export type DoctorActionStatus = "planned" | "applied" | "skipped" | "failed";

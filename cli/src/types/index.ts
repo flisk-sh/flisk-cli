@@ -19,18 +19,12 @@ export type {
   CheckResult,
   DoctorAction,
   DoctorActionStatus,
-  DoctorCheckStatus,
   HostPortPlan,
   JsonCommandResult,
   MachineError,
   PortOccupant,
   PortOwnerDetails,
   ValidationResult,
-} from "./diagnostics.js";
-export {
-  doctorCheckStatus,
-  normalizeCheckResult,
-  skippedCheck,
 } from "./diagnostics.js";
 
 export type {

@@ -1,4 +1,4 @@
-import { skippedCheck } from "../types/index.js";
+import { skippedCheck } from "./doctor-check-result.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";
 import { timeDoctorCheck } from "./doctor-report.js";
 /** Failures are shown before passing statuses, with a 5432 conflict first. */
