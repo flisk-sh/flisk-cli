@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import type { CheckResult, DoctorAction, HostPortPlan } from "../types/index.js";
-import { normalizeCheckResult } from "./doctor-check-result.js";
 import type { HostInfo } from "./agent-host.js";
 import type { ColimaDiskReport } from "./colima-disk.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";
 import type { DockerBuildCacheReport, DockerUsageReport } from "./docker-build-cache.js";
+import { normalizeCheckResult } from "./doctor-check-result.js";
 import { type RankedFix, rankDoctorFixes } from "./doctor-fix-first.js";
 import type { DoctorCheckFn, DoctorCheckProgress } from "./doctor-runner.js";
 

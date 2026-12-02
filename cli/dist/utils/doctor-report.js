@@ -1,5 +1,5 @@
-import { normalizeCheckResult } from "./doctor-check-result.js";
 import { CONTAINER_RUNTIME_CHECK } from "./constants.js";
+import { normalizeCheckResult } from "./doctor-check-result.js";
 import { rankDoctorFixes } from "./doctor-fix-first.js";
 /**
  * Doctor `--json` envelope version. Bumped from 1 to 2 when skipped checks stopped

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest";
+import { normalizeCheckResult, skippedCheck } from "../../utils/doctor-check-result.js";
 import type {
   CheckResult,
   DoctorAction,
@@ -12,7 +13,6 @@ import type {
   PortOwnerDetails,
   ValidationResult,
 } from "../diagnostics.js";
-import { normalizeCheckResult, skippedCheck } from "../../utils/doctor-check-result.js";
 
 describe("diagnostics types", () => {
   it("shapes a skipped check with didPass null", () => {
