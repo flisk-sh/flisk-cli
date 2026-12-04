@@ -47,14 +47,18 @@ test("parseSummaryCounts catches arithmetic mismatches like 79 != 77 (#268)", ()
   assert.notEqual(parsed.total, parsed.sum);
 });
 
-test("ecosystem.svg and README.md alt text agree with each other and live CLI counts (#268)", async () => {
-  const result = await runEcosystemSync({ check: true });
-  assert.equal(result.ok, true, result.problems.join("\n"));
-  assert.equal(result.data.counts.resourceTypes, 13);
-  assert.equal(result.data.counts.mcpTools, 25);
-  assert.equal(result.data.counts.starterProjects, 17);
-  assert.equal(result.data.counts.dataAndAiServices, 11);
-  assert.equal(result.data.total, 91);
+test("ecosystem.svg and README.md alt text agree with each other, live CLI, and source registries (#268)", async () => {
+  const cliResult = await runEcosystemSync({ check: true, mode: "cli" });
+  assert.equal(cliResult.ok, true, cliResult.problems.join("\n"));
+  const sourceResult = await runEcosystemSync({ check: true, mode: "source" });
+  assert.equal(sourceResult.ok, true, sourceResult.problems.join("\n"));
+  assert.deepEqual(sourceResult.data, cliResult.data);
+
+  assert.equal(cliResult.data.counts.resourceTypes, 13);
+  assert.equal(cliResult.data.counts.mcpTools, 25);
+  assert.equal(cliResult.data.counts.starterProjects, 17);
+  assert.equal(cliResult.data.counts.dataAndAiServices, 11);
+  assert.equal(cliResult.data.total, 91);
 
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   const svg = readFileSync(new URL("../../docs/assets/ecosystem.svg", import.meta.url), "utf8");

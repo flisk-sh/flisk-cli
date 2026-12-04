@@ -6,7 +6,7 @@
 //   node scripts/docs/ecosystem.mjs          # regenerate docs/assets/ecosystem.svg and README.md alt text
 //   node scripts/docs/ecosystem.mjs --check  # fail if SVG or README alt text differs from CLI registries
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -201,50 +201,136 @@ async function defaultLoadMcpToolNames(root = ROOT) {
   return mod.TOOL_TABLE.map((entry) => entry.name);
 }
 
-/** Reads every ecosystem category directly from the built CLI and MCP tool registry. */
+export function hasCliDependencies(root = ROOT) {
+  return (
+    existsSync(path.join(root, "cli", "node_modules", "commander", "package.json")) ||
+    existsSync(path.join(root, "node_modules", "commander", "package.json"))
+  );
+}
+
+function sliceBetween(text, start, end, label) {
+  const from = text.indexOf(start);
+  if (from < 0) throw new Error(`Could not find "${start}" in ${label}`);
+  const after = from + start.length;
+  const to = end ? text.indexOf(end, after) : -1;
+  return to < 0 ? text.slice(after) : text.slice(after, to);
+}
+
+function extractTsStringArray(text, exportName, label) {
+  const body = sliceBetween(text, `export const ${exportName}`, "] as const", label);
+  return [...body.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
+}
+
+function extractTsObjectKeys(text, exportName, label) {
+  const body = sliceBetween(text, `export const ${exportName}`, "\n};", label);
+  return [...body.matchAll(/(?:^|\n)  "?([a-z0-9-]+)"?\s*:/g)].map((m) => m[1]);
+}
+
+function collectRawFromSource(root = ROOT) {
+  const read = (rel) => readFileSync(path.join(root, rel), "utf8");
+
+  const langSrc = read("cli/src/backend-languages/registry.ts");
+  const frontendSrc = read("cli/src/frontend-frameworks/registry.ts");
+  const backendSrc = read("cli/src/backend-frameworks/registry.ts");
+  const appTypesSrc = read("cli/src/types/app-types.ts");
+  const infraSrc = read("cli/src/types/infra.ts");
+  const resourceCmdSrc = read("cli/src/commands/resource.ts");
+  const mcpTableSrc = read("cli/src/mcp/tools/table.ts");
+  const templatesSrc = read("cli/src/utils/project-templates.ts");
+
+  const stringConstants = new Map(
+    [...infraSrc.matchAll(/export const ([A-Z0-9_]+)\s*=\s*"([^"]+)";/g)].map((m) => [m[1], m[2]]),
+  );
+  const creatableTypes = extractTsStringArray(appTypesSrc, "CREATABLE_RESOURCE_TYPES", "app-types.ts");
+  const createTypeBody = sliceBetween(infraSrc, "export const RESOURCE_CREATE_TYPE_VALUES", "] as const", "infra.ts");
+  const createTypeRefs = [...createTypeBody.matchAll(/\b([A-Z][A-Z0-9_]+)\b/g)]
+    .map((m) => m[1])
+    .filter((name) => name !== "CREATABLE_RESOURCE_TYPES")
+    .map((name) => {
+      const value = stringConstants.get(name);
+      if (!value) throw new Error(`Unknown constant ${name} in RESOURCE_CREATE_TYPE_VALUES`);
+      return value;
+    });
+
+  const databaseFramework = stringConstants.get("DATABASE_FRAMEWORK");
+  if (!databaseFramework) throw new Error("Missing DATABASE_FRAMEWORK in cli/src/types/infra.ts");
+
+  const mcpBody = sliceBetween(mcpTableSrc, "export const TOOL_TABLE", null, "mcp/tools/table.ts");
+  const mcpToolNames = [...mcpBody.matchAll(/(?:^|\n)    name:\s*"([a-z0-9_]+)"/g)].map((m) => m[1]);
+
+  return {
+    languageIds: extractTsObjectKeys(langSrc, "BACKEND_LANGUAGES", "backend-languages/registry.ts"),
+    frontendIds: extractTsObjectKeys(frontendSrc, "FRONTEND_FRAMEWORKS", "frontend-frameworks/registry.ts"),
+    backendIds: extractTsObjectKeys(backendSrc, "BACKEND_FRAMEWORKS", "backend-frameworks/registry.ts"),
+    resourceTypeIds: [...creatableTypes, ...createTypeRefs, "sdk"],
+    databaseIds: [databaseFramework, ...extractTsStringArray(infraSrc, "DATABASE_INFRA_FRAMEWORKS", "infra.ts")],
+    queueIds: extractTsStringArray(infraSrc, "QUEUE_FRAMEWORKS", "infra.ts"),
+    storageIds: extractTsStringArray(infraSrc, "STORAGE_FRAMEWORKS", "infra.ts"),
+    inferenceServices: /ollama\/ollama/i.test(resourceCmdSrc) ? ["ollama"] : [],
+    mcpToolNames,
+    starterIds: extractTsObjectKeys(templatesSrc, "PROJECT_TEMPLATES", "project-templates.ts"),
+  };
+}
+
+async function collectRawFromCli({ root, runCli, loadMcpToolNames }) {
+  const resourceHelp = runCli(["resource", "--help"]);
+  const projectList = JSON.parse(runCli(["project", "--list", "--json"]));
+  return {
+    languageIds: parseResourceHelpList(
+      resourceHelp,
+      /--language <id>\s+Backend language:\s*([\s\S]*?)(?:\n\s+-|\n\n)/,
+    ),
+    resourceTypeIds: parseResourceHelpList(
+      resourceHelp,
+      /-t, --type <type>\s+Resource type:\s*([\s\S]*?)(?:\(default:|\n\s+--)/,
+    ),
+    frontendIds: parseFrameworkIds(runCli(["resource", "--type", "frontend", "--frameworks"])),
+    backendIds: parseFrameworkIds(runCli(["resource", "--type", "backend", "--frameworks"])),
+    databaseIds: parseFrameworkIds(runCli(["resource", "--type", "database", "--frameworks"])),
+    queueIds: parseFrameworkIds(runCli(["resource", "--type", "queue", "--frameworks"])),
+    storageIds: parseFrameworkIds(runCli(["resource", "--type", "storage", "--frameworks"])),
+    inferenceServices: /ollama\/ollama/i.test(resourceHelp) ? ["ollama"] : [],
+    mcpToolNames: await loadMcpToolNames(),
+    starterIds: (projectList?.data?.templates ?? []).map((tpl) => tpl.key),
+  };
+}
+
+/**
+ * Reads every ecosystem category from the built CLI and MCP tool registry (when node_modules are installed),
+ * or directly from the TypeScript registry sources on a zero-dependency checkout (e.g. CI Quick checks).
+ */
 export async function collectEcosystemData({
   root = ROOT,
-  runCli = (args) => defaultRunCli(args, root),
-  loadMcpToolNames = () => defaultLoadMcpToolNames(root),
+  mode = "auto",
+  runCli,
+  loadMcpToolNames,
 } = {}) {
-  const resourceHelp = runCli(["resource", "--help"]);
-  const languageIds = orderIds(
-    parseResourceHelpList(resourceHelp, /--language <id>\s+Backend language:\s*([\s\S]*?)(?:\n\s+-|\n\n)/),
-    LANGUAGE_ORDER,
-  );
-  const resourceTypeIds = orderIds(
-    parseResourceHelpList(resourceHelp, /-t, --type <type>\s+Resource type:\s*([\s\S]*?)(?:\(default:|\n\s+--)/),
-    RESOURCE_TYPE_ORDER,
-  );
+  const useCli =
+    mode === "cli" ||
+    (mode !== "source" && (Boolean(runCli) || Boolean(loadMcpToolNames) || hasCliDependencies(root)));
 
-  const frontendIds = orderIds(
-    parseFrameworkIds(runCli(["resource", "--type", "frontend", "--frameworks"])),
-    FRONTEND_ORDER,
-  );
-  const backendIds = orderIds(
-    parseFrameworkIds(runCli(["resource", "--type", "backend", "--frameworks"])),
-    BACKEND_ORDER,
-  );
+  const raw = useCli
+    ? await collectRawFromCli({
+        root,
+        runCli: runCli ?? ((args) => defaultRunCli(args, root)),
+        loadMcpToolNames: loadMcpToolNames ?? (() => defaultLoadMcpToolNames(root)),
+      })
+    : collectRawFromSource(root);
+
+  const languageIds = orderIds(raw.languageIds, LANGUAGE_ORDER);
+  const resourceTypeIds = orderIds(raw.resourceTypeIds, RESOURCE_TYPE_ORDER);
+  const frontendIds = orderIds(raw.frontendIds, FRONTEND_ORDER);
+  const backendIds = orderIds(raw.backendIds, BACKEND_ORDER);
   const nonJsLangIds = orderIds(
     languageIds.filter((lang) => lang !== "bun" && lang !== "node"),
     NON_JS_LANGUAGE_ORDER,
   );
-
-  const databaseIds = parseFrameworkIds(runCli(["resource", "--type", "database", "--frameworks"]));
-  const queueIds = parseFrameworkIds(runCli(["resource", "--type", "queue", "--frameworks"]));
-  const storageIds = parseFrameworkIds(runCli(["resource", "--type", "storage", "--frameworks"]));
-  const inferenceServices = /ollama\/ollama/i.test(resourceHelp) ? ["ollama"] : [];
   const dataServiceIds = orderIds(
-    [...databaseIds, ...queueIds, ...storageIds, ...inferenceServices],
+    [...raw.databaseIds, ...raw.queueIds, ...raw.storageIds, ...raw.inferenceServices],
     DATA_SERVICE_ORDER,
   );
-
-  const mcpToolNames = orderIds(await loadMcpToolNames(), MCP_TOOL_ORDER);
-  const projectList = JSON.parse(runCli(["project", "--list", "--json"]));
-  const starterIds = orderIds(
-    (projectList?.data?.templates ?? []).map((tpl) => tpl.key),
-    STARTER_ORDER,
-  );
+  const mcpToolNames = orderIds(raw.mcpToolNames, MCP_TOOL_ORDER);
+  const starterIds = orderIds(raw.starterIds, STARTER_ORDER);
 
   const rows = [
     {
@@ -542,7 +628,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(`${verb}: ${buildSummaryClause(data)}.`);
     })
     .catch((err) => {
-      console.error(`ecosystem: ${err.message}`);
+      const safeMessage = String(err?.message ?? err).replace(/[\r\n]+/g, " ");
+      console.error(`ecosystem: ${safeMessage}`);
       process.exitCode = 1;
     });
 }
