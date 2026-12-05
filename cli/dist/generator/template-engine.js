@@ -602,28 +602,7 @@ export async function generateMasterConfigs(projectRoot, options = {}) {
             force: options.forceRuntimeAssets,
         });
         if (!options.quiet) {
-            for (const parts of PROJECT_RUNTIME_ASSET_DIRS) {
-                const dirRel = parts.join("/");
-                const dirPrefix = `${dirRel}/`;
-                const dirChanges = runtimeAssets.changes.filter((change) => change.file.startsWith(dirPrefix));
-                if (dirChanges.length === 0)
-                    continue;
-                if (dirChanges.every((change) => change.status === "new")) {
-                    console.log(`✓ Copied: ${dirRel} → project root`);
-                    continue;
-                }
-                for (const change of dirChanges) {
-                    if (change.status === "new") {
-                        console.log(`✓ Created: ${change.file}`);
-                    }
-                    else if (change.status === "updated") {
-                        console.log(`✓ Updated: ${change.file}`);
-                    }
-                    else if (change.status === "kept") {
-                        console.log(`  kept ${change.file} (differs from the engine copy; use --force to update)`);
-                    }
-                }
-            }
+            logRuntimeAssetChanges(runtimeAssets.changes);
         }
         const ignored = ensureGeneratedRootIgnored(projectRoot);
         if (ignored.length > 0 && !options.quiet) {
@@ -717,6 +696,30 @@ export function findCliAssetRoot() {
         path.join(process.cwd(), "node_modules", "@flisk-sh", "flisk"),
     ];
     return candidates.find(hasDockerTemplates) ?? null;
+}
+function logRuntimeAssetChanges(changes) {
+    for (const parts of PROJECT_RUNTIME_ASSET_DIRS) {
+        const dirRel = parts.join("/");
+        const dirPrefix = `${dirRel}/`;
+        const dirChanges = changes.filter((change) => change.file.startsWith(dirPrefix));
+        if (dirChanges.length === 0)
+            continue;
+        if (dirChanges.every((change) => change.status === "new")) {
+            console.log(`✓ Copied: ${dirRel} → project root`);
+            continue;
+        }
+        for (const change of dirChanges) {
+            if (change.status === "new") {
+                console.log(`✓ Created: ${change.file}`);
+            }
+            else if (change.status === "updated") {
+                console.log(`✓ Updated: ${change.file}`);
+            }
+            else if (change.status === "kept") {
+                console.log(`  kept ${change.file} (differs from the engine copy; use --force to update)`);
+            }
+        }
+    }
 }
 function listRelativeFiles(dir, prefix = "") {
     const out = [];

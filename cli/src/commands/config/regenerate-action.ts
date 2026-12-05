@@ -6,6 +6,7 @@ import chalk from "chalk";
 import {
   generateMasterConfigs,
   planProjectRuntimeAssets,
+  type RuntimeAssetChange,
   readProjectConfig,
   staleServiceOutputs,
   TemplateEngine,
@@ -22,6 +23,45 @@ import { enforceFliskVersionGate } from "../../utils/flisk-version-gate.js";
 import { runJsonCommand } from "../../utils/json-command.js";
 import { findProjectRoot } from "../../utils/paths.js";
 import { regeneratePlan } from "./plan.js";
+
+function formatLineDiffLabel(lineDiff: number): string {
+  if (lineDiff > 0) return `Lines: +${lineDiff}`;
+  if (lineDiff < 0) return `Lines: ${lineDiff}`;
+  return "Lines: content changed";
+}
+
+function printRuntimeAssetDryRun(runtimeAssets: readonly RuntimeAssetChange[]): {
+  hasChanges: boolean;
+  hasKept: boolean;
+} {
+  let hasChanges = false;
+  let hasKept = false;
+  if (runtimeAssets.length === 0) return { hasChanges, hasKept };
+
+  console.log(chalk.blue("\n🧰 Runtime assets"));
+  console.log(chalk.gray("   Shared Docker helper scripts copied to the project root\n"));
+  for (const asset of runtimeAssets) {
+    if (asset.status === "new") {
+      hasChanges = true;
+      console.log(chalk.yellow(`  📁 ${asset.file}`));
+      console.log(chalk.gray("     Status: NEW (file does not exist)\n"));
+    } else if (asset.status === "updated") {
+      hasChanges = true;
+      console.log(chalk.yellow(`  📝 ${asset.file}`));
+      console.log(chalk.gray("     Status: UPDATED"));
+      console.log(chalk.gray(`     ${formatLineDiffLabel(asset.lineDiff)}`));
+      console.log("");
+    } else if (asset.status === "kept") {
+      hasKept = true;
+      console.log(
+        chalk.yellow(
+          `  kept ${asset.file} (differs from the engine copy; use --force to update)\n`,
+        ),
+      );
+    }
+  }
+  return { hasChanges, hasKept };
+}
 
 /**
  * The `flisk config regenerate` action: a `--json` envelope, a grouped diff on `--dry-run`,
@@ -218,41 +258,12 @@ export async function regenerateAction(options: {
         const runtimeAssets = planProjectRuntimeAssets(projectRoot, {
           force: Boolean(options.force),
         }).filter((asset) => asset.status !== "unchanged");
-        let hasKeptRuntimeAssets = false;
-        if (runtimeAssets.length > 0) {
-          console.log(chalk.blue("\n🧰 Runtime assets"));
-          console.log(chalk.gray("   Shared Docker helper scripts copied to the project root\n"));
-          for (const asset of runtimeAssets) {
-            if (asset.status === "new") {
-              hasChanges = true;
-              console.log(chalk.yellow(`  📁 ${asset.file}`));
-              console.log(chalk.gray("     Status: NEW (file does not exist)\n"));
-            } else if (asset.status === "updated") {
-              hasChanges = true;
-              console.log(chalk.yellow(`  📝 ${asset.file}`));
-              console.log(chalk.gray("     Status: UPDATED"));
-              if (asset.lineDiff > 0) {
-                console.log(chalk.gray(`     Lines: +${asset.lineDiff}`));
-              } else if (asset.lineDiff < 0) {
-                console.log(chalk.gray(`     Lines: ${asset.lineDiff}`));
-              } else {
-                console.log(chalk.gray("     Lines: content changed"));
-              }
-              console.log("");
-            } else if (asset.status === "kept") {
-              hasKeptRuntimeAssets = true;
-              console.log(
-                chalk.yellow(
-                  `  kept ${asset.file} (differs from the engine copy; use --force to update)\n`,
-                ),
-              );
-            }
-          }
-        }
+        const runtimeSummary = printRuntimeAssetDryRun(runtimeAssets);
+        hasChanges = hasChanges || runtimeSummary.hasChanges;
 
         if (hasChanges) {
           console.log(chalk.blue("💡 Run without --dry-run to apply these changes.\n"));
-        } else if (hasKeptRuntimeAssets) {
+        } else if (runtimeSummary.hasKept) {
           console.log(
             chalk.green(
               "✅ Master files are already up to date; tracked runtime assets above will be kept (use --force to update them).\n",
