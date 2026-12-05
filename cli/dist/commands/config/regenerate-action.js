@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import chalk from "chalk";
-import { generateMasterConfigs, readProjectConfig, staleServiceOutputs, TemplateEngine, } from "../../generator/template-engine.js";
+import { generateMasterConfigs, planProjectRuntimeAssets, readProjectConfig, staleServiceOutputs, TemplateEngine, } from "../../generator/template-engine.js";
 import { isMasterConfigFileName } from "../../types/index.js";
 import { handleDryRun } from "../../utils/command-helpers.js";
 import { MASTER_CONFIG_FILES, RESOURCE_DEFAULTS_FILE, TECH_STACK_FILE, } from "../../utils/constants.js";
@@ -27,14 +27,23 @@ export async function regenerateAction(options) {
                 json: options.json,
             });
             const changes = regeneratePlan(projectRoot);
+            const runtimeAssets = planProjectRuntimeAssets(projectRoot, {
+                force: Boolean(options.force),
+            }).filter((asset) => asset.status !== "unchanged");
             if (!options.dryRun) {
-                await generateMasterConfigs(projectRoot, { discardHandEdits: true, quiet: true });
+                await generateMasterConfigs(projectRoot, {
+                    discardHandEdits: true,
+                    forceRuntimeAssets: Boolean(options.force),
+                    quiet: true,
+                });
             }
             return {
                 data: {
                     dryRun: Boolean(options.dryRun),
-                    hasChanges: changes.some((change) => change.status !== "unchanged"),
+                    hasChanges: changes.some((change) => change.status !== "unchanged") ||
+                        runtimeAssets.some((asset) => asset.status === "new" || asset.status === "updated"),
                     changes,
+                    runtimeAssets,
                     // Written by `flisk up`, not by regenerate: listed so a caller does not take "regenerated" for "up to date".
                     staleServiceOutputs: staleServiceOutputs(projectRoot),
                 },
@@ -155,8 +164,45 @@ export async function regenerateAction(options) {
                     console.log(chalk.gray(`   ${group.description}\n`));
                 }
             }
+            const runtimeAssets = planProjectRuntimeAssets(projectRoot, {
+                force: Boolean(options.force),
+            }).filter((asset) => asset.status !== "unchanged");
+            let hasKeptRuntimeAssets = false;
+            if (runtimeAssets.length > 0) {
+                console.log(chalk.blue("\n🧰 Runtime assets"));
+                console.log(chalk.gray("   Shared Docker helper scripts copied to the project root\n"));
+                for (const asset of runtimeAssets) {
+                    if (asset.status === "new") {
+                        hasChanges = true;
+                        console.log(chalk.yellow(`  📁 ${asset.file}`));
+                        console.log(chalk.gray("     Status: NEW (file does not exist)\n"));
+                    }
+                    else if (asset.status === "updated") {
+                        hasChanges = true;
+                        console.log(chalk.yellow(`  📝 ${asset.file}`));
+                        console.log(chalk.gray("     Status: UPDATED"));
+                        if (asset.lineDiff > 0) {
+                            console.log(chalk.gray(`     Lines: +${asset.lineDiff}`));
+                        }
+                        else if (asset.lineDiff < 0) {
+                            console.log(chalk.gray(`     Lines: ${asset.lineDiff}`));
+                        }
+                        else {
+                            console.log(chalk.gray("     Lines: content changed"));
+                        }
+                        console.log("");
+                    }
+                    else if (asset.status === "kept") {
+                        hasKeptRuntimeAssets = true;
+                        console.log(chalk.yellow(`  kept ${asset.file} (differs from the engine copy; use --force to update)\n`));
+                    }
+                }
+            }
             if (hasChanges) {
                 console.log(chalk.blue("💡 Run without --dry-run to apply these changes.\n"));
+            }
+            else if (hasKeptRuntimeAssets) {
+                console.log(chalk.green("✅ Master files are already up to date; tracked runtime assets above will be kept (use --force to update them).\n"));
             }
             else {
                 console.log(chalk.green("✅ All files are already up to date!\n"));
@@ -165,7 +211,10 @@ export async function regenerateAction(options) {
             return;
         }
         console.log(chalk.blue("📋 Regenerating master configuration files...\n"));
-        await generateMasterConfigs(projectRoot, { discardHandEdits: true });
+        await generateMasterConfigs(projectRoot, {
+            discardHandEdits: true,
+            forceRuntimeAssets: Boolean(options.force),
+        });
         console.log(chalk.green("\n✅ Configuration regenerated!"));
         console.log(chalk.gray("   If a stack is already running, restart it (`flisk down && flisk up`) so Tilt applies changes to enabled resources."));
         const stale = staleServiceOutputs(projectRoot);
