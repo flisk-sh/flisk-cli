@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -150,6 +151,34 @@ describe("probeServiceReady", () => {
 });
 
 describe("waitForServiceReady", () => {
+  it("reports unsuccessful HTTP responses without marking the service ready", async () => {
+    const server = createHttpServer((_request, response) => {
+      response.writeHead(500).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const { port } = server.address() as { port: number };
+    const plan = basePlan({ healthUrl: `http://localhost:${port}/health` });
+    let lastFailedStatus: number | undefined;
+    try {
+      expect(
+        await waitForServiceReady(plan, {
+          isAlive: () => true,
+          timeoutMs: 250,
+          intervalMs: 25,
+          onFailedStatus: (status) => {
+            lastFailedStatus = status;
+          },
+        }),
+      ).toBe(false);
+      expect(lastFailedStatus).toBe(500);
+      expect(startFailureReason(plan, false, null, 1_000, lastFailedStatus)).toBe(
+        `not ready after 1s (http://localhost:${port}/health returned HTTP 500)`,
+      );
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it("is ready once the port listens", async () => {
     const port = await freePort();
     const plan = basePlan({ port });
