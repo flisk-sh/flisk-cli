@@ -47,6 +47,7 @@ import { formatPortFallbackNotice } from "../utils/port-fallback-notice.js";
 import { findPortContainer, findPortOccupant } from "../utils/port-occupant.js";
 import { applyProfiles, declaredProfiles, describeSkipped, } from "../utils/profiles.js";
 import { findForeignContainerOwners, upOwnerRefusal } from "../utils/project-owner.js";
+import { readProjectJson } from "../utils/project-reader.js";
 import { projectNameAt, recordProjectRoot } from "../utils/project-registry.js";
 import { cloneMissingRepos } from "../utils/project-repos.js";
 import { absoluteProjectArgs } from "../utils/project-resolution.js";
@@ -925,6 +926,16 @@ function upVersionFloor(run) {
                         : "FLISK_VERSION_TOO_OLD", message),
             ]),
         });
+        // Catch invalid JSON before either runtime is selected. Native projects
+        // can use a minimal manifest, so this only checks that it is a JSON object.
+        try {
+            readProjectJson(run.versionRoot, { rejectInvalid: true });
+        }
+        catch (error) {
+            if (error instanceof FliskError)
+                run.failError(error);
+            throw error;
+        }
     }
 }
 /**
@@ -1440,7 +1451,7 @@ async function containerProjectWrites(run) {
  * What `flisk up` starts: the stack selection, the --only expansion with its dependencies, and the profile filter.
  * The empty-project refusal happens here too, before Tilt starts Traefik and Postgres for nothing (#3781).
  */
-function containerServiceSelection(run) {
+export function containerServiceSelection(run) {
     let servicesToStart;
     let stackDescription;
     let focusServiceNames = [];
@@ -1466,6 +1477,18 @@ function containerServiceSelection(run) {
         dependencyNames = selection.dependencies;
         focusServiceNames = servicesToStart.map((s) => s.name);
         stackDescription = `${formatCount(run.options.only.length, "requested service")}${dependencyNames.length > 0 ? ` plus ${dependencyNames.join(", ")}` : ""}`;
+    }
+    else {
+        const enabledServices = servicesToStart.filter((s) => s.config?.enabled !== false);
+        if (enabledServices.length < servicesToStart.length) {
+            run.hasDisabledServices = true;
+            servicesToStart = enabledServices;
+            focusServiceNames = servicesToStart.map((s) => s.name);
+            if (!run.stackName) {
+                const allStacks = run.stacks ?? discoverStacks(servicesToStart);
+                stackDescription = `all stacks (${formatCount(allStacks.length, "stack")}, ${formatCount(servicesToStart.length, "service")})`;
+            }
+        }
     }
     // Services in a profile that was not asked for are left out (#2873); Tilt then gets the remaining names, not whole stacks.
     assertKnownProfiles(run.options.profile, run.resources, run.emit);
@@ -1550,7 +1573,7 @@ async function containerStartupPlan(run) {
     }
     const profileSelection = run.profileSelection;
     const focusTargets = options.only ??
-        (profileSelection.skipped.length > 0
+        (profileSelection.skipped.length > 0 || run.hasDisabledServices
             ? run.focusServiceNames
             : run.stackName
                 ? [run.stackName]

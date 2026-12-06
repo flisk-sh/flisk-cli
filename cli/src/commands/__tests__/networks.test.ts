@@ -80,9 +80,10 @@ describe("networksCommand and helpers", () => {
     tempDir = mkdtempSync(join(tmpdir(), "flisk-networks-test-"));
     process.chdir(tempDir);
     networksCommand.setOptionValue("stack", undefined);
-    networksCommand.setOptionValue("json", false);
-    networksCommand.setOptionValue("jsonLegacy", false);
-    networksCommand.setOptionValue("raw", false);
+    // Reset option sources as well as values: these flags were not supplied on the next parse.
+    networksCommand.setOptionValueWithSource("json", false, "default");
+    networksCommand.setOptionValueWithSource("jsonLegacy", false, "default");
+    networksCommand.setOptionValueWithSource("raw", false, "default");
     vi.spyOn(hostPortPlan, "createHostPortPlan").mockResolvedValue({
       ingressHttp: 80,
       ingressHttps: 443,
@@ -494,14 +495,14 @@ describe("networksCommand and helpers", () => {
       expect(output).toContain("export FLISK_PUBLIC_HOST=flisk-project.localhost");
     });
 
-    it("emits machine error envelope when --stack does not exist in --json mode", async () => {
+    it.each(["missing", "", " "])("rejects invalid --stack %j in --json mode", async (stack) => {
       setupProject("acme", [{ name: "web", appType: "frontend", stack: "shop", port: 5173 }]);
       const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
       vi.spyOn(console, "error").mockImplementation(() => {});
       const { exit } = captureExit();
 
       await expect(
-        networksCommand.parseAsync(["node", "flisk", "--stack", "missing", "--json"], {
+        networksCommand.parseAsync(["node", "flisk", "--stack", stack, "--json"], {
           from: "node",
         }),
       ).rejects.toThrow();
@@ -510,6 +511,8 @@ describe("networksCommand and helpers", () => {
       const stdout = logSpy.mock.calls.map((c) => c.join(" ")).join("\n");
       const envelope = parseEnvelope(stdout);
       expect(envelope.errors[0]?.code).toBe("STACK_NOT_FOUND");
+      expect(envelope.errors[0]?.message).toContain(`Stack "${stack}" not found`);
+      expect(hostPortPlan.createHostPortPlan).not.toHaveBeenCalled();
     });
 
     it("emits machine error envelope when run outside a project in --json mode", async () => {
@@ -549,7 +552,7 @@ describe("networksCommand and helpers", () => {
       ).toEqual(["services/shop/orders-api", "services/shop/web"]);
 
       lines.length = 0;
-      networksCommand.setOptionValue("json", false);
+      networksCommand.setOptionValueWithSource("json", false, "default");
       await networksCommand.parseAsync(["node", "flisk", "--stack", "shop", "--json-legacy"], {
         from: "node",
       });
@@ -558,7 +561,7 @@ describe("networksCommand and helpers", () => {
       expect(legacyReport).toHaveLength(2);
 
       lines.length = 0;
-      networksCommand.setOptionValue("jsonLegacy", false);
+      networksCommand.setOptionValueWithSource("jsonLegacy", false, "default");
       const { exit } = captureExit();
       await expect(
         networksCommand.parseAsync(["node", "flisk", "--stack", "shop", "--raw"], {
@@ -570,16 +573,20 @@ describe("networksCommand and helpers", () => {
       expect(lines.join("\n")).toContain("http://api.acme.localhost:80/api/orders");
     });
 
-    it("exits with error when --stack does not exist in interactive mode", async () => {
+    it.each(["missing", "", " "])("rejects invalid --stack %j in text mode", async (stack) => {
       setupProject("acme", [{ name: "web", appType: "frontend", stack: "shop", port: 5173 }]);
-      vi.spyOn(console, "error").mockImplementation(() => {});
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
       const { exit } = captureExit();
 
       await expect(
-        networksCommand.parseAsync(["node", "flisk", "--stack", "missing"], { from: "node" }),
+        networksCommand.parseAsync(["node", "flisk", "--stack", stack], { from: "node" }),
       ).rejects.toThrow();
 
       expect(exit).toHaveBeenCalledWith(1);
+      expect(stripVTControlCharacters(error.mock.calls.flat().join("\n"))).toContain(
+        `Stack "${stack}" not found`,
+      );
+      expect(hostPortPlan.createHostPortPlan).not.toHaveBeenCalled();
     });
 
     describe("native local-process project", () => {

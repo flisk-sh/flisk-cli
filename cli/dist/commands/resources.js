@@ -12,6 +12,7 @@ import { INFRA_PRESETS, isInfraFramework, isPresetResourceType } from "../utils/
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { isNativeService } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { readProjectJson } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { relativeResourceFolder, relativeResourceManifest, } from "../utils/resource-relative-path.js";
 import { applyServiceLocalOverrides } from "../utils/service-local-overrides.js";
@@ -46,6 +47,7 @@ export async function runResourcesList(options) {
                 `Valid types: ${RESOURCE_FILTER_TYPE_VALUES.join(", ")}`,
             ]);
         }
+        readProjectJson(projectRoot, { rejectInvalid: true });
         const discovery = createDiscoveryContext();
         if (typeof options.stack === "string" && !stackExists(options.stack, discovery.resources)) {
             const error = errorFactories.stackNotFound(options.stack, discovery.stackNames);
@@ -82,6 +84,7 @@ export async function runResourcesList(options) {
                 port: resource.port ?? null,
                 path: relativeResourceFolder(projectRoot, resource.configPath),
                 manifest: relativeResourceManifest(projectRoot, resource.configPath),
+                ...(resource.config?.enabled === false ? { enabled: false, status: "disabled" } : {}),
             }));
             console.log(JSON.stringify(createMachineEnvelope({
                 resources: data,
@@ -125,7 +128,8 @@ export async function runResourcesList(options) {
                 const stackInfo = resource.stack
                     ? chalk.gray(` [${resource.stack}]`)
                     : chalk.yellow(" [no stack]");
-                console.log(`  ${resource.name}${stackInfo}`);
+                const disabledTag = resource.config?.enabled === false ? chalk.dim(" [disabled]") : "";
+                console.log(`  ${resource.name}${stackInfo}${disabledTag}`);
             }
             showDetail("\nRun with --verbose for more details or --ports to see port assignments.", 0);
         }
