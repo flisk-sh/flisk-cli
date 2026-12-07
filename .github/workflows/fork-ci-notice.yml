@@ -90,8 +90,18 @@ jobs:
 
           if [ "$PENDING" -gt 0 ]; then
             SHORT_SHA="${HEAD_SHA:0:7}"
-            BODY=$(printf '%s\n⏳ **CI is waiting for maintainer approval** for head `%s` (%s pending workflow run(s)).\n\nGitHub requires a maintainer to approve workflow runs on fork pull requests after each new commit. Once approved, `📋 Summary` and the test checks will run automatically.\n\nMaintainers: inspect the diff (hold changes under `.github/`, `scripts/`, manifests, or lockfiles) and run:\n```bash\nnode scripts/approve-fork-ci.mjs %s\n```\n' \
-              "$MARKER" "$SHORT_SHA" "$PENDING" "$PR_NUMBER")
+            BODY=$(cat <<EOF
+          $MARKER
+          ⏳ **CI is waiting for maintainer approval** for head \`$SHORT_SHA\` ($PENDING pending workflow run(s)).
+
+          GitHub requires a maintainer to approve workflow runs on fork pull requests after each new commit. Once approved, \`📋 Summary\` and the test checks will run automatically.
+
+          Maintainers: inspect the diff (hold changes under \`.github/\`, \`scripts/\`, manifests, or lockfiles) and run:
+          \`\`\`bash
+          node scripts/approve-fork-ci.mjs $PR_NUMBER
+          \`\`\`
+          EOF
+          )
             if [ -n "$EXISTING_ID" ]; then
               gh api --method PATCH "repos/$REPO/issues/comments/$EXISTING_ID" -f "body=$BODY" > /dev/null
               echo "Updated fork CI waiting notice comment $EXISTING_ID on PR #$PR_NUMBER."
