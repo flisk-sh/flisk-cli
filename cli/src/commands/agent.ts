@@ -211,6 +211,14 @@ agentCommand
         message: `Session "${id}" not found on agent "${resourceName}".`,
         hints: [`List sessions with: flisk agent sessions ${resourceName}`],
       });
+      const sessionLookupAmbiguous = (id: string, reason: string): Failure => ({
+        code: "SESSION_LOOKUP_AMBIGUOUS",
+        message: `Cannot verify whether session "${id}" exists on agent "${resourceName}": ${reason}.`,
+        hints: [
+          `List recent sessions with: flisk agent sessions ${resourceName}`,
+          "Update the agent's GET /session handler (from a new `flisk resource <name> --type agent` scaffold) to return 404 for unknown session IDs and set the x-session-exists header on 200 responses",
+        ],
+      });
 
       /** One request and its rendering: the data for --json, or the lines a human sees. */
       const load = async (): Promise<
@@ -224,17 +232,35 @@ agentCommand
             return { ok: false, failure: sessionNotFound(sessionId) };
           }
           if (reply.kind === "error") return { ok: false, failure: requestFailed(reply) };
-          // Older agents scaffolded before #485 answer 200 { turns: 0, messages: [] } for unknown IDs instead of 404.
-          // Confirm against GET /sessions so an unknown ID fails with SESSION_NOT_FOUND while a real 0-turn session is still shown.
-          if (isEmptySessionPayload(reply.body)) {
+          // Older agents scaffolded before #485 answer 200 { turns: 0, messages: [] } for unknown IDs instead of 404,
+          // and omit the `x-session-exists: true` header that updated scaffolds set when store.find() succeeds.
+          // Cross-check GET /sessions: confirm presence if listed, report SESSION_NOT_FOUND if the full list omits it,
+          // or report SESSION_LOOKUP_AMBIGUOUS if the list is truncated or unavailable (so an unknown id never exits 0
+          // and a real zero-turn session outside the returned page is never misclassified as missing).
+          const verifiedByAgent = reply.headers?.["x-session-exists"] === "true";
+          if (!verifiedByAgent && isEmptySessionPayload(reply.body)) {
             const listReply = await fetchAgent(agentSessionListRequest(routeUrl));
             const list = listReply.kind === "ok" ? parseAgentSessionList(listReply.body) : null;
-            if (
-              list &&
-              list.total === list.sessions.length &&
-              !list.sessions.some((entry) => entry.sessionId === sessionId)
-            ) {
-              return { ok: false, failure: sessionNotFound(sessionId) };
+            if (!list) {
+              return {
+                ok: false,
+                failure: sessionLookupAmbiguous(
+                  sessionId,
+                  "GET /session returned an empty 0-turn checkpoint and GET /sessions could not be read to confirm it exists",
+                ),
+              };
+            }
+            if (!list.sessions.some((entry) => entry.sessionId === sessionId)) {
+              if (list.total === list.sessions.length) {
+                return { ok: false, failure: sessionNotFound(sessionId) };
+              }
+              return {
+                ok: false,
+                failure: sessionLookupAmbiguous(
+                  sessionId,
+                  `GET /session returned an empty 0-turn checkpoint and GET /sessions only returned ${list.sessions.length} of ${list.total} sessions`,
+                ),
+              };
             }
           }
           return {

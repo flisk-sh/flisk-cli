@@ -222,6 +222,7 @@ describe.each(["files", "postgres"] as const)("%s durability template", (durabil
     expect(index).toContain(
       "if (!checkpoint) return sendJson(res, 404, { error: 'session_not_found', sessionId });",
     );
+    expect(index).toContain("res.setHeader('x-session-exists', 'true');");
   });
 });
 

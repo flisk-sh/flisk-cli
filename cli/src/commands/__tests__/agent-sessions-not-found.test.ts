@@ -236,4 +236,156 @@ describe("flisk agent sessions --session-id unknown vs zero-turn sessions (#485)
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it("reports SESSION_LOOKUP_AMBIGUOUS with recovery hints on a 501-session legacy agent without misclassifying a zero-turn session outside the 500-row page", async () => {
+    const firstPage = Array.from({ length: 500 }, (_, i) => ({
+      sessionId: `sess-${i + 1}`,
+      lastActivity: "2026-12-06T00:00:00.000Z",
+      status: "idle",
+      checkpointBytes: 42,
+    }));
+    // Real zero-turn session #501 lives outside the 500-row GET /sessions page.
+    const storedSessions = new Set([...firstPage.map((s) => s.sessionId), "zero-turn-501"]);
+
+    const server = http.createServer((req, res) => {
+      res.setHeader("content-type", "application/json");
+      if (req.url?.endsWith("/sessions")) {
+        res.end(JSON.stringify({ sessions: firstPage, total: storedSessions.size }));
+        return;
+      }
+      // Legacy agent: answers 200 empty for both unknown ids and real zero-turn sessions, with no x-session-exists header.
+      const id = String(req.headers["x-session-id"] ?? "");
+      res.end(JSON.stringify({ sessionId: id, turns: 0, messages: [] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const projectRoot = createTempProject({
+      resources: { bot: { appType: "agent", port, command: "node index.ts" } },
+    });
+
+    try {
+      // 1. typo-id must NOT exit 0 with a fabricated empty session; it fails explicitly with SESSION_LOOKUP_AMBIGUOUS.
+      const typoJson = await runFliskAsync(
+        ["agent", "sessions", "bot", "--session-id", "typo-id", "--json"],
+        projectRoot,
+      );
+      expect(typoJson.status).toBe(1);
+      const typoEnvelope = JSON.parse(typoJson.stdout);
+      expect(typoEnvelope.data).toBeNull();
+      expect(typoEnvelope.errors).toEqual([
+        expect.objectContaining({
+          code: "SESSION_LOOKUP_AMBIGUOUS",
+          message: expect.stringContaining("500 of 501 sessions"),
+          suggestions: expect.arrayContaining([
+            "List recent sessions with: flisk agent sessions bot",
+            expect.stringContaining("return 404 for unknown session IDs"),
+          ]),
+        }),
+      ]);
+
+      // 2. Human output also surfaces the ambiguous lookup and recovery hint.
+      const typoHuman = await runFliskAsync(
+        ["agent", "sessions", "bot", "--session-id", "typo-id"],
+        projectRoot,
+      );
+      expect(typoHuman.status).toBe(1);
+      expect(typoHuman.output).toContain("500 of 501 sessions");
+      expect(typoHuman.output).toContain("flisk agent sessions bot");
+
+      // 3. MCP tool `agent_sessions` surfaces the same SESSION_LOOKUP_AMBIGUOUS error.
+      const tools = createFliskTools(async (args, opts) => {
+        const res = await runFliskAsync(args, opts?.cwd ?? projectRoot);
+        return { exitCode: res.status, stdout: res.stdout, stderr: res.stderr };
+      });
+      const mcpResult = await tools
+        .find((tool) => tool.name === "agent_sessions")
+        ?.handler({ resource: "bot", sessionId: "typo-id", projectPath: projectRoot });
+      expect(mcpResult?.isError).toBe(true);
+      expect(mcpResult?.data).toMatchObject({
+        data: null,
+        errors: [expect.objectContaining({ code: "SESSION_LOOKUP_AMBIGUOUS" })],
+      });
+
+      // 4. Real zero-turn session #501 outside the 500-row page is NOT misclassified as SESSION_NOT_FOUND.
+      const outsideZeroTurn = await runFliskAsync(
+        ["agent", "sessions", "bot", "--session-id", "zero-turn-501", "--json"],
+        projectRoot,
+      );
+      expect(outsideZeroTurn.status).toBe(1);
+      const outsideEnvelope = JSON.parse(outsideZeroTurn.stdout);
+      expect(outsideEnvelope.errors[0].code).toBe("SESSION_LOOKUP_AMBIGUOUS");
+      expect(outsideEnvelope.errors[0].code).not.toBe("SESSION_NOT_FOUND");
+
+      // 5. Real zero-turn session inside the 500-row page still succeeds with exit 0.
+      const insideZeroTurn = await runFliskAsync(
+        ["agent", "sessions", "bot", "--session-id", "sess-1", "--json"],
+        projectRoot,
+      );
+      expect(insideZeroTurn.status).toBe(0);
+      expect(JSON.parse(insideZeroTurn.stdout).data.session).toEqual({
+        sessionId: "sess-1",
+        turns: 0,
+        messages: [],
+      });
+    } finally {
+      server.close();
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("shows a real zero-turn session outside the 500-row page on an updated agent that sends x-session-exists: true", async () => {
+    const firstPage = Array.from({ length: 500 }, (_, i) => ({
+      sessionId: `sess-${i + 1}`,
+      lastActivity: "2026-12-06T00:00:00.000Z",
+      status: "idle",
+      checkpointBytes: 42,
+    }));
+    const storedSessions = new Set([...firstPage.map((s) => s.sessionId), "zero-turn-501"]);
+
+    const server = http.createServer((req, res) => {
+      res.setHeader("content-type", "application/json");
+      if (req.url?.endsWith("/sessions")) {
+        res.end(JSON.stringify({ sessions: firstPage, total: storedSessions.size }));
+        return;
+      }
+      const id = String(req.headers["x-session-id"] ?? "");
+      if (!storedSessions.has(id)) {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: "session_not_found", sessionId: id }));
+        return;
+      }
+      res.setHeader("x-session-exists", "true");
+      res.end(JSON.stringify({ sessionId: id, turns: 0, messages: [] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const projectRoot = createTempProject({
+      resources: { bot: { appType: "agent", port, command: "node index.ts" } },
+    });
+
+    try {
+      // Real zero-turn session outside the 500-row page succeeds cleanly (not missing, not ambiguous).
+      const outsideZeroTurn = await runFliskAsync(
+        ["agent", "sessions", "bot", "--session-id", "zero-turn-501", "--json"],
+        projectRoot,
+      );
+      expect(outsideZeroTurn.status).toBe(0);
+      expect(JSON.parse(outsideZeroTurn.stdout).data.session).toEqual({
+        sessionId: "zero-turn-501",
+        turns: 0,
+        messages: [],
+      });
+
+      // Unknown id still exits 1 with SESSION_NOT_FOUND.
+      const missing = await runFliskAsync(
+        ["agent", "sessions", "bot", "--session-id", "typo-id", "--json"],
+        projectRoot,
+      );
+      expect(missing.status).toBe(1);
+      expect(JSON.parse(missing.stdout).errors[0].code).toBe("SESSION_NOT_FOUND");
+    } finally {
+      server.close();
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

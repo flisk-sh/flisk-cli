@@ -462,6 +462,7 @@ function serverTurnSection(name: string): string {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) return sendJson(res, 400, { error: 'x-session-id header is required' });
       const checkpoint = await store.find(sessionId);
       if (!checkpoint) return sendJson(res, 404, { error: 'session_not_found', sessionId });
+      res.setHeader('x-session-exists', 'true');
       return sendJson(res, 200, {
         sessionId,
         turns: checkpoint.messages.length / 2,
