@@ -57,6 +57,13 @@ interface Failure {
   hints?: string[];
 }
 
+/** True when an agent returned the empty-checkpoint shape older scaffolds fabricated for missing session IDs (#485). */
+function isEmptySessionPayload(body: unknown): boolean {
+  if (typeof body !== "object" || body === null) return false;
+  const record = body as { turns?: unknown; messages?: unknown };
+  return record.turns === 0 && Array.isArray(record.messages) && record.messages.length === 0;
+}
+
 export const agentCommand = new Command("agent")
   .description("Inspect and operate AI agent resources")
   .addHelpText(
@@ -199,6 +206,11 @@ agentCommand
         code: "AGENT_REQUEST_FAILED",
         message: `Agent returned ${reply.status}: ${reply.detail}`,
       });
+      const sessionNotFound = (id: string): Failure => ({
+        code: "SESSION_NOT_FOUND",
+        message: `Session "${id}" not found on agent "${resourceName}".`,
+        hints: [`List sessions with: flisk agent sessions ${resourceName}`],
+      });
 
       /** One request and its rendering: the data for --json, or the lines a human sees. */
       const load = async (): Promise<
@@ -209,17 +221,22 @@ agentCommand
           const reply = await fetchAgent(agentSessionRequest(routeUrl, sessionId));
           if (reply.kind === "not-running") return { ok: false, failure: notRunning };
           if (reply.kind === "not-found") {
-            const detail = (reply.body as { error?: unknown })?.error;
-            return {
-              ok: false,
-              failure: requestFailed({
-                kind: "error",
-                status: 404,
-                detail: typeof detail === "string" ? detail : JSON.stringify(reply.body),
-              }),
-            };
+            return { ok: false, failure: sessionNotFound(sessionId) };
           }
           if (reply.kind === "error") return { ok: false, failure: requestFailed(reply) };
+          // Older agents scaffolded before #485 answer 200 { turns: 0, messages: [] } for unknown IDs instead of 404.
+          // Confirm against GET /sessions so an unknown ID fails with SESSION_NOT_FOUND while a real 0-turn session is still shown.
+          if (isEmptySessionPayload(reply.body)) {
+            const listReply = await fetchAgent(agentSessionListRequest(routeUrl));
+            const list = listReply.kind === "ok" ? parseAgentSessionList(listReply.body) : null;
+            if (
+              list &&
+              list.total === list.sessions.length &&
+              !list.sessions.some((entry) => entry.sessionId === sessionId)
+            ) {
+              return { ok: false, failure: sessionNotFound(sessionId) };
+            }
+          }
           return {
             ok: true,
             data: { agent: resourceName, port, session: reply.body },
