@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Hardened `.github/workflows/ci.yml`'s required `📋 Summary` gate via `scripts/evaluate-ci-summary.mjs` so a failed `changes` job or a skipped `test` job on a non-docs-only PR cannot pass green, added `scripts/approve-fork-ci.mjs` to check sensitive paths and runner queue depth before approving pending fork-PR runs, added a checkout-free `.github/workflows/fork-ci-notice.yml` comment workflow, and documented the fork-PR CI approval procedure (#467).
 - `flisk wait` prints each timeout and log hint once in text mode (#477).
 - `flisk agent sessions <resource> --session-id <id>` (and the `agent_sessions` MCP tool) now exit non-zero with `SESSION_NOT_FOUND` and suggest `flisk agent sessions <resource>` when the session id does not exist, and report `SESSION_LOOKUP_AMBIGUOUS` with recovery hints when a legacy agent returns an unverified empty 0-turn response alongside a truncated or unavailable `GET /sessions` list; generated `custom` agent templates now answer `GET /session` with `404` (`session_not_found`) for unknown ids and set `x-session-exists: true` on `200` responses so existing zero-turn sessions are always shown even past the 500-session list cap (#485).
 - `flisk open` now fails immediately when the target frontend is not part of the running stack (for example after `flisk up --only <other>`), naming the frontend and how to start it instead of waiting 120 s (#484).
