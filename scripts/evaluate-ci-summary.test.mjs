@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -139,5 +140,103 @@ describe("CI summary and fork notice workflow contracts (#467)", () => {
 		}
 		assert.ok(workflow.concurrency?.group, "fork-ci-notice.yml must declare concurrency");
 		assert.ok(workflow.permissions, "fork-ci-notice.yml must declare top-level permissions");
+	});
+
+	it("fork-ci-notice.yml restricts existing-notice lookup to github-actions[bot] comments", () => {
+		const raw = readFileSync(
+			path.join(REPO_ROOT, ".github", "workflows", "fork-ci-notice.yml"),
+			"utf8",
+		);
+		const workflow = YAML.parse(raw);
+		const runScript = String(workflow.jobs.notice.steps[0].run ?? "");
+
+		const markerMatch = runScript.match(/MARKER="([^"]+)"/);
+		const botMatch = runScript.match(/BOT_LOGIN="([^"]+)"/);
+		const jqMatch = runScript.match(
+			/jq -r --arg marker "\$MARKER" --arg bot "\$BOT_LOGIN" '([^']+)'/,
+		);
+		assert.ok(markerMatch, "workflow must define MARKER");
+		assert.ok(botMatch, "workflow must define BOT_LOGIN");
+		assert.equal(botMatch[1], "github-actions[bot]");
+		assert.ok(jqMatch, "workflow must filter comments by marker and bot author");
+
+		const marker = markerMatch[1];
+		const botLogin = botMatch[1];
+		const jqFilter = jqMatch[1];
+		assert.ok(jqFilter.includes(".user.login"), "jq filter must check .user.login");
+		assert.ok(jqFilter.includes(".user.type"), "jq filter must check .user.type");
+		assert.ok(jqFilter.includes("$bot"), "jq filter must match against $bot");
+
+		// Execute the exact workflow jq expression against paginated comment fixtures when jq is on PATH.
+		const jqCheck = spawnSync("jq", ["--version"], { encoding: "utf8" });
+		if (jqCheck.error) return;
+
+		const runLookup = (pages) => {
+			const res = spawnSync(
+				"jq",
+				["-r", "--arg", "marker", marker, "--arg", "bot", botLogin, jqFilter],
+				{ input: JSON.stringify(pages), encoding: "utf8" },
+			);
+			assert.equal(res.status, 0, `jq failed: ${res.stderr}`);
+			return res.stdout.trim();
+		};
+
+		// Fixture 1: human comment and another bot quoting the marker precede the real workflow bot notice.
+		const humanThenBot = [
+			[
+				{
+					id: 1001,
+					user: { login: "contributor", type: "User" },
+					body: `Quoting the marker ${marker} in a review reply`,
+				},
+				{
+					id: 1002,
+					user: { login: "coderabbitai[bot]", type: "Bot" },
+					body: `Summary mentioning ${marker}`,
+				},
+				{
+					id: 1003,
+					user: { login: "github-actions[bot]", type: "Bot" },
+					body: `${marker}\n⏳ CI is waiting for maintainer approval`,
+				},
+			],
+		];
+		assert.equal(runLookup(humanThenBot), "1003");
+
+		// Fixture 2: only a human comment (and a null/deleted user comment) quoting the marker — must select nothing.
+		const humanOnly = [
+			[
+				{
+					id: 2001,
+					user: { login: "contributor", type: "User" },
+					body: `Please check ${marker}`,
+				},
+				{
+					id: 2002,
+					user: null,
+					body: `${marker} from deleted user`,
+				},
+			],
+		];
+		assert.equal(runLookup(humanOnly), "");
+
+		// Fixture 3: paginated comments where a human comment is on page 1 and the bot notice is on page 2.
+		const paginated = [
+			[
+				{
+					id: 3001,
+					user: { login: "contributor", type: "User" },
+					body: `Human quoting ${marker}`,
+				},
+			],
+			[
+				{
+					id: 3002,
+					user: { login: "github-actions[bot]", type: "Bot" },
+					body: `${marker}\n⏳ CI is waiting`,
+				},
+			],
+		];
+		assert.equal(runLookup(paginated), "3002");
 	});
 });

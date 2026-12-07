@@ -85,8 +85,9 @@ jobs:
             sleep 5
           done
 
+          BOT_LOGIN="github-actions[bot]"
           EXISTING_ID=$(gh api --paginate --slurp "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" \
-            | jq -r --arg marker "$MARKER" '[.[][] | select((.body // "") | contains($marker))][0].id // empty')
+            | jq -r --arg marker "$MARKER" --arg bot "$BOT_LOGIN" '[.[][] | select((.user.login // "") == $bot and (.user.type // "") == "Bot" and ((.body // "") | contains($marker)))][0].id // empty')
 
           if [ "$PENDING" -gt 0 ]; then
             SHORT_SHA="${HEAD_SHA:0:7}"
