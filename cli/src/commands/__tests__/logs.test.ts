@@ -182,9 +182,25 @@ describe("flisk logs --json", () => {
   });
 
   it("rejects an invalid --after cursor before running Tilt", async () => {
-    const { envelope, code } = await run("--after", "-1");
+    for (const invalid of ["-1", "abc", "1.5"]) {
+      const { envelope, code } = await run("--after", invalid);
+      expect(code).toBe(2);
+      expect(envelope.errors[0]).toMatchObject({
+        code: "USAGE",
+        message: "--after must be a non-negative integer cursor from a previous logs read",
+      });
+    }
+    expect(tilt.runTilt).not.toHaveBeenCalled();
+  });
+
+  it("rejects an out-of-range --after cursor with a range message", async () => {
+    const { envelope, code } = await run("--after", "9999999999999999");
     expect(code).toBe(2);
-    expect(envelope.errors[0]).toMatchObject({ code: "USAGE" });
+    expect(envelope.errors[0]).toMatchObject({
+      code: "USAGE",
+      message:
+        "--after is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)",
+    });
     expect(tilt.runTilt).not.toHaveBeenCalled();
   });
 

@@ -5,9 +5,15 @@
  * Number.MAX_SAFE_INTEGER for dates well past this century, so a cursor survives a JSON round trip.
  */
 export const LOG_SEQ_SUB_MILLISECOND = 1_000;
+/** Distinguish malformed cursors from non-negative integers above `Number.MAX_SAFE_INTEGER`. */
+export function validateCursor(value) {
+    if (!/^\d+$/.test(value))
+        return "format";
+    return Number.isSafeInteger(Number(value)) ? "ok" : "range";
+}
 /** A cursor is a non-negative integer, as printed in `data.nextCursor`. */
 export function isValidCursor(value) {
-    return /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+    return validateCursor(value) === "ok";
 }
 /** FNV-1a: small, deterministic, and enough to give two lines in one millisecond different positions. */
 function fingerprint(line) {

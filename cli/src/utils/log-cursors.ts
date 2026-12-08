@@ -39,9 +39,17 @@ export interface CursorPage<T extends SequencedLine> {
  */
 export const LOG_SEQ_SUB_MILLISECOND = 1_000;
 
+export type CursorValidation = "ok" | "format" | "range";
+
+/** Distinguish malformed cursors from non-negative integers above `Number.MAX_SAFE_INTEGER`. */
+export function validateCursor(value: string): CursorValidation {
+  if (!/^\d+$/.test(value)) return "format";
+  return Number.isSafeInteger(Number(value)) ? "ok" : "range";
+}
+
 /** A cursor is a non-negative integer, as printed in `data.nextCursor`. */
 export function isValidCursor(value: string): boolean {
-  return /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+  return validateCursor(value) === "ok";
 }
 
 /** FNV-1a: small, deterministic, and enough to give two lines in one millisecond different positions. */

@@ -31,6 +31,9 @@ export interface CursorPage<T extends SequencedLine> {
  * Number.MAX_SAFE_INTEGER for dates well past this century, so a cursor survives a JSON round trip.
  */
 export declare const LOG_SEQ_SUB_MILLISECOND = 1000;
+export type CursorValidation = "ok" | "format" | "range";
+/** Distinguish malformed cursors from non-negative integers above `Number.MAX_SAFE_INTEGER`. */
+export declare function validateCursor(value: string): CursorValidation;
 /** A cursor is a non-negative integer, as printed in `data.nextCursor`. */
 export declare function isValidCursor(value: string): boolean;
 /**
