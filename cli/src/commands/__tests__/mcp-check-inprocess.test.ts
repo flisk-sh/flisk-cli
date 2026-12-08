@@ -182,17 +182,22 @@ describe("resolveMcpCheckTarget", () => {
   it.each([
     ["example.com", "https://example.com/mcp"],
     ["citable.flisk.si/mcp", "https://citable.flisk.si/mcp"],
-  ])("treats a bare host %s that is not a resource as a URL problem", async (target, suggestion) => {
-    discovery.createDiscoveryContext.mockReturnValue({
-      resources: [makeResource("tools", "mcp")],
-    });
-    const error = await resolveMcpCheckTarget(target).catch((e) => e);
-    expect(error).toBeInstanceOf(FliskError);
-    expect(error.message).toBe(`"${target}" is not a resource name or a URL`);
-    expect(error.suggestions.join("\n")).toContain(`Include the scheme, for example ${suggestion}`);
-    expect(error.suggestions.join("\n")).not.toContain("Valid resources");
-    expect(error.exitCode).toBe(1);
-  });
+  ])(
+    "treats a bare host %s that is not a resource as a URL problem",
+    async (target, suggestion) => {
+      discovery.createDiscoveryContext.mockReturnValue({
+        resources: [makeResource("tools", "mcp")],
+      });
+      const error = await resolveMcpCheckTarget(target).catch((e) => e);
+      expect(error).toBeInstanceOf(FliskError);
+      expect(error.message).toBe(`"${target}" is not a resource name or a URL`);
+      expect(error.suggestions.join("\n")).toContain(
+        `Include the scheme, for example ${suggestion}`,
+      );
+      expect(error.suggestions.join("\n")).not.toContain("Valid resources");
+      expect(error.exitCode).toBe(1);
+    },
+  );
 
   it("keeps listing resources for an unknown name with a trailing dot", async () => {
     discovery.createDiscoveryContext.mockReturnValue({

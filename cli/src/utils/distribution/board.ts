@@ -244,9 +244,7 @@ export function buildBoard(resources: DiscoveredResource[], dist: DistributionFi
         BOARD_COLUMNS.map((c, j) => [c, (rows[i] as BoardCell[])[j] as BoardCell]),
       ) as Record<BoardColumn, BoardCell>,
     })),
-    ...(dist
-      ? {}
-      : { hint: `Create ${DISTRIBUTION_FILE} with: flisk distribute status --init` }),
+    ...(dist ? {} : { hint: `Create ${DISTRIBUTION_FILE} with: flisk distribute status --init` }),
   };
 }
 

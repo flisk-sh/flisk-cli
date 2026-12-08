@@ -135,9 +135,7 @@ export function buildBoard(resources, dist) {
             ...r,
             cells: Object.fromEntries(BOARD_COLUMNS.map((c, j) => [c, rows[i][j]])),
         })),
-        ...(dist
-            ? {}
-            : { hint: `Create ${DISTRIBUTION_FILE} with: flisk distribute status --init` }),
+        ...(dist ? {} : { hint: `Create ${DISTRIBUTION_FILE} with: flisk distribute status --init` }),
     };
 }
 export function formatBoard(board) {
