@@ -10,7 +10,11 @@ describe("resource_create bring-your-own arguments (#605)", () => {
     ).toEqual(["resource", "byo1", "--type=bring-your-own", "--image=nginx", "--json"]);
     // A full reference keeps its registry, path, tag and digest.
     expect(
-      resourceCreateArgs.build({ name: "byo1", type: "bring-your-own", image: "ghcr.io/org/app:1.2" }),
+      resourceCreateArgs.build({
+        name: "byo1",
+        type: "bring-your-own",
+        image: "ghcr.io/org/app:1.2",
+      }),
     ).toContain("--image=ghcr.io/org/app:1.2");
     expect(
       resourceCreateArgs.build({ name: "byo1", type: "bring-your-own", image: "nginx@sha256:abc" }),
