@@ -116,7 +116,10 @@ import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
 import { readProjectJson } from "../utils/project-reader.js";
 import { promptSelect, promptText } from "../utils/prompt.js";
-import { getDefaultFeaturesForResourceType } from "../utils/resource-features.js";
+import {
+  getDefaultFeaturesForResourceType,
+  RESOURCE_COMMAND_FEATURES,
+} from "../utils/resource-features.js";
 import {
   applyLocalScaffold,
   isLocalScaffoldType,
@@ -1529,7 +1532,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
       if (name) assertValid(validateResourceName(name));
 
       const requestedFeatures: string[] = Array.isArray(options.feature) ? options.feature : [];
-      const supportedFeatures = ["prisma", "drizzle", "ddd"];
+      const supportedFeatures: readonly string[] = RESOURCE_COMMAND_FEATURES;
       const unknownFeatures = requestedFeatures.filter(
         (feature) => !supportedFeatures.includes(feature),
       );

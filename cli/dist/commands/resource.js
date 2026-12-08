@@ -30,7 +30,7 @@ import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
 import { readProjectJson } from "../utils/project-reader.js";
 import { promptSelect, promptText } from "../utils/prompt.js";
-import { getDefaultFeaturesForResourceType } from "../utils/resource-features.js";
+import { getDefaultFeaturesForResourceType, RESOURCE_COMMAND_FEATURES, } from "../utils/resource-features.js";
 import { applyLocalScaffold, isLocalScaffoldType, LOCAL_SCAFFOLD_TYPE_LIST, localFrontendWiring, localResourcePort, unwiredLocalFrontends, } from "../utils/resource-local.js";
 import { ResourceFilePlan } from "../utils/resource-plan.js";
 import { findPortOwner, reserveResourcePort, resourcePortReservation, } from "../utils/resource-port-reservation.js";
@@ -1085,7 +1085,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         if (name)
             assertValid(validateResourceName(name));
         const requestedFeatures = Array.isArray(options.feature) ? options.feature : [];
-        const supportedFeatures = ["prisma", "drizzle", "ddd"];
+        const supportedFeatures = RESOURCE_COMMAND_FEATURES;
         const unknownFeatures = requestedFeatures.filter((feature) => !supportedFeatures.includes(feature));
         if (unknownFeatures.length) {
             throw new FliskError(`Unknown resource feature: ${unknownFeatures.map((feature) => JSON.stringify(feature)).join(", ")}.`, [`Use one of: ${supportedFeatures.join(", ")}`]);
