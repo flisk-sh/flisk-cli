@@ -23,6 +23,7 @@ import { writeStackAssignments } from "./stack/assign.js";
 import { confirmStackUpdate, promptForResources, promptForStackName } from "./stack/prompt.js";
 import {
   assertCompatibleStackOptions,
+  assertJsonStackMode,
   assertNoExtraStackArguments,
   assertNonInteractiveInputs,
   isBareStackListRequest,
@@ -68,6 +69,7 @@ export const stackCommand = addYesOption(new Command("stack"))
   )
   .action(async (stackName, extra: string[], options) => {
     const action = async (): Promise<JsonCommandResult> => {
+      assertJsonStackMode(stackName, options);
       assertNoExtraStackArguments(stackName, extra, {
         isTTY: process.stdin.isTTY === true && !options.json,
         stackOf: (name) => {

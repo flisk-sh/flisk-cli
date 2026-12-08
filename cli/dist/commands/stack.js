@@ -13,7 +13,7 @@ import { findProjectRoot } from "../utils/paths.js";
 import { validateStackName } from "../utils/validation.js";
 import { writeStackAssignments } from "./stack/assign.js";
 import { confirmStackUpdate, promptForResources, promptForStackName } from "./stack/prompt.js";
-import { assertCompatibleStackOptions, assertNoExtraStackArguments, assertNonInteractiveInputs, isBareStackListRequest, planNamedResourceUpdates, } from "./stack/validate.js";
+import { assertCompatibleStackOptions, assertJsonStackMode, assertNoExtraStackArguments, assertNonInteractiveInputs, isBareStackListRequest, planNamedResourceUpdates, } from "./stack/validate.js";
 export { parseStackResourceConfig } from "./stack/assign.js";
 export { normalizeResourceNames } from "./stack/validate.js";
 export const stackCommand = addYesOption(new Command("stack"))
@@ -29,6 +29,7 @@ export const stackCommand = addYesOption(new Command("stack"))
     .addHelpText("after", "\nExamples:\n  flisk stack --list\n  flisk stack shop --resources orders-api web\n  flisk stack shop --move --resources orders-api --yes\n  flisk stack --remove --resources orders-api --yes")
     .action(async (stackName, extra, options) => {
     const action = async () => {
+        assertJsonStackMode(stackName, options);
         assertNoExtraStackArguments(stackName, extra, {
             isTTY: process.stdin.isTTY === true && !options.json,
             stackOf: (name) => {
