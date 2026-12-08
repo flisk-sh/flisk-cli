@@ -69,7 +69,6 @@ export const stackCommand = addYesOption(new Command("stack"))
   )
   .action(async (stackName, extra: string[], options) => {
     const action = async (): Promise<JsonCommandResult> => {
-      assertJsonStackMode(stackName, options);
       assertNoExtraStackArguments(stackName, extra, {
         isTTY: process.stdin.isTTY === true && !options.json,
         stackOf: (name) => {
@@ -80,6 +79,7 @@ export const stackCommand = addYesOption(new Command("stack"))
           }
         },
       });
+      assertJsonStackMode(stackName, options);
 
       const projectRoot = options.json ? findProjectRoot() : requireProjectRoot();
 
