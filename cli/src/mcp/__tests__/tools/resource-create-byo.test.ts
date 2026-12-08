@@ -51,8 +51,9 @@ describe("resource_create bring-your-own arguments (#605)", () => {
 
   it("advertises the new arguments in the tool's input schema", () => {
     const tool = createFliskTools().find((entry) => entry.name === "resource_create");
+    if (!tool) throw new Error("resource_create is not in the tool list");
     const properties = Object.keys(
-      (tool?.inputSchema as { properties?: Record<string, unknown> }).properties ?? {},
+      (tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {},
     );
     expect(properties).toEqual(
       expect.arrayContaining(["image", "dockerfile", "healthPath", "basePath"]),
