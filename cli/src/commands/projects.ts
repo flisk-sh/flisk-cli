@@ -156,7 +156,12 @@ async function confirmPrune(
   return confirmed;
 }
 
-export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("projects")))
+export const projectsCommand = attachNoPositionalHint(
+  addYesOption(
+    new Command("projects"),
+    "With --stale --prune: delete without asking (no effect without --prune)",
+  ),
+)
   .description(
     "Show project information and configuration status. Outside a project it lists the Flisk projects running on this machine and exits 0. --check exits 1 when there is no project or it is incomplete; with --stale it exits 0 when no stale projects are found",
   )

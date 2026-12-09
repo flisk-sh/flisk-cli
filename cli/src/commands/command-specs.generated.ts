@@ -134,7 +134,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     options: [
       {
         flags: "-y, --yes",
-        description: "Skip prompts and confirmations; use defaults",
+        description: "With --stale --prune: delete without asking (no effect without --prune)",
         defaultValue: false,
       },
       {
