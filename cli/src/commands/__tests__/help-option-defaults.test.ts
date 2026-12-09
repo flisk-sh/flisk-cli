@@ -59,3 +59,23 @@ it.each([createProgram, buildProgram])(
     expect(program.helpInformation()).toMatch(/-v, --version\s+Show the version number/);
   },
 );
+
+it("no option default is a quoted number in help (#702)", () => {
+  const offenders: string[] = [];
+  for (const build of [createProgram, buildProgram]) {
+    for (const command of collectCommands(build())) {
+      for (const option of command.options) {
+        if (
+          helpShowsDefault(option) &&
+          typeof option.defaultValue === "string" &&
+          /^-?\d+(\.\d+)?$/.test(option.defaultValue)
+        ) {
+          offenders.push(
+            `${commandPath(command)} ${option.flags} ${JSON.stringify(option.defaultValue)}`,
+          );
+        }
+      }
+    }
+  }
+  expect(offenders).toEqual([]);
+});

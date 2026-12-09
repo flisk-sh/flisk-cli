@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import { attachNoPositionalHint } from "../utils/command-helpers.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
@@ -103,7 +103,7 @@ function discoverProjectResources(projectRoot, secrets) {
 export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("logs")), "logs")
     .description("Print a bounded snapshot of recent logs from the running stack")
     .option("-s, --service <names...>", "Only these services (names as in flisk resources)")
-    .option("--tail <n>", "Number of most recent lines to return", String(DEFAULT_LOG_TAIL))
+    .addOption(new Option("--tail <n>", "Number of most recent lines to return").default(DEFAULT_LOG_TAIL))
     .option("--since <duration>", "Only logs newer than this duration, using real event times, for example 30s, 5m, 1h")
     .option("--grep <text>", "Filter log content (plain text; case-insensitive unless the pattern contains uppercase)")
     .option("--context <n>", "Include n lines before and after each match within the same service")

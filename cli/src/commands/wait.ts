@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import type { DiscoveredResource } from "../types/index.js";
 import { cliInvocation } from "../utils/cli-invocation.js";
 import { dependsOnOf } from "../utils/dependency-graph.js";
@@ -36,6 +36,7 @@ import {
   waitForTiltResourcesReady,
 } from "../utils/up-readiness.js";
 import {
+  DEFAULT_WAIT_TIMEOUT_SECONDS,
   fetchUnhealthyReport,
   formatUnhealthyLogTails,
   parseTimeoutSeconds,
@@ -66,7 +67,11 @@ function printLogTails(result: ServiceWaitOutcome): void {
 export const waitCommand = new Command("wait")
   .description("Wait until services are healthy")
   .argument("[services...]", "Only wait for these services (default: every service)")
-  .option("--timeout <seconds>", "How long to wait before giving up", "1800")
+  .addOption(
+    new Option("--timeout <seconds>", "How long to wait before giving up").default(
+      DEFAULT_WAIT_TIMEOUT_SECONDS,
+    ),
+  )
   .option("--json", "Output one JSON envelope with every service's state", false)
   .option(
     "--project <path>",
