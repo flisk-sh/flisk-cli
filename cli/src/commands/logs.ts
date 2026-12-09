@@ -254,7 +254,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
       options.after === undefined ? undefined : Number(options.after);
     const services: string[] = parseServiceNames(options.service as string[] | undefined) ?? [];
 
-    const reportAllHealthy = (): void => {
+    const reportAllHealthy = (notRunning: readonly string[] = []): void => {
       if (options.json) {
         console.log(
           JSON.stringify(
@@ -266,10 +266,17 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
               ...(source ? { source } : {}),
               lines: [],
               unhealthy: [],
+              ...(notRunning.length > 0 ? { notRunning: [...notRunning] } : {}),
               nextCursor: after ?? 0,
               truncated: false,
             }),
           ),
+        );
+        return;
+      }
+      if (notRunning.length > 0) {
+        console.log(
+          `No failing or starting services; ${notRunning.join(", ")} stopped (not running) and skipped by --unhealthy.`,
         );
         return;
       }
@@ -358,8 +365,14 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
               states,
             ),
           );
+          const considered = selected;
           selected = selected.filter((name) => bad.has(name));
-          if (selected.length === 0) return reportAllHealthy();
+          if (selected.length === 0) {
+            // A stopped service is neither failing nor starting, so --unhealthy skips it; name it instead
+            // of calling every service healthy while it is not running (#578).
+            const stopped = considered.filter((name) => states?.[name]?.status === "stopped");
+            return reportAllHealthy(stopped);
+          }
           const run = readNativeRunState(projectRoot);
           // The service logs are appended to across runs: without an explicit --since, only lines written since
           // this run's supervisor started can explain its state, never lines from an earlier `flisk up` (#5109).

@@ -528,6 +528,24 @@ describe("flisk logs (in-process)", () => {
       expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
     });
 
+    it("--unhealthy does not call a stopped service healthy (#578)", async () => {
+      nativeRuntime.nativeServiceStates.mockReturnValue({
+        api: { status: "ready" },
+        frontend: { status: "stopped", reason: "not running" },
+      });
+
+      const text = await runLogs(["--unhealthy"]);
+      expect(text.stdout).not.toContain("All services are healthy");
+      expect(text.stdout).toContain("frontend");
+      expect(text.stdout).toContain("stopped");
+      expect(nativeRuntime.readNativeLogLines).not.toHaveBeenCalled();
+
+      const json = await runLogs(["--json", "--unhealthy"]);
+      const data = parseEnvelope(json.stdout).data;
+      expect(data.unhealthy).toEqual([]);
+      expect(data.notRunning).toEqual(["frontend"]);
+    });
+
     it("--unhealthy --json names the blocker and the dependent it never started (#5109)", async () => {
       mockBlockedDependencyRun();
 
