@@ -4,7 +4,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createTempProject, runFlisk, validProjectJson } from "../../test-support/index.js";
+import {
+  createTempProject,
+  parseEnvelope,
+  runFlisk,
+  validProjectJson,
+} from "../../test-support/index.js";
 import { MASTER_CONFIG_FILES } from "../../utils/constants.js";
 
 const CLI_SPAWN_TIMEOUT_MS = 30_000;
@@ -65,6 +70,89 @@ describe("flisk project --check --quiet", () => {
       });
       expect(result.status).toBe(1);
       expect(result.stdout + result.stderr).toContain("Project configuration incomplete");
+    },
+    CLI_SPAWN_TIMEOUT_MS,
+  );
+});
+
+describe("flisk project --check with a skipped service.json (#708)", () => {
+  const api = {
+    schemaVersion: 1,
+    appType: "backend",
+    stack: "main",
+    command: "node server.js",
+    port: 4000,
+  };
+  const projectJson = validProjectJson({
+    name: "skipped-check",
+    discoveryPaths: ["services/*/*"],
+  });
+
+  function projectWithWeb(web: string | typeof api) {
+    return createTempProject({
+      projectJson,
+      generated: [...MASTER_CONFIG_FILES],
+      resources: { "main/api": api, "main/web": web },
+    });
+  }
+
+  it(
+    "exits 1 and lists the skipped file instead of printing valid",
+    () => {
+      const cwd = projectWithWeb("{bad");
+      const result = runFlisk(["project", "--check"], {
+        cwd,
+        timeout: CLI_SPAWN_TIMEOUT_MS,
+      });
+      const output = `${result.stdout}${result.stderr}`;
+      expect(result.status).toBe(1);
+      expect(output).toContain("services/main/web/service.json");
+      expect(output).toContain("invalid JSON");
+      expect(output).not.toContain("Project configuration is valid");
+    },
+    CLI_SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    "carries the skipped list in --json and exits 1",
+    () => {
+      const cwd = projectWithWeb("{bad");
+      const result = runFlisk(["project", "--check", "--json"], {
+        cwd,
+        timeout: CLI_SPAWN_TIMEOUT_MS,
+      });
+      expect(result.status).toBe(1);
+      expect(parseEnvelope(result.stdout)).toMatchObject({
+        data: {
+          action: "check",
+          valid: false,
+          hasProjectJson: true,
+          missingFiles: [],
+          skipped: [
+            {
+              file: "services/main/web/service.json",
+              reason: expect.stringContaining("invalid JSON"),
+            },
+          ],
+        },
+        errors: [{ code: "PROJECT_INCOMPLETE" }],
+      });
+    },
+    CLI_SPAWN_TIMEOUT_MS,
+  );
+
+  it(
+    "keeps a project whose service files all parse valid, with no skipped field",
+    () => {
+      const cwd = projectWithWeb(api);
+      const result = runFlisk(["project", "--check", "--json"], {
+        cwd,
+        timeout: CLI_SPAWN_TIMEOUT_MS,
+      });
+      expect(result.status).toBe(0);
+      const data = parseEnvelope(result.stdout).data;
+      expect(data).toMatchObject({ action: "check", valid: true, missingFiles: [] });
+      expect(data.skipped).toBeUndefined();
     },
     CLI_SPAWN_TIMEOUT_MS,
   );

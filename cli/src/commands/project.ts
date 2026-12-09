@@ -36,6 +36,7 @@ import { jsonSyntaxLine, preflightProjectFolder } from "../utils/project-preflig
 import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
 import { promptConfirm, promptMultiSelect, promptText } from "../utils/prompt.js";
 import { cleanStaleVolumesForScaffold } from "../utils/scaffold-volume-cleanup.js";
+import { discoverResourcesWithProblems, skippedServiceFiles } from "../utils/services.js";
 import { deriveProjectName, isTargetDirSafe, validateProjectName } from "../utils/validation.js";
 import {
   cloneProjectTemplate,
@@ -350,7 +351,15 @@ export const projectCommand = addYesOption(new Command("project"))
         const missingFiles = MASTER_CONFIG_FILES.filter(
           (f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f)),
         );
-        const valid = projectConfig !== undefined && missingFiles.length === 0;
+        // A service.json that discovery had to skip is a problem even when project.json and
+        // the generated files are present: reporting the project valid hid a service that
+        // would not run (#708). Only an existing project is scanned; with no project.json
+        // the missing-config report below already fails the check.
+        const discoveryProblems =
+          projectConfig !== undefined ? discoverResourcesWithProblems(projectRoot).problems : [];
+        const skipped = skippedServiceFiles(discoveryProblems, projectRoot).skipped ?? [];
+        const valid =
+          projectConfig !== undefined && missingFiles.length === 0 && skipped.length === 0;
 
         if (json) {
           return {
@@ -360,6 +369,7 @@ export const projectCommand = addYesOption(new Command("project"))
               valid,
               hasProjectJson: projectConfig !== undefined,
               missingFiles,
+              ...skippedServiceFiles(discoveryProblems, projectRoot),
             },
             errors: valid
               ? []
@@ -368,7 +378,14 @@ export const projectCommand = addYesOption(new Command("project"))
                     code: "PROJECT_INCOMPLETE",
                     message: "Project configuration incomplete",
                     suggestions: [
-                      `Run \`flisk project --yes${pathArg}\` to create the missing files`,
+                      ...(projectConfig === undefined || missingFiles.length > 0
+                        ? [`Run \`flisk project --yes${pathArg}\` to create the missing files`]
+                        : []),
+                      ...(skipped.length > 0
+                        ? [
+                            "Fix the skipped service file(s), then run `flisk project --check` again",
+                          ]
+                        : []),
                     ],
                   },
                 ],
@@ -384,10 +401,26 @@ export const projectCommand = addYesOption(new Command("project"))
           }
           process.exit(0);
         } else {
-          console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
+          const skippedOnly =
+            projectConfig !== undefined && missingFiles.length === 0 && skipped.length > 0;
+          console.log(
+            chalk.yellow(
+              skippedOnly
+                ? `⚠️  Project configuration has ${skipped.length} problem${skipped.length === 1 ? "" : "s"}:`
+                : "⚠️  Project configuration incomplete:",
+            ),
+          );
           if (!projectConfig) showDetail(".flisk/project.json (not found)", 3);
           for (const f of missingFiles) showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
-          showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+          for (const problem of skipped) {
+            showDetail(`${problem.file} (skipped): ${problem.reason}`, 3);
+          }
+          if (!projectConfig || missingFiles.length > 0) {
+            showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+          }
+          if (skipped.length > 0) {
+            showDetail("Fix the skipped service file(s), then run `flisk project --check` again.");
+          }
           process.exit(1);
         }
       }
