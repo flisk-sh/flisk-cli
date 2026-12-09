@@ -1333,6 +1333,27 @@ describe("flisk status in a local-process project", () => {
     }
   });
 
+  it("says Tilt does not apply when --tilt is requested in text mode (#645)", async () => {
+    const output = await runStatus(["--tilt"]);
+
+    expect(output).toContain("Tilt Resources:");
+    expect(output).toContain("Tilt does not apply: this project runs local processes");
+    expect(runTilt).not.toHaveBeenCalled();
+  });
+
+  it("reports Tilt as not applicable in --json when --tilt is requested (#645)", async () => {
+    const output = JSON.parse(await runStatus(["--json", "--tilt"]));
+
+    expect(output.data.runtime).toBe("native");
+    expect(output.data.tilt).toMatchObject({
+      available: false,
+      resourcesQueried: false,
+      resources: null,
+      reason: "Tilt does not apply: this project runs local processes",
+    });
+    expect(output.errors ?? []).toEqual([]);
+  });
+
   it("says stopped, not unknown, for services that are not running", async () => {
     const output = await runStatus();
 

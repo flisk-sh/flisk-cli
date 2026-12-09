@@ -551,8 +551,21 @@ export async function statusAction(options: StatusActionOptions, command: Comman
         ...(nativeStates && runtimeUrls.length > 0 ? { urls: runtimeUrls } : {}),
         ...(projectRoot ? { checkout: getCheckoutIdentity(projectRoot) } : {}),
         // A project of local processes has no Tilt at all (#5131): readiness is a top-level answer there, not a tilt block.
+        // When --tilt was asked for, still say why there is no Tilt section instead of dropping the flag (#645).
         ...(nativeStates
-          ? { readiness: readinessOut }
+          ? {
+              readiness: readinessOut,
+              ...(options.tilt
+                ? {
+                    tilt: {
+                      available: false,
+                      resourcesQueried: false,
+                      resources: null,
+                      reason: "Tilt does not apply: this project runs local processes",
+                    },
+                  }
+                : {}),
+            }
           : {
               tilt: {
                 // A Tilt answer from another project means this project has no Tilt, even if the Tilt CLI is installed.
@@ -861,7 +874,9 @@ export async function statusAction(options: StatusActionOptions, command: Comman
       console.log();
       showStep("Tilt Resources:");
       showDetail(
-        "none. Tilt is not running, and projects that run as local processes do not use it. Start the stack with: flisk up",
+        nativeStates
+          ? "none. Tilt does not apply: this project runs local processes"
+          : "none. Tilt is not running, and projects that run as local processes do not use it. Start the stack with: flisk up",
       );
     }
 
