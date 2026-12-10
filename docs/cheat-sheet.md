@@ -341,7 +341,7 @@ flisk stack --remove --resources orders-api --yes
 | Flag | Effect |
 | --- | --- |
 | `[stack]` | Show only this stack, in text or `--json` |
-| `--stack <name>` | Same filter as the positional argument |
+| `--stack <stack>` | Same filter as the positional argument |
 | `--services` | Include each stack's resources |
 | `-v`, `--verbose` | More detail per stack |
 | `--json` | Versioned JSON report |

@@ -16,14 +16,14 @@ const promptMocks = vi.hoisted(() => ({
 vi.mock("../../utils/prompt.js", () => promptMocks);
 
 describe("resource no-input flag hint (issue 4345)", () => {
-  it("names --stack <name> and --yes in the error and its suggestions", () => {
+  it("names --stack <stack> and --yes in the error and its suggestions", () => {
     const error = resourceNoInputError(
       new Error("No input available to answer the prompt. Run this in a terminal."),
     );
 
-    expect(error.message).toContain("--stack <name>");
+    expect(error.message).toContain("--stack <stack>");
     expect(error.message).toContain("--yes");
-    expect(error.suggestions.join(" ")).toContain("--stack <name>");
+    expect(error.suggestions.join(" ")).toContain("--stack <stack>");
     expect(error.suggestions.join(" ")).toContain("--yes");
   });
 
@@ -34,7 +34,7 @@ describe("resource no-input flag hint (issue 4345)", () => {
     const { error: machine, exitCode } = toMachineError(error);
 
     expect(exitCode).toBe(1);
-    expect(JSON.stringify(machine)).toContain("--stack <name>");
+    expect(JSON.stringify(machine)).toContain("--stack <stack>");
     expect(JSON.stringify(machine)).toContain("--yes");
   });
 
@@ -51,7 +51,7 @@ describe("resource no-input flag hint (issue 4345)", () => {
     const result = await runCommandInProcess(command, ["api", "--type", "backend"], projectRoot);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("--stack <name>");
+    expect(result.stderr).toContain("--stack <stack>");
     expect(result.stderr).toContain("--yes");
   });
 });

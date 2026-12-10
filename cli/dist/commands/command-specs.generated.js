@@ -26,7 +26,7 @@ export const COMMAND_SPECS = [
                 defaultValue: false,
             },
             {
-                flags: "--stack <name>",
+                flags: "-s, --stack <stack>",
                 description: "Only show this stack",
             },
             {
@@ -45,7 +45,7 @@ export const COMMAND_SPECS = [
         ],
         helpTexts: {
             after: [
-                "\nExamples:\n  flisk stacks\n  flisk stacks app\n  flisk stacks --stack app\n  flisk stacks app --json\n  flisk stacks --services\n  flisk stacks --json\n\nTo list the resources of one stack, run: flisk resources --stack <name>",
+                "\nExamples:\n  flisk stacks\n  flisk stacks app\n  flisk stacks --stack app\n  flisk stacks app --json\n  flisk stacks --services\n  flisk stacks --json\n\nTo list the resources of one stack, run: flisk resources --stack <stack>",
             ],
         },
         subcommands: [],
@@ -872,7 +872,7 @@ export const COMMAND_SPECS = [
                 description: "Hide stack information",
             },
             {
-                flags: "--stack <name>",
+                flags: "-s, --stack <stack>",
                 description: "Only report services in this stack",
             },
             {

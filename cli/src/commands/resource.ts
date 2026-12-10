@@ -1446,8 +1446,8 @@ export function resourceNoInputError(
   const example = typed?.name
     ? resourceNoInputExample(typed)
     : "flisk resource api --type backend --stack main --yes";
-  return new FliskError(`${detail} Pass --stack <name> or --yes to skip this prompt.`, [
-    "Pass --stack <name> to skip the stack prompt, or --yes to accept the default stack.",
+  return new FliskError(`${detail} Pass --stack <stack> or --yes to skip this prompt.`, [
+    "Pass --stack <stack> to skip the stack prompt, or --yes to accept the default stack.",
     `For example: ${example}.`,
   ]);
 }

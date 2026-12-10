@@ -115,7 +115,7 @@ function declaresVerbose(options: readonly CommandOptionSpec[]): boolean {
   return options.some((option) => optionNameMatches(option, "--verbose"));
 }
 
-/** True when `token` names one of the command's options that takes a value (`--stack <name>`). */
+/** True when `token` names one of the command's options that takes a value (`--stack <stack>`). */
 function takesOptionValue(options: readonly CommandOptionSpec[], token: string): boolean {
   return options.some(
     (option) =>

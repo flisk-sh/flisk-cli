@@ -76,7 +76,7 @@ export function applyGlobalVerboseFlag(args, specs) {
 function declaresVerbose(options) {
     return options.some((option) => optionNameMatches(option, "--verbose"));
 }
-/** True when `token` names one of the command's options that takes a value (`--stack <name>`). */
+/** True when `token` names one of the command's options that takes a value (`--stack <stack>`). */
 function takesOptionValue(options, token) {
     return options.some((option) => optionNameMatches(option, token) &&
         (option.flags.includes("<") || option.flags.includes("[")));

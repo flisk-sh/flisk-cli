@@ -17,9 +17,9 @@ export const stacksCommand = addProjectOption(routeUsageErrorsToJson(new Command
     .argument("[stack]", "Only show this stack (default: all stacks)")
     .option("-v, --verbose", "Show detailed information about each stack", false)
     .option("--services", "Include the list of resources in each stack", false)
-    .option("--stack <name>", "Only show this stack")
+    .option("-s, --stack <stack>", "Only show this stack")
     .option("--json", "Output a versioned JSON stack report", false)
-    .addHelpText("after", "\nExamples:\n  flisk stacks\n  flisk stacks app\n  flisk stacks --stack app\n  flisk stacks app --json\n  flisk stacks --services\n  flisk stacks --json\n\nTo list the resources of one stack, run: flisk resources --stack <name>")
+    .addHelpText("after", "\nExamples:\n  flisk stacks\n  flisk stacks app\n  flisk stacks --stack app\n  flisk stacks app --json\n  flisk stacks --services\n  flisk stacks --json\n\nTo list the resources of one stack, run: flisk resources --stack <stack>")
     .action(async (stackArg, options) => {
     const action = async () => {
         const projectRoot = findProjectRoot();
@@ -30,7 +30,7 @@ export const stacksCommand = addProjectOption(routeUsageErrorsToJson(new Command
         const discovery = createDiscoveryContext();
         const verbose = options.verbose || stacksCommand.parent?.opts().verbose === true;
         if (typeof stackArg === "string" && typeof options.stack === "string") {
-            throw new FliskError("Choose one of [stack] and --stack <name>", ["Pass the stack as a positional argument or with --stack, not both"], 2);
+            throw new FliskError("Choose one of [stack] and --stack <stack>", ["Pass the stack as a positional argument or with --stack, not both"], 2);
         }
         const stackName = typeof stackArg === "string"
             ? stackArg

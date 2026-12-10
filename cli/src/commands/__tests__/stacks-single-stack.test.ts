@@ -71,7 +71,7 @@ describe("flisk stacks with one stack", () => {
     const result = runFlisk(["stacks", "app", "--stack", "web"], { cwd: project() });
     expect(result.status).toBe(2);
     const combined = `${result.stdout}\n${result.stderr}`;
-    expect(combined).toContain("Choose one of [stack] and --stack <name>");
+    expect(combined).toContain("Choose one of [stack] and --stack <stack>");
   });
 
   it("returns a machine error envelope when a positional stack and --stack are both passed with --json", () => {
@@ -79,7 +79,7 @@ describe("flisk stacks with one stack", () => {
     expect(result.status).toBe(2);
     const envelope = parseEnvelope(result.stdout);
     expect(envelope.data).toBeNull();
-    expect(envelope.errors[0].message).toBe("Choose one of [stack] and --stack <name>");
+    expect(envelope.errors[0].message).toBe("Choose one of [stack] and --stack <stack>");
   });
 
   it("treats an empty positional stack as a named stack", () => {
@@ -117,7 +117,7 @@ describe("flisk stacks with one stack", () => {
     const result = runFlisk(["stacks", "--help"], { cwd: project() });
     const text = `${result.stdout}\n${result.stderr}`;
     expect(text).toContain("[stack]");
-    expect(text).toContain("--stack <name>");
+    expect(text).toContain("--stack <stack>");
     expect(text).toContain("flisk stacks app");
   });
 });
