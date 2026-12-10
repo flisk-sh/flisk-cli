@@ -5,7 +5,7 @@ import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { cwd } from "node:process";
 import chalk from "chalk";
 import { Command } from "commander";
-import { validateProjectConfig } from "../generator/project-config.js";
+import { normalizeProjectConfig, validateProjectConfig } from "../generator/project-config.js";
 import { generateMasterConfigs, readProjectConfig } from "../generator/template-engine.js";
 import { claudeGuardHookNeedsWiring, installAgentSkills, PROJECT_CLAUDE_SETTINGS, } from "../utils/agent-skills.js";
 import { writeTextFileAtomic } from "../utils/atomic-write.js";
@@ -24,8 +24,10 @@ import { jsonSyntaxLine, preflightProjectFolder } from "../utils/project-preflig
 import { PROJECT_TEMPLATES } from "../utils/project-templates.js";
 import { promptConfirm, promptMultiSelect, promptText } from "../utils/prompt.js";
 import { cleanStaleVolumesForScaffold } from "../utils/scaffold-volume-cleanup.js";
+import { checkDockerfilePorts, checkServicePorts } from "../utils/service-config-checks.js";
+import { discoverResourcesFromRoot, discoverResourcesWithProblems } from "../utils/services.js";
 import { deriveProjectName, isTargetDirSafe, validateProjectName } from "../utils/validation.js";
-import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, lastLine, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
+import { cloneProjectTemplate, DEFAULT_PROJECT_JSON, discoverExistingServiceStacks, enableDiscoveredStacks, isLocalRuntimeProject, LOCAL_DEFAULT_PROJECT_JSON, lastLine, rawConfigHasDockerContent, syncDiscoveredStacksToPreAlpha, writeDefaultProjectConfig, } from "./project/clone.js";
 import { backupProjectJson, formatProjectConfigChanges, projectConfigChanges, } from "./project/force-reset.js";
 import { ACTION_WORD_HINTS, actionWordHint, exitUnknownTemplate, formatProjectPaths, printTemplateCatalog, } from "./project/template-catalog.js";
 // The catalog, clone and config helpers moved into commands/project/ (#4891); this
@@ -67,7 +69,21 @@ function readProjectConfigInput(filePath) {
     }
     // Preserve extra user fields while adding normalized phases for older files.
     const retry = `\`flisk project --config-file ${shellQuote(filePath)}\``;
-    return { ...input, ...validateProjectConfig(input, filePath, retry) };
+    const normalized = validateProjectConfig(input, filePath, retry);
+    const config = { ...input, ...normalized };
+    // Validate the file but write back the user's own shape: a trimmed local-runtime file (#119)
+    // must stay trimmed instead of gaining the defaults the readers fill in at read time. A
+    // legacy `stacks` file keeps its normalized phases, since the input did carry that shape.
+    if (input?.phases === undefined && input?.stacks === undefined) {
+        config.phases = undefined;
+    }
+    if (input?.optional_infra === undefined) {
+        config.optional_infra = undefined;
+    }
+    if (input?.discovery === undefined) {
+        config.discovery = undefined;
+    }
+    return config;
 }
 /** Verdaccio is a paid, off-by-default service; only a project that asks for it gets its URL keys (#3711). */
 function envKeyOptions(projectRoot) {
@@ -215,6 +231,14 @@ export const projectCommand = addYesOption(new Command("project"))
                     "Drop --check to create the project with that name",
                 ]);
             }
+            // --check reads the project on disk; it never loads a config file, so a file the user
+            // named would be ignored while the command reports the current project as valid (#643).
+            if (options.configFile) {
+                throw new FliskError("`--config-file` does not apply to `--check`, which only reports", [
+                    "Drop --check to create the project from that file",
+                    "Drop --config-file to check the project on disk",
+                ]);
+            }
             // Recovery commands must point at the same destination the user
             // selected: without --path they would initialise or regenerate the
             // caller's project instead of the checked one (#5035).
@@ -234,8 +258,52 @@ export const projectCommand = addYesOption(new Command("project"))
                     throw error;
             }
             const missingFiles = MASTER_CONFIG_FILES.filter((f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f)));
-            const valid = projectConfig !== undefined && missingFiles.length === 0;
+            const skipped = projectConfig
+                ? discoverResourcesWithProblems(projectRoot).problems.map((problem) => ({
+                    file: relative(projectRoot, problem.path).replaceAll("\\", "/"),
+                    reason: problem.reason,
+                }))
+                : [];
+            const resources = projectConfig ? discoverResourcesFromRoot(projectRoot) : [];
+            const portErrors = projectConfig
+                ? [
+                    checkServicePorts(projectRoot, resources),
+                    checkDockerfilePorts(projectRoot, resources),
+                ]
+                    .filter((check) => check.didPass === false)
+                    .map((check) => check.message)
+                : [];
+            const valid = projectConfig !== undefined &&
+                missingFiles.length === 0 &&
+                skipped.length === 0 &&
+                portErrors.length === 0;
             if (json) {
+                const errors = [
+                    ...(!projectConfig || missingFiles.length > 0 || skipped.length > 0
+                        ? [
+                            {
+                                code: "PROJECT_INCOMPLETE",
+                                message: skipped.length > 0 && missingFiles.length === 0 && projectConfig !== undefined
+                                    ? `Project configuration has ${skipped.length} skipped service.json ${skipped.length === 1 ? "file" : "files"}`
+                                    : "Project configuration incomplete",
+                                suggestions: [
+                                    skipped.length > 0 && missingFiles.length === 0 && projectConfig !== undefined
+                                        ? "Fix the skipped service.json file(s) or run `flisk config verify`"
+                                        : `Run \`flisk project --yes${pathArg}\` to create the missing files`,
+                                ],
+                            },
+                        ]
+                        : []),
+                    ...(portErrors.length > 0
+                        ? [
+                            {
+                                code: "CONFIG_OUT_OF_SYNC",
+                                message: portErrors.join("; "),
+                                suggestions: ["Run `flisk config verify` to inspect mismatches"],
+                            },
+                        ]
+                        : []),
+                ];
                 return {
                     data: {
                         action: "check",
@@ -243,18 +311,10 @@ export const projectCommand = addYesOption(new Command("project"))
                         valid,
                         hasProjectJson: projectConfig !== undefined,
                         missingFiles,
+                        skipped,
+                        ...(portErrors.length > 0 ? { portErrors } : {}),
                     },
-                    errors: valid
-                        ? []
-                        : [
-                            {
-                                code: "PROJECT_INCOMPLETE",
-                                message: "Project configuration incomplete",
-                                suggestions: [
-                                    `Run \`flisk project --yes${pathArg}\` to create the missing files`,
-                                ],
-                            },
-                        ],
+                    errors,
                     exitCode: valid ? 0 : 1,
                 };
             }
@@ -267,12 +327,24 @@ export const projectCommand = addYesOption(new Command("project"))
                 process.exit(0);
             }
             else {
-                console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
-                if (!projectConfig)
-                    showDetail(".flisk/project.json (not found)", 3);
-                for (const f of missingFiles)
-                    showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
-                showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+                if (!projectConfig || missingFiles.length > 0 || skipped.length > 0) {
+                    const problemCount = (projectConfig ? 0 : 1) + missingFiles.length + skipped.length;
+                    console.log(chalk.yellow(skipped.length > 0
+                        ? `⚠️  Project configuration has ${problemCount} ${problemCount === 1 ? "problem" : "problems"}:`
+                        : "⚠️  Project configuration incomplete:"));
+                    if (!projectConfig)
+                        showDetail(".flisk/project.json (not found)", 3);
+                    for (const f of missingFiles)
+                        showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
+                    for (const s of skipped)
+                        showDetail(`${s.file} (${s.reason})`, 3);
+                    if (!projectConfig || missingFiles.length > 0) {
+                        showDetail(`Run \`flisk project${pathArg}\` to create them.`);
+                    }
+                }
+                for (const err of portErrors) {
+                    console.log(chalk.red(`❌ ${err}`));
+                }
                 process.exit(1);
             }
         }
@@ -300,7 +372,9 @@ export const projectCommand = addYesOption(new Command("project"))
             }
             const discoveredStacks = discoverExistingServiceStacks(projectRoot);
             const autoEnabledStacks = syncDiscoveredStacksToPreAlpha(projectConfig, discoveredStacks);
-            const shouldRewriteProjectConfig = autoEnabledStacks.length > 0 || !rawProjectConfig.phases;
+            // Rewrite only when stacks were auto-enabled or the file is in the legacy `stacks` form.
+            // A trimmed local-runtime file has neither `phases` nor `stacks` and stays trimmed (#119).
+            const shouldRewriteProjectConfig = autoEnabledStacks.length > 0 || rawProjectConfig.stacks !== undefined;
             if (shouldRewriteProjectConfig) {
                 writeTextFileAtomic(projectJsonPath, `${JSON.stringify(projectConfig, null, 2)}\n`);
             }
@@ -381,7 +455,18 @@ export const projectCommand = addYesOption(new Command("project"))
                     showSuccess(`Loaded config from: ${configFilePath}`);
             }
             else if (yes) {
-                projectConfig = JSON.parse(JSON.stringify(DEFAULT_PROJECT_JSON));
+                // A local-runtime project gets the trimmed file, unless the file being replaced
+                // already carries Docker content (a --force reset keeps the full shape, #119).
+                let existingHasDockerContent = false;
+                try {
+                    existingHasDockerContent = rawConfigHasDockerContent(projectJsonBefore ? JSON.parse(projectJsonBefore) : undefined);
+                }
+                catch {
+                    existingHasDockerContent = false;
+                }
+                projectConfig = JSON.parse(JSON.stringify(isLocalRuntimeProject(projectRoot) && !existingHasDockerContent
+                    ? LOCAL_DEFAULT_PROJECT_JSON
+                    : DEFAULT_PROJECT_JSON));
                 projectConfig.project.name =
                     requestedName ?? deriveProjectName(basename(projectRoot), projectRoot);
                 if (!quiet)
@@ -480,6 +565,15 @@ export const projectCommand = addYesOption(new Command("project"))
                     parsedDiscoveryPaths.length > 0
                         ? parsedDiscoveryPaths
                         : DEFAULT_PROJECT_JSON.discovery.paths;
+            }
+            // Validate the config before syncing: a --config-file missing required fields (or with
+            // a wrong-typed block) fails here, inside the cleanup. A trimmed local-runtime file
+            // (#119) normalizes fine, since missing blocks fall back to the current defaults.
+            const normalized = normalizeProjectConfig(projectConfig);
+            if (!normalized.ok) {
+                throw new ConfigInvalidError(`Invalid project configuration: ${normalized.problems
+                    .map((p) => `${p.field || "config"}: expected ${p.expected}`)
+                    .join("; ")}`, ["Fix the config file, or drop --config-file to use the defaults"]);
             }
             autoEnabledStacks = syncDiscoveredStacksToPreAlpha(projectConfig, discoveredStacks);
             if (autoEnabledStacks.length > 0 && !quiet) {

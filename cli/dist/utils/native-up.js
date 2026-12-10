@@ -18,6 +18,7 @@ import { dependencyWaves, findMissingPrograms, formatPrefix, isPortListening, is
 import { installGuidance } from "./package-script-programs.js";
 import { findPortOccupant } from "./port-occupant.js";
 import { readProjectNameOrUndefined } from "./project-reader.js";
+import { readProjectRecords } from "./project-registry.js";
 import { runDatabaseUses, writeRunDatabases } from "./run-databases.js";
 import { databaseResourceNames, namesSharedPlatformPostgres } from "./shared-platform-postgres.js";
 import { describeToolchainFinding, findToolchainMismatches } from "./toolchain.js";
@@ -149,6 +150,13 @@ export function explicitCheckoutName(projectRoot, vars) {
     const { FLISK_CHECKOUT_NAME: given, ...rest } = vars;
     return perCheckoutName(projectRoot, given !== undefined && given !== getCheckoutName(projectRoot) ? vars : rest);
 }
+export function formatNativeFailureLine(failure) {
+    const prefix = `${failure.name}: `;
+    const reason = failure.reason.startsWith(prefix)
+        ? failure.reason.slice(prefix.length)
+        : failure.reason;
+    return `  ✗ ${failure.name}: ${reason}`;
+}
 /**
  * The static preflight shared by `flisk up` and `flisk up --dry-run`: an invalid plan (including two services on one
  * port), a binding toolchain mismatch and a command whose program is not installed. Everything here only reads, so a
@@ -191,16 +199,35 @@ export function nativeUpPreflight(selected, plan) {
  * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
  * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
  */
-export async function nativeUpPortPreflight(services) {
+export function findNativePortOwner(pid, records = readProjectRecords(), readState = readNativeRunState) {
+    for (const record of records) {
+        for (const root of record.roots) {
+            const state = readState(root);
+            if (!state?.services)
+                continue;
+            for (const [serviceName, info] of Object.entries(state.services)) {
+                if (info.pid === pid) {
+                    return { projectRoot: root, serviceName };
+                }
+            }
+        }
+    }
+    return undefined;
+}
+export async function nativeUpPortPreflight(services, lookupOwner = (pid) => findNativePortOwner(pid)) {
     const problems = [];
     for (const service of services) {
         if (service.port === undefined || !(await isPortListening(service.port)))
             continue;
         const occupant = findPortOccupant(service.port);
+        const owner = occupant ? lookupOwner(occupant.pid) : undefined;
+        const message = owner
+            ? `Port ${service.port} for service "${service.name}" is used by "${owner.serviceName}" in ${owner.projectRoot} (pid ${occupant?.pid}). Run \`flisk down\` there, or change "port" in the service.json.`
+            : `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`;
         problems.push({
             code: "PORT_IN_USE",
             failure: { name: service.name, exitCode: null },
-            message: `Port ${service.port} for service "${service.name}" is already in use${occupant ? ` by ${occupant.command} (pid ${occupant.pid})` : ""}. Stop it, or change "port" in the service.json.`,
+            message,
         });
     }
     return problems;
@@ -361,14 +388,28 @@ export function nativeUpPlan(run) {
     }
 }
 /**
- * One preflight for both modes: a dry run must refuse the same project a real start would refuse. It only reads,
- * so the problems are collected before the dry-run plan is printed, and no generated file is written.
+ * One preflight for both modes. It only reads, so the problems are collected before the dry-run plan is printed, and
+ * no generated file is written. A dry run is a preview (#718): a missing toolchain or uninstalled dependencies are
+ * reported as problems alongside the plan, while an invalid plan (e.g. duplicate ports) still refuses.
  */
+const DRY_RUN_PREVIEW_PROBLEM_CODES = new Set([
+    "TOOLCHAIN_MISMATCH",
+    "NATIVE_COMMAND_NOT_FOUND",
+]);
 export function nativeUpStaticPreflight(run) {
     const problems = nativeUpPreflight(run.input.selected, run.plan);
-    if (problems.length > 0) {
-        run.failProblems(problems, run.input.dryRun ? { dryRun: true } : {});
+    if (problems.length === 0)
+        return;
+    if (!run.input.dryRun) {
+        run.failProblems(problems);
+        return;
     }
+    const blocking = problems.filter((problem) => !DRY_RUN_PREVIEW_PROBLEM_CODES.has(problem.code));
+    if (blocking.length > 0) {
+        run.failProblems(blocking, { dryRun: true });
+        return;
+    }
+    run.staticProblems = problems;
 }
 /**
  * Check for a live run before printing the start banner: a second `flisk up` starts nothing, so it must not
@@ -447,9 +488,25 @@ export async function nativeUpDryRun(run) {
     if (!literalPortsCheck.didPass && !run.quiet) {
         console.warn(chalk.yellow(`⚠️  Literal ports: ${literalPortsCheck.message}`));
     }
-    const portProblems = await nativeUpPortPreflight(run.plan.services);
+    // A stack this project already runs holds its own ports: they are not a conflict, a restart frees them (#621).
+    const running = readNativeRunState(input.projectRoot);
+    const alreadyRunning = Boolean(running && running.pid !== process.pid && isProcessAlive(running.pid));
+    const ownServices = new Set(alreadyRunning
+        ? run.plan.services
+            .filter((service) => {
+            const own = running?.services?.[service.name];
+            return own && !own.failed && own.port !== undefined && own.port === service.port;
+        })
+            .map((service) => service.name)
+        : []);
+    const portProblems = await nativeUpPortPreflight(run.plan.services.filter((service) => !ownServices.has(service.name)));
     if (portProblems.length > 0) {
         run.failProblems(portProblems, { dryRun: true });
+    }
+    if (!run.quiet && run.staticProblems?.length) {
+        for (const problem of run.staticProblems) {
+            console.warn(chalk.yellow(`⚠️  ${problem.message}`));
+        }
     }
     input.emit?.({
         ok: true,
@@ -465,6 +522,7 @@ export async function nativeUpDryRun(run) {
         ...(run.containers.length > 0
             ? { containers: run.containers.map((service) => service.name) }
             : {}),
+        ...(run.staticProblems?.length ? { problems: run.staticProblems } : {}),
         ...(literalWarnings.length > 0 ? { warnings: literalWarnings } : {}),
     });
     if (!run.quiet)
@@ -618,7 +676,7 @@ export async function nativeUpStart(run) {
             "Local process startup failed:",
             // Quiet (--json, MCP): nothing was printed above, so each failure carries its service's last lines.
             ...failures.flatMap((failure) => [
-                `  ✗ ${failure.name}: ${failure.reason}`,
+                formatNativeFailureLine(failure),
                 ...(run.quiet ? (failure.logs ?? []).map((line) => `      ${line}`) : []),
             ]),
             ...(ready.length > 0

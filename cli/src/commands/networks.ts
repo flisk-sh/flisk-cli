@@ -23,7 +23,6 @@ import { createMachineEnvelope, writeMachineError } from "../utils/machine-outpu
 import { nativeServiceStates } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
-import { checkPortStatus } from "../utils/port-assignment.js";
 import { DEFAULT_PROJECT_NAME, readProjectNameOrUndefined } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { relativeResourceFolder } from "../utils/resource-relative-path.js";
@@ -36,7 +35,7 @@ import {
 } from "../utils/service-urls.js";
 import { stackExists } from "../utils/services.js";
 import { buildServicePorts } from "../utils/status-ports.js";
-import { isValidPort, sanitizeForShell } from "../utils/validation.js";
+import { sanitizeForShell } from "../utils/validation.js";
 import { findOnPath } from "../utils/which.js";
 
 export { withTrailingSlash };
@@ -216,7 +215,7 @@ export function determineDefaultDomain(
 
 export async function checkServiceStatus(
   serviceName: string,
-  port?: number,
+  _port?: number,
   url?: string,
   report: (warning: ServiceStatusWarning) => void = reportStatusWarning,
 ): Promise<"running" | "stopped" | "unknown"> {
@@ -234,24 +233,9 @@ export async function checkServiceStatus(
     }
 
     const httpStatus = await checkHttpStatus(validUrl.toString(), report);
-    // When the probe could not run, fall through to the port and Docker checks below.
+    // When the probe could not run, fall through to the Docker container check below.
+    // A bare localhost port probe cannot distinguish Flisk's container from an unrelated listener (#694).
     if (httpStatus !== "unavailable") return httpStatus;
-  }
-
-  if (port && isValidPort(port)) {
-    const portStatus = await checkPortStatus(port);
-    if (portStatus === "running") {
-      return "running";
-    }
-    if (portStatus === "unknown") {
-      report({
-        kind: "port",
-        message:
-          process.platform === "win32"
-            ? `Could not check port ${port} with the Windows TCP probe`
-            : `Could not check port ${port} (port probe unavailable)`,
-      });
-    }
   }
 
   try {
@@ -533,8 +517,10 @@ export const networksCommand = addProjectOption(
           const statusEmoji = colorizeByStatus(statusSymbol, service.status);
 
           const namePart = formatPadded(service.name, 22);
+          // Only an http(s) address opens in a browser; a database's host:port is shown plain.
+          const browserUrl = /^https?:\/\//.test(service.url);
           const urlPart =
-            service.status === "running"
+            service.status === "running" && browserUrl
               ? chalk.cyan.underline(service.url)
               : chalk.gray(service.url); // Gray out URL if stopped
 
@@ -551,7 +537,9 @@ export const networksCommand = addProjectOption(
       }
       console.log();
       console.log(chalk.gray(formatBoxLine("─", DEFAULT_BOX_WIDTH - 2)));
-      console.log(chalk.gray("🖱️  Click any URL above to open in browser"));
+      if (filteredServices.some((service) => /^https?:\/\//.test(service.url))) {
+        console.log(chalk.gray("🖱️  Click any URL above to open in browser"));
+      }
       console.log(
         chalk.gray("📊 Status: ") +
           chalk.green("✓ Running") +

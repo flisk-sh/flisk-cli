@@ -1,6 +1,6 @@
 import type { DiscoveredResource } from "../types/index.js";
 import type { JsonEmitter } from "./json-output.js";
-import { type NativeRunPlan, type NativeServicePlan, NativeSupervisor } from "./native-runtime.js";
+import { type NativeRunPlan, type NativeServicePlan, NativeSupervisor, readNativeRunState } from "./native-runtime.js";
 export interface NativeFailure {
     name: string;
     reason: string;
@@ -97,6 +97,10 @@ export interface UpPreflightProblem {
         program?: string;
     };
 }
+export declare function formatNativeFailureLine(failure: {
+    name: string;
+    reason: string;
+}): string;
 /**
  * The static preflight shared by `flisk up` and `flisk up --dry-run`: an invalid plan (including two services on one
  * port), a binding toolchain mismatch and a command whose program is not installed. Everything here only reads, so a
@@ -110,7 +114,14 @@ export declare function nativeUpPreflight(selected: readonly DiscoveredResource[
  * The host-port half of the same preflight. A real run calls it only after an already-running stack has been reported,
  * since that stack legitimately holds its own ports; a dry run calls it before printing its plan.
  */
-export declare function nativeUpPortPreflight(services: readonly NativeServicePlan[]): Promise<UpPreflightProblem[]>;
+export declare function findNativePortOwner(pid: number, records?: import("./project-registry.js").ProjectRecord[], readState?: typeof readNativeRunState): {
+    projectRoot: string;
+    serviceName: string;
+} | undefined;
+export declare function nativeUpPortPreflight(services: readonly NativeServicePlan[], lookupOwner?: (pid: number) => {
+    projectRoot: string;
+    serviceName: string;
+} | undefined): Promise<UpPreflightProblem[]>;
 interface UpLock {
     /** Set when another live `flisk up` owns the project; the caller answers from the existing already-running branch. */
     busyPid?: number;
@@ -144,6 +155,8 @@ export interface NativeUpRun {
     containers: NativeServicePlan[];
     /** The banner step's product: the dependency waves the dry-run plan reports. */
     startOrder: string[][];
+    /** Static preflight problems (e.g. missing toolchain or node_modules) deferred so --dry-run still previews. */
+    staticProblems?: readonly UpPreflightProblem[];
     /** The ports a checkout running under its own name moved to, by service (#4047). Empty for a single checkout. */
     chosenPorts: Map<string, number>;
     /** The ports service.json declares, by service, before any remap. */
@@ -174,10 +187,6 @@ export declare function nativeUpEnv(run: NativeUpRun): void;
  * views later steps print and check. A `${VAR}` that expanded to nothing is warned about once here.
  */
 export declare function nativeUpPlan(run: NativeUpRun): void;
-/**
- * One preflight for both modes: a dry run must refuse the same project a real start would refuse. It only reads,
- * so the problems are collected before the dry-run plan is printed, and no generated file is written.
- */
 export declare function nativeUpStaticPreflight(run: NativeUpRun): void;
 export declare function nativeUpExistingRun(run: NativeUpRun): Promise<void>;
 /** The start banner and the service list it prints, plus the dependency waves a dry run reports. */

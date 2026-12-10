@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import { attachNoPositionalHint } from "../utils/command-helpers.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
@@ -9,17 +9,17 @@ import { dependsOnOf } from "../utils/dependency-graph.js";
 import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, runCommand, showErrorAndExit } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
-import { applyLogCursor, isValidCursor } from "../utils/log-cursors.js";
+import { applyLogCursor, isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { isValidNativeRun } from "../utils/native-log.js";
-import { isNativeRunSupervisorAlive, nativeServiceStates, nativeUnhealthyServices, readNativeLogLines, readNativeRunState, recordedNativeServiceNames, } from "../utils/native-runtime.js";
+import { isNativeRunSupervisorAlive, nativeRunIdsByService, nativeServiceStates, nativeUnhealthyServices, readNativeLogLines, readNativeRunState, recordedNativeServiceNames, } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { addProjectOption, resolveCommandProject } from "../utils/project-resolution.js";
 import { EnvUnreadableError, envSecretValues, redactLogLines, redactSecrets, redactValue, } from "../utils/secret-redaction.js";
 import { parseServiceNames } from "../utils/service-names.js";
 import { deriveServiceStates } from "../utils/service-runtime-state.js";
 import { discoverResourcesWithProblems, warnAboutSkippedFiles } from "../utils/services.js";
-import { unhealthyServiceNames } from "../utils/status-groups.js";
+import { hasNoOwnProcess, unhealthyServiceNames, } from "../utils/status-groups.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import { compileLogGrep, DEFAULT_LOG_TAIL, filterLogContent, filterLogLinesSince, filterLogSource, isTiltConnectionFailure, isValidLogContext, isValidLogSource, isValidSince, isValidTail, LOG_SOURCES, MAX_LOG_TAIL, parseTiltLogLines, parseTiltWebviewLogLines, sinceMilliseconds, } from "../utils/tilt-logs.js";
 import { tiltUnreachableMessage } from "../utils/tilt-unreachable-message.js";
@@ -103,11 +103,11 @@ function discoverProjectResources(projectRoot, secrets) {
 export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("logs")), "logs")
     .description("Print a bounded snapshot of recent logs from the running stack")
     .option("-s, --service <names...>", "Only these services (names as in flisk resources)")
-    .option("--tail <n>", "Number of most recent lines to return", String(DEFAULT_LOG_TAIL))
+    .addOption(new Option("--tail <n>", "Number of most recent lines to return").default(DEFAULT_LOG_TAIL))
     .option("--since <duration>", "Only logs newer than this duration, using real event times, for example 30s, 5m, 1h")
     .option("--grep <text>", "Filter log content (plain text; case-insensitive unless the pattern contains uppercase)")
     .option("--context <n>", "Include n lines before and after each match within the same service")
-    .option("--after <cursor>", "Only lines with a sequence number greater than this cursor, returned as data.nextCursor by a previous --json read")
+    .option("--after <cursor>", "Only lines with a sequence number greater than this cursor (0 to 9007199254740991), returned as data.nextCursor by a previous --json read")
     .option("--source <source>", "Only runtime output (what the service printed) or build output (image build steps); a crash cause is in runtime")
     .option("--run <run>", "Only one run of each local-process service: current, previous, or a run id")
     .option("--unhealthy", "Only services that are failing or still starting", false)
@@ -135,7 +135,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         }
         return showErrorAndExit(message, exitCode);
     };
-    if (!isValidTail(options.tail))
+    if (!isValidTail(String(options.tail)))
         fail("USAGE", `--tail must be an integer from 1 to ${MAX_LOG_TAIL}`, 2);
     if (options.since !== undefined && !isValidSince(options.since)) {
         fail("USAGE", "--since must be a duration such as 30s, 5m or 1h", 2, [
@@ -143,6 +143,9 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         ]);
     }
     if (options.after !== undefined && !isValidCursor(String(options.after))) {
+        if (isOutOfRangeCursor(String(options.after))) {
+            fail("USAGE", "--after is out of range; use data.nextCursor from a previous flisk logs --json read (max 9007199254740991)", 2);
+        }
         fail("USAGE", "--after must be a non-negative integer cursor from a previous logs read", 2);
     }
     if (options.source !== undefined && !isValidLogSource(options.source)) {
@@ -168,7 +171,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     const tail = Number(options.tail);
     const after = options.after === undefined ? undefined : Number(options.after);
     const services = parseServiceNames(options.service) ?? [];
-    const reportAllHealthy = () => {
+    const reportAllHealthy = (stopped = []) => {
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({
                 services,
@@ -178,9 +181,14 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
                 ...(source ? { source } : {}),
                 lines: [],
                 unhealthy: [],
+                ...(stopped.length > 0 ? { stopped } : {}),
                 nextCursor: after ?? 0,
                 truncated: false,
             })));
+            return;
+        }
+        if (stopped.length > 0) {
+            console.log(`No failing or starting services; stopped (not running): ${stopped.join(", ")}.`);
             return;
         }
         console.log("All services are healthy; nothing to show with --unhealthy.");
@@ -234,6 +242,15 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
                 const error = errorFactories.unknownServices(unknown, available);
                 fail("UNKNOWN_SERVICE", error.message, error.exitCode, error.suggestions);
             }
+            // A local process has no image build step, so build output can never exist. Say so, rather than the
+            // "may not have started" message an empty build read would print (#626).
+            if (source === "build") {
+                fail("BUILD_LOGS_UNAVAILABLE", "Build logs are not available: local-process services have no build step. Use --source runtime for what they printed.", 2);
+            }
+            // A local-process project has no Tilt daemon, so --port has no effect and should not be silently ignored (#625).
+            if (options.port !== undefined) {
+                fail("USAGE", "--port applies to Docker/Tilt projects; this project runs local processes.", 2);
+            }
             // A local-process project has no Tilt to reach, so an idle run is not a "Tilt not running" error.
             // Report the actual state instead, with a runtime-neutral code and command to start the stack.
             const states = nativeServiceStates(projectRoot, available);
@@ -247,9 +264,15 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             let sinceMs = options.since === undefined ? undefined : sinceMilliseconds(options.since);
             if (options.unhealthy) {
                 const bad = new Set(unhealthyServiceNames(available.map((name) => ({ name })), states));
+                const stopped = selected.filter((name) => {
+                    const state = states?.[name];
+                    return (!bad.has(name) &&
+                        notRunning(state?.status ?? "unknown") &&
+                        !hasNoOwnProcess(resources.find((resource) => resource.name === name) ?? { type: undefined }, state));
+                });
                 selected = selected.filter((name) => bad.has(name));
                 if (selected.length === 0)
-                    return reportAllHealthy();
+                    return reportAllHealthy(stopped);
                 const run = readNativeRunState(projectRoot);
                 // The service logs are appended to across runs: without an explicit --since, only lines written since
                 // this run's supervisor started can explain its state, never lines from an earlier `flisk up` (#5109).
@@ -260,6 +283,27 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
                 }
                 const selectedNames = new Set(selected);
                 unhealthy = nativeUnhealthyServices(resources, states, run).filter((entry) => selectedNames.has(entry.name));
+            }
+            // A numeric id no selected service recorded is a typo, not an empty run: fail and name the runs that exist.
+            if (options.run !== undefined && /^\d+$/.test(options.run)) {
+                const wanted = String(Number(options.run));
+                const byService = nativeRunIdsByService(projectRoot, selected);
+                if (![...byService.values()].some((ids) => ids.includes(wanted))) {
+                    // Each service's own runs, labelled against that service: its last run is current, the one before previous.
+                    const listed = [...byService]
+                        .filter(([, ids]) => ids.length > 0)
+                        .map(([name, ids]) => {
+                        const labelled = ids.map((id, index) => index === ids.length - 1
+                            ? `${id} (current)`
+                            : index === ids.length - 2
+                                ? `${id} (previous)`
+                                : id);
+                        return `${name}: ${labelled.join(", ")}`;
+                    });
+                    fail("UNKNOWN_RUN", `No run "${options.run}" for ${selected.join(", ")}; ${listed.length === 0 ? "no runs are recorded yet" : `runs: ${listed.join("; ")}`}`, 1, listed.length === 0
+                        ? []
+                        : ["Use --run current, --run previous, or one of the run ids listed above"]);
+                }
             }
             // Lines were masked when written; masking again covers a log from before a secret was added, and the guard masks a
             // private key that spans lines.

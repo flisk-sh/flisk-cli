@@ -20,7 +20,11 @@ describe("checkUnknownFeatures (#602)", () => {
   it("passes for supported features (including drizzle, which flisk resource writes) and for a manifest with none", () => {
     service("api", { featuresEnabled: ["prisma"] });
     service("db-api", { port: 4001, featuresEnabled: ["drizzle"] });
-    service("web", { appType: "frontend", port: 3000, featuresEnabled: ["api-client", "env-config"] });
+    service("web", {
+      appType: "frontend",
+      port: 3000,
+      featuresEnabled: ["api-client", "env-config"],
+    });
     service("worker", { port: 4002 });
     expect(checkUnknownFeatures(project.root).didPass).toBe(true);
   });

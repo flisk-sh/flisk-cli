@@ -63,14 +63,17 @@ The *Linux amd64 CI* column marks repositories also run on Linux amd64 CI (`nigh
 | `extra_hosts` with a variable address | `container.extraHosts` | 1.4.29 | yes | open-mercato | tested |
 | `ulimits` | `container.ulimits` | 1.4.27 | yes | EDDI | tested |
 | build `args` | `buildArgs` | 1.4.28 | yes | pl_mail | tested |
+| <a id="cov-build-cache-from"></a>`build.cache_from` | none | n/a | dropped with a note | #638 | open |
 | `logging` | `logging` | 1.4.28 | yes | wger | tested |
 | image with `${VAR}` or `${VAR:-d}` | `image` | 1.4.27 | yes | pl_mail | covered |
 | image with `${VAR:?message}` | `image` | 1.4.28 | yes | any-sync | tested |
+| <a id="cov-env-interpolation"></a>`environment` with `${VAR:-default}` or bare `$VAR` | `.env` reference (without fallback) | n/a | fallback dropped with a note | #640 | open |
 | `network_mode: service:x` | `sidecarOf` | 1.4.24 | yes | tubehaus | covered |
 | `include:`, `extends:`, anchors | resolved by the importer | n/a (importer) | yes | wger, nosia | tested, a plan note says when Compose is missing |
 | <a id="cov-container-name"></a>`container_name` | none, Flisk names containers | n/a | dropped with a note | Lychee | by design |
 | <a id="cov-networks"></a>several or named custom `networks` | the default network | n/a | ignored with a note | Lychee | open: a service that needs two isolated networks is not expressible |
 | `command` on a service that has `build:` | `container.command` | 1.4.31 (`container.command`) | yes | none yet | covered |
+| <a id="cov-service-secrets-configs"></a>a service's `secrets:` and `configs:` | none; the import names each entry | n/a | dropped with a note | catchpoint/WebPageTest, sameersbn/docker-gitlab | open: Compose secrets and configs are not mounted; use `secrets.required` and the project `.env` for secrets, env in service.json for configs (issue #590) |
 | top-level Compose `secrets:` and `configs:` | `secrets.files`, `configs` | unreleased (after 1.4.33) | not yet released | catchpoint/WebPageTest, sameersbn/docker-gitlab | tested |
 | a web UI behind the proxy | `webUi: true` | 1.4.29 | set by hand | TREK, wanderer | tested, not checked in a browser; the importer cannot tell UI from API |
 

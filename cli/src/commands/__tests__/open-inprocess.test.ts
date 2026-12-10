@@ -164,8 +164,9 @@ describe("openFirstFrontend, in process", () => {
     } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
 
     expect(await open(root)).toBeNull();
-    expect(stdout).toContain("This project has no frontend service to open.");
-    expect(stdout).toContain("add a frontend with `flisk resource`");
+    // Rendered through FliskError, which writes to stderr (#716).
+    expect(stderr).toContain("This project has no frontend service to open.");
+    expect(stderr).toContain("Add a frontend with `flisk resource`");
     expect(openUrl).not.toHaveBeenCalled();
   });
 
@@ -207,6 +208,36 @@ describe("openFirstFrontend, in process", () => {
     expect(stderr).toContain("No frontend answered yet.");
     expect(stdout).toContain("The stack is not serving the frontend yet.");
     expect(stdout).toContain("Start the stack in another terminal: flisk up");
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
+  it("says a stopped named frontend is stopped, not that no frontend answered", async () => {
+    const root = createTempProject({ projectJson: { project: { name: "two-fe" } } });
+    vi.mocked(discoverResourcesWithProblems).mockReturnValue({
+      resources: [
+        makeResource("web", "frontend", { command: "npm run dev", port: 5173 }),
+        makeResource("admin", "frontend", { command: "npm run dev", port: 5174 }),
+      ],
+      problems: [],
+    } as unknown as ReturnType<typeof discoverResourcesWithProblems>);
+    vi.mocked(readNativeRunState).mockReturnValue({
+      pid: 123,
+      startedAt: "2026-11-19T00:00:00.000Z",
+      services: {
+        web: { pid: 456, port: 5173, ready: true },
+        admin: { pid: 457, port: 5174, ready: false },
+      },
+    });
+    vi.mocked(isProcessAlive).mockImplementation((pid) => pid !== 457);
+    answer((url) => (url === "http://localhost:5173" ? 200 : 503));
+
+    const pending = openFirstFrontend(root, { isPrintOnly: true, resource: "admin" });
+    await vi.runAllTimersAsync();
+    expect(await pending).toBeNull();
+
+    expect(stderr).toContain("admin is stopped.");
+    expect(stderr).toContain("flisk restart admin");
+    expect(stderr).not.toContain("No frontend answered yet");
     expect(openUrl).not.toHaveBeenCalled();
   });
 

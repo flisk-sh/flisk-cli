@@ -21,6 +21,7 @@ import { createMachineEnvelope } from "../utils/machine-output.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { readProjectNameOrUndefined } from "../utils/project-reader.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { discoverResourcesWithProblems } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import { addableToolIds, findTool, manualSteps, rejectedToolIds, resourceArgs, TOOL_CATALOG, } from "../utils/tool-catalog.js";
@@ -278,8 +279,10 @@ export function addTool(words, options, run = (args, json) => runResource(args, 
                 json: options.json,
                 local: view.native && (tool.group === "backend" || tool.group === "frontend"),
             });
-            if (!options.json)
+            // The delegated command is internal: show it only with --verbose (FLISK_VERBOSE).
+            if (!options.json && process.env.FLISK_VERBOSE) {
                 console.log(chalk.gray(`$ flisk ${args.join(" ")}`));
+            }
             const resource = run(args, Boolean(options.json));
             if (!options.json && tool.next)
                 console.log(`\nNext: ${tool.next}`);
@@ -308,9 +311,9 @@ const toolAddCommand = addYesOption(new Command("add"))
         }
         else {
             console.error(message);
-            listTools({});
+            console.error("Run `flisk tool list` to see available tools, or `flisk tool add --help`.");
         }
-        process.exitCode = 1;
+        process.exitCode = 2;
         return;
     }
     if (options.json) {
@@ -339,7 +342,7 @@ const toolListCommand = new Command("list")
     });
 });
 /** `flisk tool`: tools by their everyday name. `list` and `add` are its subcommands. */
-export const toolCommand = new Command("tool")
+export const toolCommand = addProjectOption(new Command("tool"), "tool")
     .description("Add or list tools by name: flisk tool add react, postgresql, fastapi, rag (cloud providers such as aws and kubernetes are rejected); list with flisk tool list")
     .addCommand(toolListCommand)
     .addCommand(toolAddCommand)

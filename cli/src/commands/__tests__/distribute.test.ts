@@ -19,6 +19,7 @@ import {
   createInitialDistribution,
   type DistributionFile,
   distributionWarnings,
+  formatBoard,
   formatStatusGrid,
   readDistributionFile,
   readToolsAndPrompts,
@@ -127,7 +128,8 @@ describe("distribute board", () => {
     const scope = board.rows[0]?.cells;
     expect(scope?.What.text).toBe("2 resources: api (backend), helper (mcp)");
     expect(scope?.Who.isMissing).toBe(true);
-    expect(scope?.Who.text).toContain("flisk distribute status --init");
+    expect(scope?.Who.text).toBe("Missing: no distribution.json");
+    expect(board.hint).toContain("flisk distribute status --init");
     const system = board.rows[2]?.cells;
     expect(system?.Where.text).toBe("api:3100, helper:4100");
     expect(system?.How.text).toBe("MCP routes: helper /mcp");
@@ -171,8 +173,40 @@ describe("distribute board", () => {
     });
   });
 
+  it("ignores unknown channels and truncates long values in formatBoard (#544)", () => {
+    const root = project({
+      ...fullDist,
+      apps: {
+        ...fullDist.apps,
+        helper: {
+          ...fullDist.apps.helper,
+          tagline: "x".repeat(220),
+          channels: {
+            ...fullDist.apps.helper?.channels,
+            nope: { status: "live" },
+          },
+        },
+      },
+    });
+    const board = buildBoard(discoverResourcesFromRoot(root), readDistributionFile(root));
+    const planner = board.rows.find((r) => r.perspective === "Planner");
+    expect(planner?.cells.Where.text).not.toContain("nope");
+    const rendered = formatBoard(board);
+    expect(rendered).toContain("…");
+    expect(rendered).not.toContain("x".repeat(220));
+  });
+
+  it("exits 1 like status when there is no distribution.json, and 0 when there is one", async () => {
+    const { distributeCommand } = await import("../distribute.js");
+    const missing = await runCommandInProcess(distributeCommand, ["board"], project());
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain("flisk distribute status --init");
+    const present = await runCommandInProcess(distributeCommand, ["board"], project(fullDist));
+    expect(present.status).toBeUndefined();
+  });
+
   it("--json prints one envelope with six rows of six columns", async () => {
-    const out = await runDistribute(project(), ["board", "--json"]);
+    const out = await runDistribute(project(fullDist), ["board", "--json"]);
     const envelope = JSON.parse(out);
     expect(Object.keys(envelope).sort()).toEqual(["data", "errors", "schemaVersion"]);
     expect(envelope.data.board.rows).toHaveLength(6);
@@ -499,6 +533,23 @@ describe("distribute kit", () => {
     expect(out).toContain("flisk distribute kit my-resource --out ./listing");
     expect(out).toContain("flisk distribute kit my-resource --force");
   });
+
+  it("prints an absolute --out path outside the project instead of ../../.. (#540)", async () => {
+    const root = project(fullDist);
+    const outDir = fs.mkdtempSync(path.join(path.dirname(root), "flisk-kit-abs-"));
+    try {
+      await runDistribute(root, ["kit", "helper", "--out", outDir, "--json"]);
+      const envelope = parseEnvelope(logs.join("\n"));
+      const paths = (envelope.data as { writtenFiles: string[] }).writtenFiles;
+      expect(paths.length).toBeGreaterThan(0);
+      for (const p of paths) {
+        expect(p).not.toContain("..");
+        expect(path.isAbsolute(p)).toBe(true);
+      }
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("distribute status", () => {
@@ -823,6 +874,24 @@ describe("distribute status", () => {
     const shown = errors.join("\n");
     expect(shown).toContain("--merge");
     expect(shown).toContain("--reset");
+  });
+
+  it.each([
+    ["an unknown channel id", "nope", "todo", 'unknown channel "nope"'],
+    ["an unknown status", "npm", "bogus", 'has status "bogus"'],
+  ])("exits 1 for %s, in text and JSON (#550)", async (_name, channel, status, message) => {
+    const root = createTempProject({ resources: { api: { appType: "backend" } } });
+    fs.writeFileSync(
+      path.join(root, "distribution.json"),
+      JSON.stringify({ schemaVersion: 1, apps: { api: { channels: { [channel]: { status } } } } }),
+    );
+    const { distributeCommand } = await import("../distribute.js");
+    const text = await runCommandInProcess(distributeCommand, ["status"], root);
+    expect(text.status).toBe(1);
+    expect(text.stderr).toContain(message);
+    const json = await runCommandInProcess(distributeCommand, ["status", "--json"], root);
+    expect(json.status).toBe(1);
+    expect(parseEnvelope(json.stdout).errors[0]?.message).toContain(message);
   });
 
   it("the --init help documents --merge, --reset and --dry-run", async () => {

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
 import { hasVerdaccioLicense } from "../../generator/extension-fetch.js";
+import { DEFAULT_OPTIONAL_INFRA } from "../../generator/project-config.js";
 import { readProjectConfig } from "../../generator/template-engine.js";
 import { assertValid } from "../../utils/command-helpers.js";
 import { OPTIONAL_INFRA_SERVICES, PROJECT_JSON } from "../../utils/constants.js";
@@ -43,6 +44,10 @@ export async function toggleInfraService(service, enabled, options = {}) {
     }
     assertValid(validation);
     const config = readProjectConfig(projectRoot);
+    const rawRuntime = JSON.parse(readFileSync(join(projectRoot, ".flisk", PROJECT_JSON), "utf-8")).runtime;
+    if (enabled && rawRuntime === "local") {
+        throw new FliskError(`Infrastructure service "${service}" is not available in a local-process project.`, ["Switch to a Docker/Tilt runtime or drop `enable-infra`."]);
+    }
     // Runtime validation: ensure service is a valid key of optional_infra
     if (!isOptionalInfraKey(service, config)) {
         throw new FliskError(`Invalid infrastructure service: "${service}". ` +
@@ -88,7 +93,13 @@ export async function toggleInfraService(service, enabled, options = {}) {
         ]);
     }
     const rawProject = rawProjectValue;
-    const rawOptionalInfra = rawProject.optional_infra;
+    // A trimmed local-runtime file omits `optional_infra` (#119): fall back to the defaults
+    // instead of refusing, so enabling a service adds the block with the current defaults.
+    let rawOptionalInfra = rawProject.optional_infra;
+    if (rawOptionalInfra === undefined) {
+        rawOptionalInfra = JSON.parse(JSON.stringify(DEFAULT_OPTIONAL_INFRA));
+        rawProject.optional_infra = rawOptionalInfra;
+    }
     if (typeof rawOptionalInfra !== "object" ||
         rawOptionalInfra === null ||
         Array.isArray(rawOptionalInfra)) {

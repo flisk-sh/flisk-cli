@@ -10,6 +10,7 @@ import { JsonCommandError, runJsonCommand } from "../utils/json-command.js";
 import { isProcessAlive, readNativeRunState } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { addProjectOption } from "../utils/project-resolution.js";
 import { resolveServicePath, resolveSubdomainBases } from "../utils/service-urls.js";
 import { discoverResourcesWithProblems } from "../utils/services.js";
 import { readProjectName } from "../utils/shared-infra.js";
@@ -186,6 +187,24 @@ function findNamedResourceProblem(options) {
         resources: discoverResourcesWithProblems(projectRoot).resources,
     });
 }
+/**
+ * In a native run, a named frontend whose recorded process has exited is stopped, even though the run
+ * still lists it. Waiting for it would only end in "No frontend answered yet", which blames the wrong thing.
+ */
+export function explainFrontendStopped(projectRoot, selected) {
+    const first = selected[0];
+    if (selected.length !== 1 || !first)
+        return null;
+    const state = readNativeRunState(projectRoot);
+    const recorded = state?.services[first.name];
+    if (!recorded || recorded.job || recorded.pid === undefined || isProcessAlive(recorded.pid)) {
+        return null;
+    }
+    return {
+        message: `${first.name} is stopped.`,
+        suggestions: [`Start it with \`flisk restart ${first.name}\` (or \`flisk up\`) and try again.`],
+    };
+}
 /** Explains why `flisk open` is failing immediately when the target frontend is excluded from the active run. */
 export function explainFrontendNotInRun(selected) {
     const first = selected[0];
@@ -268,8 +287,9 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
         return null;
     }
     if (targets.length === 0) {
-        report(chalk.yellow("This project has no frontend service to open."));
-        report(chalk.gray("Start the stack with `flisk up` and add a frontend with `flisk resource`."));
+        new FliskError("This project has no frontend service to open.", [
+            "Add a frontend with `flisk resource`, then start the stack with `flisk up`.",
+        ]).display();
         return null;
     }
     const selected = selectFrontends(targets, options.resource);
@@ -281,6 +301,11 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
     }
     const shouldWait = runState.status === "running";
     const activeTargets = runState.activeTargets;
+    const stoppedProblem = shouldWait ? explainFrontendStopped(projectRoot, selected) : null;
+    if (stoppedProblem) {
+        new FliskError(stoppedProblem.message, stoppedProblem.suggestions).display();
+        return null;
+    }
     if (options.isPrintOnly) {
         const first = await pickReadyFrontend(activeTargets, shouldWait ? 120000 : 0);
         if (!first) {
@@ -366,7 +391,7 @@ export async function openFirstFrontend(projectRootOverride, options = {}) {
     showDetail("Run `flisk open <name>` to open another frontend.");
     return first.url;
 }
-export const openCommand = new Command("open")
+export const openCommand = addProjectOption(new Command("open"), "open")
     .description("Open the first ready frontend in your browser, or the frontend you name")
     .argument("[resource]", "Frontend to open; defaults to the first ready one")
     .option("--print", "Print the frontend URL without opening a browser")
@@ -385,7 +410,7 @@ export const openCommand = new Command("open")
                 throw new JsonCommandError("UNKNOWN_FRONTEND", namedProblem.message, namedProblem.suggestions);
             }
             if (targets.length === 0) {
-                throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Start the stack with `flisk up` and add a frontend with `flisk resource`."]);
+                throw new JsonCommandError("NO_FRONTEND", "This project has no frontend service to open.", ["Add a frontend with `flisk resource`, then start the stack with `flisk up`."]);
             }
             const selected = selectFrontends(targets, resource);
             const runState = await inspectFrontendRun(projectRoot, selected);
@@ -395,6 +420,10 @@ export const openCommand = new Command("open")
             }
             const shouldWait = runState.status === "running";
             const activeTargets = runState.activeTargets;
+            const stoppedProblem = shouldWait ? explainFrontendStopped(projectRoot, selected) : null;
+            if (stoppedProblem) {
+                throw new JsonCommandError("FRONTEND_NOT_READY", stoppedProblem.message, stoppedProblem.suggestions);
+            }
             const first = await pickReadyFrontend(activeTargets, shouldWait ? 120000 : 0);
             if (!first) {
                 const target = activeTargets[0];
