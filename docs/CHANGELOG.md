@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk doctor`'s public-env secret check now scans `REACT_APP_*`, `PUBLIC_*` (SvelteKit/Astro), `EXPO_PUBLIC_*` and `NUXT_PUBLIC_*` variables, and flags credentialed URLs and real-looking keys even when they use a `pub_`/`public_` prefix or a placeholder-looking `example` prefix (#819).
+
 - `flisk resources` and `flisk status` now exit 1 when discovery skips an invalid service manifest while retaining their partial reports. `flisk up --json` also lists the skipped files (#552).
 - `flisk logs` now names `TILT_PORT` when the invalid Tilt port came from that variable, as `flisk restart` does. It used to blame `--port` even when the flag was not passed (#816).
 
