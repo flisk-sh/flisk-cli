@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Vite frontend scaffolds use the engine's generated image and no longer ship a standalone Dockerfile that requires missing Vite configuration or scripts (#826).
+
 - `flisk resources` and `flisk status` now exit 1 when discovery skips an invalid service manifest while retaining their partial reports. `flisk up --json` also lists the skipped files (#552).
 - `flisk logs` now names `TILT_PORT` when the invalid Tilt port came from that variable, as `flisk restart` does. It used to blame `--port` even when the flag was not passed (#816).
 
