@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The MCP `up` tool removes its `flisk-mcp-up-*.log` from the temp directory when the start fails, when it exits without a result, and when a start that outlived its wait window exits, not only on success (#891).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).

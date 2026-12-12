@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 /// <reference types="vite/client" />
 
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import { tmpdir } from "node:os";
@@ -219,6 +220,41 @@ describe("startUp", () => {
       deps.logFile = () => logFile;
       const outcome = await startUp({}, deps);
       expect(outcome.isError).toBe(false);
+      expect(existsSync(logFile)).toBe(false);
+    } finally {
+      rmSync(logFile, { force: true });
+    }
+  });
+  it("removes the log after an early failed result and after an exit without one", async () => {
+    const refusal =
+      '{"schemaVersion":1,"data":{"ok":false},"errors":[{"code":"UNKNOWN_SERVICE","message":"nope"}]}';
+    const failures = [
+      { logs: [refusal], exitAfter: undefined, args: { only: ["nope"] } },
+      { logs: ["", "Error: it broke"], exitAfter: { atRead: 2, code: 1 }, args: {} },
+    ];
+    for (const failure of failures) {
+      const logFile = join(tmpdir(), `flisk-mcp-failed-${randomUUID()}.log`);
+      writeFileSync(logFile, failure.logs[failure.logs.length - 1] ?? "");
+      try {
+        const { deps } = fakeUp({ logs: failure.logs, exitAfter: failure.exitAfter });
+        deps.logFile = () => logFile;
+        expect((await startUp(failure.args, deps)).isError).toBe(true);
+        expect(existsSync(logFile)).toBe(false);
+      } finally {
+        rmSync(logFile, { force: true });
+      }
+    }
+  });
+  it("removes the log once a start that outlived its wait window exits", async () => {
+    const logFile = join(tmpdir(), `flisk-mcp-running-${randomUUID()}.log`);
+    writeFileSync(logFile, "still starting\n");
+    try {
+      const { deps, child } = fakeUp({ logs: [""] });
+      deps.logFile = () => logFile;
+      const outcome = await startUp({ waitSeconds: 3 }, deps);
+      expect(outcome.isError).toBe(false);
+      expect(existsSync(logFile)).toBe(true);
+      child.emit("exit", 0);
       expect(existsSync(logFile)).toBe(false);
     } finally {
       rmSync(logFile, { force: true });
