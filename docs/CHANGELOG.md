@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk upgrade` detects a standalone binary by reading its first bytes (ELF, Mach-O, PE) instead of spawning `file` for every PATH candidate, so a run no longer starts a process per install and fails on Windows, where `file` does not exist (#882).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
