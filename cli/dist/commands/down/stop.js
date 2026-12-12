@@ -26,6 +26,9 @@ export function printNativeStop(stopped, scope) {
     if (stopped.stale) {
         console.log(chalk.gray("Stale run record, nothing to stop: its processes are gone or their pids now belong to other programs."));
     }
+    else if (stopped.supervisorSurvived) {
+        console.log(chalk.red(`Not stopped: flisk up (pid ${stopped.supervisorPid}) is still running after SIGKILL. Its run record is kept; stop that process yourself, then run down again.`));
+    }
     else if (stopped.wasRunning) {
         console.log(chalk.blue(`Stopped local processes: ${stopped.services.join(", ")}`));
     }
