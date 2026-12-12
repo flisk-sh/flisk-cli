@@ -72,6 +72,15 @@ function withUpState(result: McpToolResult, state: UpState): McpToolResult {
   return { ...result, data: { ...envelope, data } };
 }
 
+/** Removes a start's log once its result is in hand. A cleanup that fails does not change the result. */
+function removeLog(logFile: string): void {
+  try {
+    rmSync(logFile, { force: true });
+  } catch {
+    // The startup result remains valid if log cleanup is unavailable.
+  }
+}
+
 export interface UpDeps {
   /** Starts `flisk up` detached, with output going to a log file. */
   spawnUp: (args: string[], logFile: string, cwd?: string) => ChildProcess;
@@ -197,13 +206,8 @@ export async function startUp(
         stdout: line,
         stderr: "",
       });
-      if (!result.isError) {
-        try {
-          rmSync(logFile, { force: true });
-        } catch {
-          // The startup result remains valid if log cleanup is unavailable.
-        }
-      }
+      // The result is final, so the log is no longer needed, whether the start succeeded or not.
+      removeLog(logFile);
       // A local-process run prints its result only once every service passed its readiness check, so a success is `ready`.
       // The Tilt path prints it at launch: say nothing about readiness there (poll `status`).
       const reported = (
@@ -232,7 +236,7 @@ export async function startUp(
       };
     }
     if (exited !== undefined) {
-      return withUpState(
+      const failed = withUpState(
         toToolResult({
           exitCode: exited,
           stdout: "",
@@ -241,6 +245,8 @@ export async function startUp(
         }),
         "failed",
       );
+      removeLog(logFile);
+      return failed;
     }
     if (deps.now() >= deadline) {
       // A zero window would otherwise return before a failed spawn has emitted its "error" event.
@@ -251,6 +257,9 @@ export async function startUp(
     await deps.sleep(250);
   }
   child.unref();
+  // The start keeps running and appending to the log after this call returns; the log goes once the start exits.
+  if (exited !== undefined) removeLog(logFile);
+  else child.once("exit", () => removeLog(logFile));
   const snapshot = deps.nativeSnapshot?.(
     projectPath(args.projectPath) ?? process.cwd(),
     launchedAt,
