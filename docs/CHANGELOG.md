@@ -4,7 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
-- `flisk down` kills a `flisk up` supervisor that ignores SIGTERM and no longer prints "Stopped local processes" while it is still running; if it survives SIGKILL, down signals no services, keeps its run record and says so (#812).
+- `flisk down` kills a `flisk up` supervisor that ignores SIGTERM and no longer prints "Stopped local processes" while it is still running; if it survives SIGKILL, down signals no services, keeps its run record, exits 1 and reports `ok: false` in `--json` (#812).
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
 

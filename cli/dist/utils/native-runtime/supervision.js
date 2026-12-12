@@ -192,7 +192,7 @@ export async function stopNativeRun(projectRoot, options = {}) {
     if (supervisorSurvived) {
         return {
             wasRunning: ours > 0,
-            services: checks.filter((service) => service !== undefined).map((service) => service.name),
+            services: [],
             supervisorPid: state.pid,
             ...(unverified.length > 0 ? { unverified } : {}),
             supervisorSurvived: true,

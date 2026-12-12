@@ -54,7 +54,7 @@ export interface NativeStopResult {
         name: string;
         pid: number;
     }>;
-    /** The supervising `flisk up` was still alive after SIGKILL: the run is not stopped, and its record is kept. */
+    /** The supervising `flisk up` was still alive after SIGKILL: no service is signalled (`services` is empty) and the run record is kept. */
     supervisorSurvived?: boolean;
 }
 /**

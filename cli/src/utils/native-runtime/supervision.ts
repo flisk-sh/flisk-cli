@@ -174,7 +174,7 @@ export interface NativeStopResult {
   stale?: boolean;
   /** Live processes on record that could not be proven to be Flisk's (a run.json from before start times were saved): not signalled. */
   unverified?: Array<{ name: string; pid: number }>;
-  /** The supervising `flisk up` was still alive after SIGKILL: the run is not stopped, and its record is kept. */
+  /** The supervising `flisk up` was still alive after SIGKILL: no service is signalled (`services` is empty) and the run record is kept. */
   supervisorSurvived?: boolean;
 }
 
@@ -259,7 +259,7 @@ export async function stopNativeRun(
   if (supervisorSurvived) {
     return {
       wasRunning: ours > 0,
-      services: checks.filter((service) => service !== undefined).map((service) => service.name),
+      services: [],
       supervisorPid: state.pid,
       ...(unverified.length > 0 ? { unverified } : {}),
       supervisorSurvived: true,

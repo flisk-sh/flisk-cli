@@ -203,45 +203,49 @@ describe("stopNativeRun", () => {
     expect(existsSync(join(root, NATIVE_DIR, "run.json"))).toBe(false);
   });
 
-  it("kills a supervisor that ignores SIGTERM and does not claim it stopped", async () => {
-    const root = createTempDir();
-    // A supervisor stand-in that ignores SIGTERM and reports once its handler is installed.
-    const child = spawn(
-      process.execPath,
-      [
-        "-e",
-        "process.on('SIGTERM', () => {}); process.stdout.write('ready\\n'); setInterval(() => {}, 1000);",
-      ],
-      { stdio: ["ignore", "pipe", "ignore"] },
-    );
-    try {
-      await new Promise<void>((resolve) => child.stdout?.once("data", () => resolve()));
-      const exited = new Promise<string>((resolve) =>
-        child.once("exit", (code, signal) => resolve(signal ?? `exit ${code}`)),
+  // Windows ends the whole tree at once (no SIGTERM to ignore), so the POSIX signal path cannot be observed there.
+  it.skipIf(process.platform === "win32")(
+    "kills a supervisor that ignores SIGTERM and does not claim it stopped",
+    async () => {
+      const root = createTempDir();
+      // A supervisor stand-in that ignores SIGTERM and reports once its handler is installed.
+      const child = spawn(
+        process.execPath,
+        [
+          "-e",
+          "process.on('SIGTERM', () => {}); process.stdout.write('ready\\n'); setInterval(() => {}, 1000);",
+        ],
+        { stdio: ["ignore", "pipe", "ignore"] },
       );
-      writeNativeRunState(root, {
-        pid: child.pid as number,
-        pidStartTime: await processStartTime(child.pid as number),
-        startedAt: new Date().toISOString(),
-        services: {},
-      });
-
-      const result = await stopNativeRun(root, { timeoutMs: 300 });
-
-      expect(result.supervisorSurvived).toBeUndefined();
-      const outcome = await Promise.race([
-        exited,
-        new Promise<string>((resolve) => setTimeout(() => resolve("still running"), 2_000)),
-      ]);
-      expect(outcome).toBe("SIGKILL");
-    } finally {
       try {
-        process.kill(child.pid as number, "SIGKILL");
-      } catch {
-        // Already gone.
+        await new Promise<void>((resolve) => child.stdout?.once("data", () => resolve()));
+        const exited = new Promise<string>((resolve) =>
+          child.once("exit", (code, signal) => resolve(signal ?? `exit ${code}`)),
+        );
+        writeNativeRunState(root, {
+          pid: child.pid as number,
+          pidStartTime: await processStartTime(child.pid as number),
+          startedAt: new Date().toISOString(),
+          services: {},
+        });
+
+        const result = await stopNativeRun(root, { timeoutMs: 300 });
+
+        expect(result.supervisorSurvived).toBeUndefined();
+        const outcome = await Promise.race([
+          exited,
+          new Promise<string>((resolve) => setTimeout(() => resolve("still running"), 2_000)),
+        ]);
+        expect(outcome).toBe("SIGKILL");
+      } finally {
+        try {
+          process.kill(child.pid as number, "SIGKILL");
+        } catch {
+          // Already gone.
+        }
       }
-    }
-  });
+    },
+  );
 });
 
 describe("stopNativeRun when the supervisor survives SIGKILL", () => {
@@ -276,6 +280,7 @@ describe("stopNativeRun when the supervisor survives SIGKILL", () => {
       },
     });
     expect(result.supervisorSurvived).toBe(true);
+    expect(result.services).toEqual([]);
     expect(result.supervisorPid).toBe(31337);
     expect(calls).toEqual(["term:31337", "kill:31337"]);
     expect(existsSync(join(root, NATIVE_DIR, "run.json"))).toBe(true);
