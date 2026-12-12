@@ -166,35 +166,33 @@ export function isSecretLookingValue(rawValue, varName) {
         /^[a-zA-Z]:\\/.test(value)) {
         return false;
     }
-    // 7. Explicit sensitive variable name with token-shaped value
-    if (varName && SENSITIVE_VAR_NAME_PATTERN.test(varName)) {
-        if (value.length >= 12 && !BUILD_IDENTIFIER_VAR_PATTERN.test(varName)) {
-            return true;
-        }
-    }
-    // 8. URLs without credentials are safe public config
-    if (/^https?:\/\/[^\s]+$/i.test(value)) {
+    // 7. URLs without credentials are safe public config (a URL with user:pass@ falls through)
+    if (/^https?:\/\/[^\s]+$/i.test(value) && !/^https?:\/\/[^\s/?#]*@/i.test(value)) {
         return false;
     }
-    // 9. Standard UUIDs are safe identifiers
+    // 8. Standard UUIDs are safe identifiers
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
         return false;
     }
-    // 10. Ordinary kebab-case configuration strings (e.g. my-ordinary-public-configuration-value-2026)
-    if (/^[a-z0-9]+(-[a-z0-9]+)+$/i.test(value)) {
+    // 9. Ordinary kebab-case configuration strings (e.g. my-ordinary-public-configuration-value-2026).
+    // Every segment must be all letters or all digits; mixed segments (xk9-7f3a-...) stay token-shaped.
+    if (/^(?:[a-z]+|[0-9]+)(?:-(?:[a-z]+|[0-9]+))+$/i.test(value)) {
         return false;
     }
-    // 11. Common build IDs and version numbers (e.g. build-20261029-abc, v1.4.13)
+    // 10. Common build IDs and version numbers (e.g. build-20261029-abc, v1.4.13)
     if (/^(v?[0-9]+\.[0-9]+(\.[0-9]+)?(-[a-z0-9.]+)?|build-[0-9a-z.-]+|rel-[0-9a-z.-]+)$/i.test(value)) {
         return false;
     }
-    // 12. If variable name indicates build/commit/version/hash, allow hex/hash values
+    // 11. If variable name indicates build/commit/version/hash, allow hex/hash values
     if (varName && BUILD_IDENTIFIER_VAR_PATTERN.test(varName)) {
         return false;
     }
-    // 13. Ordinary PascalCase or camelCase feature flag names (e.g. ThisIsAVeryLongFeatureFlagValue2026)
-    if (/^[A-Za-z][A-Za-z0-9]+$/.test(value)) {
-        return false;
+    // 12. Sensitive variable name with a token-shaped value: 12+ characters with no whitespace.
+    // Prose (e.g. "Enter your password to continue") is not flagged.
+    if (varName && SENSITIVE_VAR_NAME_PATTERN.test(varName)) {
+        if (value.length >= 12 && !/\s/.test(value) && !BUILD_IDENTIFIER_VAR_PATTERN.test(varName)) {
+            return true;
+        }
     }
     return false;
 }
