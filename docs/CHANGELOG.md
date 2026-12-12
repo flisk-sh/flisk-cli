@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `findOnPath` caches the path of each program it finds, so repeated lookups of `docker`, `tilt` or `bun` in one run stop re-scanning every PATH directory (#865). Each cached hit is re-checked with one file check, so a program removed during the run is looked up again. A miss is still scanned on each call, so a tool installed during `doctor --fix` is found.
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
