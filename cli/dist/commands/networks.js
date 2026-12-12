@@ -198,7 +198,9 @@ export async function checkServiceStatus(serviceName, _port, url, report = repor
 }
 export async function listRunningContainers() {
     try {
-        const output = await execSafe("docker", ["ps", "--format", "{{.Names}}\t{{.Labels}}"], { timeout: 5000 });
+        const output = await execSafe("docker", ["ps", "--format", "{{.Names}}\t{{.Labels}}"], {
+            timeout: 5000,
+        });
         return output
             .split(/\r?\n/)
             .filter((line) => line.trim().length > 0)

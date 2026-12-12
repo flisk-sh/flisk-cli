@@ -275,7 +275,9 @@ export interface RunningContainer {
 
 export async function listRunningContainers(): Promise<RunningContainer[] | null> {
   try {
-    const output = await execSafe("docker", ["ps", "--format", "{{.Names}}\t{{.Labels}}"], { timeout: 5000 });
+    const output = await execSafe("docker", ["ps", "--format", "{{.Names}}\t{{.Labels}}"], {
+      timeout: 5000,
+    });
     return output
       .split(/\r?\n/)
       .filter((line) => line.trim().length > 0)
