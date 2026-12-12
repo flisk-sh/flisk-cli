@@ -261,18 +261,45 @@ describe("public env secret detection", () => {
   });
 
   describe("isSecretLookingValue - bounded scan cost", () => {
+    // The 80k opener cases reproduce the #895 slowdown on the pre-#839 code
+    // cited in the issue (unanchored /<[^>]+>/ etc.: ~1 s at 80k in Bun),
+    // guarding against regressing to unbounded scans. On current base they
+    // already pass because #839 anchored those patterns; the bounded-prefix
+    // cases below are the ones that fail on current base.
     it("scans 80k placeholder-opener values in under 5 ms", () => {
+      // Warm up regex compilation/JIT so only the timed scan is measured.
+      isSecretLookingValue("<warmup>", "VITE_X");
       for (const ch of ["<", "[", "{"]) {
         const started = performance.now();
-        expect(isSecretLookingValue(ch.repeat(80_000), "VITE_X")).toBe(false);
-        expect(performance.now() - started).toBeLessThan(5);
+        const result = isSecretLookingValue(ch.repeat(80_000), "VITE_X");
+        const elapsed = performance.now() - started;
+        expect(result).toBe(false);
+        expect(elapsed).toBeLessThan(5);
       }
     });
 
     it("scans very long ordinary values in under 5 ms", () => {
+      isSecretLookingValue("ab", "VITE_X");
       const started = performance.now();
-      expect(isSecretLookingValue("ab".repeat(40_000), "VITE_X")).toBe(false);
-      expect(performance.now() - started).toBeLessThan(5);
+      const result = isSecretLookingValue("ab".repeat(40_000), "VITE_X");
+      const elapsed = performance.now() - started;
+      expect(result).toBe(false);
+      expect(elapsed).toBeLessThan(5);
+    });
+
+    it("only uses the first 512 characters for placeholder suppression", () => {
+      // A placeholder word or a bracket pair beyond the scanned prefix must
+      // not hide a token-shaped value on a sensitive variable name. On the
+      // unbounded base both values were suppressed and returned false.
+      expect(
+        isSecretLookingValue("A1".repeat(300) + " placeholder", "NEXT_PUBLIC_API_SECRET"),
+      ).toBe(true);
+      expect(isSecretLookingValue("<" + "a".repeat(600) + ">", "NEXT_PUBLIC_API_SECRET")).toBe(
+        true,
+      );
+      // The same values without a sensitive variable name stay unflagged.
+      expect(isSecretLookingValue("A1".repeat(300) + " placeholder")).toBe(false);
+      expect(isSecretLookingValue("<" + "a".repeat(600) + ">")).toBe(false);
     });
 
     it("still flags real secrets of about 200 chars", () => {
