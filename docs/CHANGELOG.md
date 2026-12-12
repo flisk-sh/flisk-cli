@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Bash and PowerShell completion look up the stacks and resources only when the positional or `--stack`/`--only` value needs them, so completing a command or flag name no longer starts `flisk` (#892).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
