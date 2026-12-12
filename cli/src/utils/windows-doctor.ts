@@ -179,7 +179,7 @@ export async function checkWindowsHostConfiguration(): Promise<CheckResult> {
         [
           "-NoProfile",
           "-Command",
-          `$ports = '${externallyOccupied.join(",")}'.Split(','); foreach ($port in $ports) { Get-NetTCPConnection -LocalPort ([int]$port) -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $connection = $_; $service = Get-CimInstance Win32_Service | Where-Object { $_.ProcessId -eq $connection.OwningProcess } | Select-Object -First 1; if ([int]$port -eq 80 -and ($service.Name -eq 'W3SVC' -or $connection.OwningProcess -eq 4)) { '80: IIS / World Wide Web Publishing (HTTP.sys)' } elseif ($service) { '{0}: {1}' -f $port, $service.DisplayName } else { '{0}: PID {1}' -f $port, $connection.OwningProcess } } }`,
+          `$ports = '${externallyOccupied.join(",")}'.Split(','); $svc = @{}; Get-CimInstance Win32_Service | ForEach-Object { if (-not $svc.ContainsKey([int]$_.ProcessId)) { $svc[[int]$_.ProcessId] = $_ } }; foreach ($port in $ports) { Get-NetTCPConnection -LocalPort ([int]$port) -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $connection = $_; $service = $svc[[int]$connection.OwningProcess]; if ([int]$port -eq 80 -and ($service.Name -eq 'W3SVC' -or $connection.OwningProcess -eq 4)) { '80: IIS / World Wide Web Publishing (HTTP.sys)' } elseif ($service) { '{0}: {1}' -f $port, $service.DisplayName } else { '{0}: PID {1}' -f $port, $connection.OwningProcess } } }`,
         ],
         { encoding: "utf-8", timeout: 10_000, windowsHide: true },
       ).trim();
