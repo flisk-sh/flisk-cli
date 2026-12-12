@@ -49,6 +49,22 @@ describe("runFliskCli", () => {
     );
   });
 
+  it("escalates to SIGKILL when the child ignores SIGTERM, and the call still resolves", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild();
+      spawnMock.mockReturnValue(child);
+      const pending = runFliskCli(["down"], { timeoutMs: 1000 });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(child.kill).toHaveBeenCalledWith("SIGKILL");
+      await expect(pending).resolves.toEqual({ exitCode: null, stdout: "", stderr: "" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects when the child cannot start", async () => {
     const child = fakeChild();
     spawnMock.mockReturnValue(child);

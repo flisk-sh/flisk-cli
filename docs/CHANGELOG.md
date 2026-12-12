@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- MCP tool calls that run past their timeout now stop the whole command tree: SIGTERM first, then SIGKILL after 5 s, and the call always returns. A stuck `down` or restart no longer hangs the MCP request or leaves `docker` and `tilt` children running (#889).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
