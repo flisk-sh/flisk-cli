@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import chalk from "chalk";
@@ -267,6 +267,39 @@ function assertExistingFrontendBasePath(existingBasePath, existingServiceJsonPat
         `Pass --base-path ${suggestion} to replace it`,
         "Or fix or remove basePath in service.json before registering",
     ]);
+}
+/**
+ * True when the deepest existing ancestor of `fullPath`, with symlinks followed, lies outside the real project root.
+ * The lexical check alone lets a symlinked directory inside the project send writes elsewhere.
+ */
+function escapesProjectThroughSymlink(projectRoot, fullPath) {
+    let existing = fullPath;
+    while (!existsLexically(existing)) {
+        const parent = dirname(existing);
+        if (parent === existing)
+            return false;
+        existing = parent;
+    }
+    try {
+        const realRoot = realpathSync(projectRoot);
+        const realTarget = realpathSync(existing);
+        const rel = relative(realRoot, realTarget);
+        return rel.startsWith("..") || isAbsolute(rel);
+    }
+    catch {
+        // A dangling symlink cannot be resolved, so refuse it rather than write through it.
+        return true;
+    }
+}
+/** Like existsSync, but a dangling symlink counts as present, so it is resolved (and refused) rather than skipped. */
+function existsLexically(path) {
+    try {
+        lstatSync(path);
+        return true;
+    }
+    catch {
+        return false;
+    }
 }
 /**
  * The existing `service.json` in a resource folder, parsed, or undefined when the folder has none or the path escapes the
@@ -1456,6 +1489,9 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
         if (!isPathSafe(finalResourcePath)) {
             throw errorFactories.invalidPath(finalResourcePath);
         }
+        if (escapesProjectThroughSymlink(projectRoot, fullPath)) {
+            throw errorFactories.invalidPath(finalResourcePath);
+        }
         // Check if resource already exists
         const isExistingResource = existsSync(fullPath);
         const hasServiceJson = existsSync(resolve(fullPath, SERVICE_JSON));
@@ -2052,6 +2088,9 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
                 dockerfileRelativePath.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) {
                 throw errorFactories.invalidPath(dockerfile);
             }
+            if (escapesProjectThroughSymlink(projectRoot, dockerfilePath)) {
+                throw errorFactories.invalidPath(dockerfile);
+            }
             if ([SERVICE_JSON, "AGENTS.md"].some((path) => path.toLowerCase() === dockerfileRelativePath.toLowerCase())) {
                 throw new FliskError(`Dockerfile path "${dockerfile}" is reserved for a resource manifest or instructions.`, ["Use Dockerfile or another path that does not replace service.json or AGENTS.md."]);
             }
@@ -2390,6 +2429,9 @@ This file contains the resource configuration for Flisk.
             plan.directory(resolve(fullPath, "prisma"));
             const migratorName = `${resourceName}-migrator`;
             const migratorPath = resolve(projectRoot, `services/${stackName}/${migratorName}`);
+            if (escapesProjectThroughSymlink(projectRoot, migratorPath)) {
+                throw errorFactories.invalidPath(`services/${stackName}/${migratorName}`);
+            }
             plan.directory(resolve(migratorPath, "prisma"));
             const migratorConfig = {
                 ...JSON.parse(JSON.stringify(BASE_TEMPLATE)),
