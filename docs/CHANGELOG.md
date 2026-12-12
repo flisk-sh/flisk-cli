@@ -6,9 +6,12 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 - `flisk doctor`'s public-env secret check no longer flags plain URLs or prose (such as `VITE_PASSWORD_RESET_URL=https://...` or `NEXT_PUBLIC_PASSWORD_HINT=Enter your password`) just because the variable name contains `PASSWORD`, `SECRET` or `ACCESS_TOKEN`. A sensitive name now flags only 12+ character values with no spaces, unless they are plain URLs, UUIDs or ordinary kebab-case words; credentialed URLs (`user:pass@`) and URLs with a credential-named query or fragment parameter (such as `access_token=`) are still flagged (#818).
 
+## 1.4.85 (2026-12-12)
+
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
 
 - Generated `--type mcp` servers refuse `/mcp` with 403 when the request's Host or Origin is not a local name (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, or the service's own name), so a DNS-rebinding page cannot call its tools (#825). The server still binds `0.0.0.0` for Traefik, so a LAN client that sends a local Host is not refused.
+- `flisk resource --stack default` now assigns the resource to a stack named `default` when the flag is typed, instead of treating it as omitted and picking an existing stack (#805).
 - `flisk resource --language rust` now writes a cargo-safe package name (`app-<name>`) when the resource name starts with a digit, so the scaffolded `Cargo.toml` is accepted by cargo (#824).
 - `flisk doctor`'s public-env secret check now scans `REACT_APP_*`, `PUBLIC_*` (SvelteKit/Astro), `EXPO_PUBLIC_*` and `NUXT_PUBLIC_*` variables, and flags credentialed URLs and real-looking keys even when they use a `pub_`/`public_` prefix or a placeholder-looking `example` prefix (#819).
 - CLI version floors and pins now compare the running version consistently. A prerelease is below its matching stable floor, and a leading `v` is accepted for both checks (#821).
