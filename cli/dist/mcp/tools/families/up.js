@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -80,7 +81,7 @@ export const defaultUpDeps = {
     nativeSnapshot: readNativeUpSnapshot,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
-    logFile: () => join(tmpdir(), `flisk-mcp-up-${Date.now()}.log`),
+    logFile: () => join(tmpdir(), `flisk-mcp-up-${Date.now()}-${randomUUID().slice(0, 8)}.log`),
 };
 /** The `up` tool's arguments, bound to the `flisk up` spec. */
 export const upArgs = argSpec(["up"], [
