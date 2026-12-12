@@ -4,7 +4,7 @@
  * The `flisk create` install plan: renders and runs the planned `flisk project`/`flisk resource`
  * steps, claims the project folder, then installs and starts what the generators wrote.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import chalk from "chalk";
@@ -184,6 +184,42 @@ function runStep(invocation, step, cwd) {
     });
     return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
+/** Most service installs that run at once: enough to overlap slow downloads, not so many they swamp npm's cache and the CPU. */
+const MAX_PARALLEL_INSTALLS = 4;
+/** Maps items with at most `limit` calls of `run` in flight; results keep the input order. */
+async function mapWithLimit(items, limit, run) {
+    const results = [];
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length) {
+            const index = next++;
+            results[index] = await run(items[index]);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return results;
+}
+/**
+ * Runs one service's install without blocking the event loop, so other installs keep going. Resolves with
+ * the output on failure; a program that cannot start counts as a failure too.
+ */
+function runInstall(exe, args, cwd) {
+    return new Promise((resolve) => {
+        const child = spawn(exe, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+        // setEncoding decodes across chunk boundaries, so a multi-byte character split between two chunks survives.
+        child.stdout.setEncoding("utf8");
+        child.stderr.setEncoding("utf8");
+        let output = "";
+        child.stdout.on("data", (chunk) => {
+            output += chunk;
+        });
+        child.stderr.on("data", (chunk) => {
+            output += chunk;
+        });
+        child.on("error", (error) => resolve({ ok: false, output: `${output}${error.message}` }));
+        child.on("close", (code) => resolve({ ok: code === 0, output }));
+    });
+}
 /**
  * Runs every planned step in order, marking each done. The first failure aborts with the recovery
  * message for the half-written project.
@@ -286,37 +322,37 @@ export async function resolveStartIntent(answers, interactive, requested) {
 export async function installServices(projectDir, answers, services) {
     const defaultInstall = getBackendLanguage(DEFAULT_BACKEND_LANGUAGE).installHint;
     if (answers.runtime === "local") {
-        // npm falls back to the default language's package manager when it is missing; the others
-        // run exactly as the generator printed them.
-        for (const service of localInstallPlan(services)) {
+        // Services are independent (each runs in its own folder), so their installs run at the same time, up to
+        // MAX_PARALLEL_INSTALLS at once. Every install is allowed to finish, so a failure never leaves a sibling
+        // half-installed; the first failure in plan order is then reported with the service it belongs to.
+        const plan = localInstallPlan(services).map((service) => {
             const words = splitCommand(service.install);
             const wanted = words[0] ?? "npm";
             const program = wanted === "npm" && !findOnPath("npm") ? (defaultInstall.split(" ")[0] ?? "npm") : wanted;
-            const label = [program, ...words.slice(1)].join(" ");
-            process.stdout.write(`  Installing ${service.dir} (${label})... `);
+            return { service, words, program, label: [program, ...words.slice(1)].join(" ") };
+        });
+        const results = await mapWithLimit(plan, MAX_PARALLEL_INSTALLS, async ({ service, words, program, label }) => {
+            console.log(`  Installing ${service.dir} (${label})...`);
             // On Windows npm and friends are .cmd files, which Node cannot start directly, so cmd.exe runs them. The
             // program and its arguments come from the generators, never from anything a person typed, and no shell
             // option is involved.
             const [exe, args] = isWindows()
                 ? ["cmd.exe", ["/d", "/s", "/c", program, ...words.slice(1)]]
                 : [program, words.slice(1)];
-            const run = spawnSync(exe, args, {
-                cwd: join(projectDir, service.dir),
-                encoding: "utf8",
-                stdio: ["ignore", "pipe", "pipe"],
-            });
-            if (run.error || run.status !== 0) {
-                console.log(chalk.red("failed"));
-                const output = [run.stdout, run.stderr, run.error?.message]
-                    .filter(Boolean)
-                    .map(String)
-                    .join("\n");
-                const tail = commandFailureTail(output);
-                if (tail)
-                    console.log(tail);
-                throw new FliskError(`"${label}" did not finish in ${service.dir}.`, installFailureSuggestions(label, tail, answers.name, service.dir));
-            }
-            console.log(chalk.green("done"));
+            const run = await runInstall(exe, args, join(projectDir, service.dir));
+            if (run.ok)
+                console.log(chalk.green(`  ${service.dir} done`));
+            else
+                console.log(chalk.red(`  ${service.dir} failed`));
+            return { ...run, service, label };
+        });
+        for (const run of results) {
+            if (run.ok)
+                continue;
+            const tail = commandFailureTail(run.output);
+            if (tail)
+                console.log(tail);
+            throw new FliskError(`"${run.label}" did not finish in ${run.service.dir}.`, installFailureSuggestions(run.label, tail, answers.name, run.service.dir));
         }
         return;
     }

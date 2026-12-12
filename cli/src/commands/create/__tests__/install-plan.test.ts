@@ -201,12 +201,47 @@ describe("installServices", () => {
       await installServices(dir, localApp, [
         { dir: "web", install: `${process.execPath} --version`, run: "npm run dev" },
       ]);
-      expect(log.mock.calls.map((call) => String(call[0]))).toEqual(["done"]);
+      const printed = log.mock.calls.map((call) => String(call[0]));
+      expect(printed[0]).toMatch(/Installing web \(/);
+      expect(printed[1]).toMatch(/web done$/);
     } finally {
       write.mockRestore();
       log.mockRestore();
     }
   });
+
+  it("installs independent local services at the same time, not one after another", async () => {
+    mkdirSync(join(dir, "a"), { recursive: true });
+    mkdirSync(join(dir, "b"), { recursive: true });
+    // Each install writes its own marker, then waits for the other service's marker. Run one after another, the first
+    // waits in vain and fails; run together, both see the other and finish.
+    const script = join(dir, "rendezvous.mjs");
+    writeFileSync(
+      script,
+      [
+        'import { existsSync, writeFileSync } from "node:fs";',
+        "const [me, other] = process.argv.slice(2);",
+        "writeFileSync('../' + me + '.started', '');",
+        "const deadline = Date.now() + 5000;",
+        "while (!existsSync('../' + other + '.started')) {",
+        "  if (Date.now() > deadline) process.exit(5);",
+        "  await new Promise((resolve) => setTimeout(resolve, 20));",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      await installServices(dir, localApp, [
+        { dir: "a", install: `"${process.execPath}" "${script}" a b`, run: "npm run dev" },
+        { dir: "b", install: `"${process.execPath}" "${script}" b a`, run: "npm run dev" },
+      ]);
+    } finally {
+      write.mockRestore();
+      log.mockRestore();
+    }
+  }, 20_000);
 
   it("a failed local install says the project is fine and only the install needs a retry", async () => {
     mkdirSync(join(dir, "web"), { recursive: true });
@@ -218,6 +253,35 @@ describe("installServices", () => {
       ]);
       await expect(install).rejects.toThrowError(/did not finish in web/);
       await expect(install).rejects.toThrowError(FliskError);
+    } finally {
+      write.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it("keeps a multi-byte character that arrives split across two output chunks", async () => {
+    mkdirSync(join(dir, "web"), { recursive: true });
+    // "é" is the two bytes C3 A9. Writing them with a pause between sends them as two chunks, so decoding each
+    // chunk on its own would turn the character into replacement characters in the failure output.
+    const script = join(dir, "split-utf8.mjs");
+    writeFileSync(
+      script,
+      [
+        "process.stderr.write(Buffer.from([0xc3]));",
+        "await new Promise((resolve) => setTimeout(resolve, 200));",
+        "process.stderr.write(Buffer.from([0xa9, 0x0a]));",
+        "process.exit(3);",
+        "",
+      ].join("\n"),
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      const install = installServices(dir, localApp, [
+        { dir: "web", install: `"${process.execPath}" "${script}"`, run: "npm run dev" },
+      ]);
+      await expect(install).rejects.toThrowError(/did not finish in web/);
+      expect(log.mock.calls.map((call) => String(call[0]))).toContain("é");
     } finally {
       write.mockRestore();
       log.mockRestore();
