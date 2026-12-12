@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import chalk from "chalk";
 import { Command, Option } from "commander";
@@ -456,6 +456,14 @@ function assertExistingFrontendBasePath(
 }
 
 /**
+ * True when a `relative()` result leaves its base: absolute, or a `..` path component. A name such as `..assets`
+ * is an ordinary directory, so only the whole `..` component counts.
+ */
+function isRelativeOutside(rel: string): boolean {
+  return isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`);
+}
+
+/**
  * True when the deepest existing ancestor of `fullPath`, with symlinks followed, lies outside the real project root.
  * The lexical check alone lets a symlinked directory inside the project send writes elsewhere.
  */
@@ -469,8 +477,7 @@ function escapesProjectThroughSymlink(projectRoot: string, fullPath: string): bo
   try {
     const realRoot = realpathSync(projectRoot);
     const realTarget = realpathSync(existing);
-    const rel = relative(realRoot, realTarget);
-    return rel.startsWith("..") || isAbsolute(rel);
+    return isRelativeOutside(relative(realRoot, realTarget));
   } catch {
     // A dangling symlink cannot be resolved, so refuse it rather than write through it.
     return true;
@@ -497,7 +504,7 @@ function readExistingManifest(
 ): { path: string; config: ExistingServiceConfig } | undefined {
   const fullPath = resolve(projectRoot, resourcePath);
   const rel = relative(projectRoot, fullPath);
-  if (rel.startsWith("..") || isAbsolute(rel) || !isPathSafe(resourcePath)) return undefined;
+  if (isRelativeOutside(rel) || !isPathSafe(resourcePath)) return undefined;
   const manifestPath = resolve(fullPath, SERVICE_JSON);
   if (!existsSync(manifestPath)) return undefined;
   return {

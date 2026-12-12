@@ -108,4 +108,19 @@ describe("resource --path through symlinks", () => {
     expect(parseEnvelope(result.stdout).errors).toEqual([]);
     expect(existsSync(join(target, "esc", "service.json"))).toBe(true);
   });
+
+  it("still scaffolds through a symlink to an in-project directory whose name starts with two dots", async () => {
+    // `..assets` is an ordinary directory name, not a parent traversal, so it must not be refused.
+    const target = join(root, "..assets");
+    mkdirSync(target, { recursive: true });
+    symlinkSync(target, join(root, "services", "main", "lnk"), "dir");
+
+    const result = await runResource(
+      ["esc", "--path", "services/main/lnk/esc", "--yes", "--json"],
+      root,
+    );
+
+    expect(parseEnvelope(result.stdout).errors).toEqual([]);
+    expect(existsSync(join(target, "esc", "service.json"))).toBe(true);
+  });
 });
