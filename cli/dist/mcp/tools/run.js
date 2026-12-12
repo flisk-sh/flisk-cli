@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cliInvocation } from "../../utils/cli-invocation.js";
 import { DEFAULT_MCP_CLI_TIMEOUT_MS } from "../../utils/container-restart.js";
 import { projectPath } from "./shared.js";
@@ -10,6 +10,8 @@ export const runFliskCli = (args, options = {}) => new Promise((resolve, reject)
     const child = spawn(command, [...prefix, ...args], {
         cwd: options.cwd,
         stdio: ["ignore", "pipe", "pipe"],
+        // POSIX: the child leads its own process group, so a timeout can signal docker/tilt grandchildren too.
+        detached: process.platform !== "win32",
         env: { ...process.env, NO_COLOR: "1" },
     });
     let stdout = "";
@@ -20,16 +22,54 @@ export const runFliskCli = (args, options = {}) => new Promise((resolve, reject)
     child.stderr?.on("data", (chunk) => {
         stderr += chunk.toString();
     });
-    const timer = setTimeout(() => child.kill("SIGTERM"), options.timeoutMs ?? DEFAULT_MCP_CLI_TIMEOUT_MS);
+    let killTimer;
+    let isSettled = false;
+    const settle = (exitCode) => {
+        if (isSettled)
+            return;
+        isSettled = true;
+        clearTimeout(timer);
+        clearTimeout(killTimer);
+        resolve({ exitCode, stdout, stderr });
+    };
+    // On timeout, ask for SIGTERM, then SIGKILL if the child ignores it, and settle the call either way so a stuck
+    // command cannot hang the MCP request.
+    const timer = setTimeout(() => {
+        killTree(child, "SIGTERM");
+        killTimer = setTimeout(() => {
+            killTree(child, "SIGKILL");
+            settle(null);
+        }, KILL_GRACE_MS);
+    }, options.timeoutMs ?? DEFAULT_MCP_CLI_TIMEOUT_MS);
     child.once("error", (error) => {
         clearTimeout(timer);
+        clearTimeout(killTimer);
         reject(error);
     });
-    child.once("close", (exitCode) => {
-        clearTimeout(timer);
-        resolve({ exitCode, stdout, stderr });
-    });
+    child.once("close", (exitCode) => settle(exitCode));
 });
+/** Time a timed-out command gets to exit after SIGTERM before it is sent SIGKILL. */
+const KILL_GRACE_MS = 5_000;
+/**
+ * Signals the child's whole process tree. On POSIX the child was spawned detached, so its group id is its pid and
+ * `kill(-pid)` reaches its grandchildren. On Windows `taskkill /T /F` is the only way to reach them, and it always forces.
+ */
+function killTree(child, signal) {
+    if (child.pid === undefined) {
+        child.kill(signal);
+        return;
+    }
+    if (process.platform === "win32") {
+        spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
+        return;
+    }
+    try {
+        process.kill(-child.pid, signal);
+    }
+    catch {
+        child.kill(signal); // The group is already gone; the child itself may still be alive.
+    }
+}
 function parseObject(text) {
     try {
         const value = JSON.parse(text);
