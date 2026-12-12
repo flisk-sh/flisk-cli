@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk import` helper checks in `summary.ts` now prefer `compose.yaml` and `compose.yml` over `docker-compose.yaml` and `docker-compose.yml`, matching Docker Compose v2 precedence (#599).
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
