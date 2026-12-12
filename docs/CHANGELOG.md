@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Generated `spec.master` quotes `project.name` and `project.version` with the Starlark helper, and Starlark string literals escape control characters, so a version with `'`, `&`, `=` or a trailing backslash is no longer HTML-escaped, and a `discovery.paths` entry with a newline no longer splits the literal across lines (#827).
+
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
 
 - Generated `--type mcp` servers refuse `/mcp` with 403 when the request's Host or Origin is not a local name (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, or the service's own name), so a DNS-rebinding page cannot call its tools (#825). The server still binds `0.0.0.0` for Traefik, so a LAN client that sends a local Host is not refused.
