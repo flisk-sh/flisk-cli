@@ -4,7 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
-- `flisk doctor`'s public-env secret check no longer flags plain URLs or prose (such as `VITE_PASSWORD_RESET_URL=https://...` or `NEXT_PUBLIC_PASSWORD_HINT=Enter your password`) just because the variable name contains `PASSWORD`, `SECRET` or `ACCESS_TOKEN`. A sensitive name now flags only 12+ character values with no spaces, unless they are plain URLs, UUIDs or ordinary kebab-case words; credentialed URLs are still flagged (#818).
+- `flisk doctor`'s public-env secret check no longer flags plain URLs or prose (such as `VITE_PASSWORD_RESET_URL=https://...` or `NEXT_PUBLIC_PASSWORD_HINT=Enter your password`) just because the variable name contains `PASSWORD`, `SECRET` or `ACCESS_TOKEN`. A sensitive name now flags only 12+ character values with no spaces, unless they are plain URLs, UUIDs or ordinary kebab-case words; credentialed URLs (`user:pass@`) and URLs with a credential-named query or fragment parameter (such as `access_token=`) are still flagged (#818).
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
 

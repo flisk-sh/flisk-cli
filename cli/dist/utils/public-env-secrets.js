@@ -115,6 +115,32 @@ const IGNORED_SCAN_DIRS = new Set([
     ".cache",
 ]);
 /**
+ * Query or fragment parameter names that carry credentials (access_token, reset token, api_key, sig).
+ * Only the names are inspected; values are never returned or logged.
+ */
+const CREDENTIAL_URL_PARAM_NAME_PATTERN = /(token|secret|passw(or)?d|api[_-]?key|access[_-]?key|private[_-]?key|credential)|^(sig|signature|key)$/i;
+/**
+ * True when an http(s) URL carries a non-empty credential-named parameter in its query string or
+ * fragment (OAuth implicit flows put `access_token` in the fragment). Unparseable URLs are treated
+ * as carrying one, so they are not exempted.
+ */
+function urlCarriesCredentialParam(value) {
+    let url;
+    try {
+        url = new URL(value);
+    }
+    catch {
+        return true;
+    }
+    const params = [
+        ...new URLSearchParams(url.search).entries(),
+        ...new URLSearchParams(url.hash.slice(1)).entries(),
+    ];
+    return params.some(([name, paramValue]) => {
+        return paramValue.length > 0 && CREDENTIAL_URL_PARAM_NAME_PATTERN.test(name);
+    });
+}
+/**
  * Checks whether an environment variable value assigned to a public variable
  * looks like a leaked secret or credential.
  *
@@ -166,8 +192,11 @@ export function isSecretLookingValue(rawValue, varName) {
         /^[a-zA-Z]:\\/.test(value)) {
         return false;
     }
-    // 7. URLs without credentials are safe public config (a URL with user:pass@ falls through)
-    if (/^https?:\/\/[^\s]+$/i.test(value) && !/^https?:\/\/[^\s/?#]*@/i.test(value)) {
+    // 7. URLs without credentials are safe public config (a URL with user:pass@ or a credential-named
+    // query/fragment parameter, such as access_token=, falls through to the sensitive-name check)
+    if (/^https?:\/\/[^\s]+$/i.test(value) &&
+        !/^https?:\/\/[^\s/?#]*@/i.test(value) &&
+        !urlCarriesCredentialParam(value)) {
         return false;
     }
     // 8. Standard UUIDs are safe identifiers
