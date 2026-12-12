@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk resource` now rejects a `--path`, a bring-your-own `--dockerfile`, or a prisma migrator folder that leaves the project through a symlinked directory with `INVALID_PATH`, and writes nothing. A symlink that stays inside the project still works (#800).
 - Local-process projects now honour the documented readiness timeouts: `FLISK_UP_READY_TIMEOUT_MS=120000` changes the "not ready after Ns" limit, and `flisk up --wait --wait-timeout 300` forwards the value to the detached run so a slow local service gets the full 300s instead of failing at the hard-coded 60s. With neither setting given the local default stays 60s; container projects keep their 15-minute default (#809).
 
 - `flisk stack --resources` now checks that every selected `service.json` can be written before it changes any, so a read-only manifest fails the command with a clear error instead of leaving earlier resources updated behind an `INTERNAL` error (#801).
