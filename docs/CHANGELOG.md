@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `discoverServiceManifestPaths` now shares the per-root discovery cache with `discoverResourcesWithProblems` and `clearDiscoveryResultCache`, so commands like `flisk config regenerate` and `flisk up --dry-run` walk the project tree once instead of multiple times (#878).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
