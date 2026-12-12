@@ -260,6 +260,39 @@ describe("public env secret detection", () => {
     });
   });
 
+  describe("isSecretLookingValue - bounded scan cost", () => {
+    it("scans 80k placeholder-opener values in under 5 ms", () => {
+      for (const ch of ["<", "[", "{"]) {
+        const started = performance.now();
+        expect(isSecretLookingValue(ch.repeat(80_000), "VITE_X")).toBe(false);
+        expect(performance.now() - started).toBeLessThan(5);
+      }
+    });
+
+    it("scans very long ordinary values in under 5 ms", () => {
+      const started = performance.now();
+      expect(isSecretLookingValue("ab".repeat(40_000), "VITE_X")).toBe(false);
+      expect(performance.now() - started).toBeLessThan(5);
+    });
+
+    it("still flags real secrets of about 200 chars", () => {
+      expect(isSecretLookingValue(["sk", "_live_", "a".repeat(190)].join(""))).toBe(true);
+      expect(isSecretLookingValue("A1".repeat(100), "NEXT_PUBLIC_API_SECRET")).toBe(true);
+    });
+
+    it("still flags a real secret at the start of a very long value", () => {
+      expect(isSecretLookingValue(["sk", "_live_", "a".repeat(80_000)].join(""))).toBe(true);
+    });
+
+    it("still detects placeholders wrapped in brackets", () => {
+      expect(isSecretLookingValue("<YOUR_KEY>")).toBe(false);
+      expect(isSecretLookingValue("[x]")).toBe(false);
+      expect(isSecretLookingValue("{x}")).toBe(false);
+      expect(isSecretLookingValue("[REPLACE_WITH_YOUR_KEY]")).toBe(false);
+      expect(isSecretLookingValue("{YOUR_API_TOKEN}")).toBe(false);
+    });
+  });
+
   describe("file discovery and project scanning", () => {
     let tempDir: string;
 

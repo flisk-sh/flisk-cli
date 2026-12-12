@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk doctor`'s public-env secret check now inspects at most the first 512 characters of a value with its placeholder and text heuristics, and the `<...>`, `[...]` and `{...}` placeholder patterns are bounded, so a pasted 80 KB value on a `VITE_*` or `NEXT_PUBLIC_*` variable is scanned in linear time instead of blocking the check for seconds (#895).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
