@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,6 +48,15 @@ function withUpState(result, state) {
     }
     return { ...result, data: { ...envelope, data } };
 }
+/** Removes a start's log once its result is in hand. A cleanup that fails does not change the result. */
+function removeLog(logFile) {
+    try {
+        rmSync(logFile, { force: true });
+    }
+    catch {
+        // The startup result remains valid if log cleanup is unavailable.
+    }
+}
 export const defaultUpDeps = {
     spawnUp(args, logFile, cwd) {
         const fd = openSync(logFile, "a", 0o600);
@@ -71,7 +81,7 @@ export const defaultUpDeps = {
     nativeSnapshot: readNativeUpSnapshot,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
-    logFile: () => join(tmpdir(), `flisk-mcp-up-${Date.now()}.log`),
+    logFile: () => join(tmpdir(), `flisk-mcp-up-${Date.now()}-${randomUUID().slice(0, 8)}.log`),
 };
 /** The `up` tool's arguments, bound to the `flisk up` spec. */
 export const upArgs = argSpec(["up"], [
@@ -148,14 +158,8 @@ export async function startUp(args, deps = defaultUpDeps) {
                 stdout: line,
                 stderr: "",
             });
-            if (!result.isError) {
-                try {
-                    rmSync(logFile, { force: true });
-                }
-                catch {
-                    // The startup result remains valid if log cleanup is unavailable.
-                }
-            }
+            // The result is final, so the log is no longer needed, whether the start succeeded or not.
+            removeLog(logFile);
             // A local-process run prints its result only once every service passed its readiness check, so a success is `ready`.
             // The Tilt path prints it at launch: say nothing about readiness there (poll `status`).
             const reported = result.data.data;
@@ -183,12 +187,14 @@ export async function startUp(args, deps = defaultUpDeps) {
             };
         }
         if (exited !== undefined) {
-            return withUpState(toToolResult({
+            const failed = withUpState(toToolResult({
                 exitCode: exited,
                 stdout: "",
                 // Masked before it is cut, so the cut cannot shorten a secret out of recognition.
                 stderr: redactProjectText(log, projectPath(args.projectPath)).slice(-2000),
             }), "failed");
+            removeLog(logFile);
+            return failed;
         }
         if (deps.now() >= deadline) {
             // A zero window would otherwise return before a failed spawn has emitted its "error" event.
@@ -200,6 +206,11 @@ export async function startUp(args, deps = defaultUpDeps) {
         await deps.sleep(250);
     }
     child.unref();
+    // The start keeps running and appending to the log after this call returns; the log goes once the start exits.
+    if (exited !== undefined)
+        removeLog(logFile);
+    else
+        child.once("exit", () => removeLog(logFile));
     const snapshot = deps.nativeSnapshot?.(projectPath(args.projectPath) ?? process.cwd(), launchedAt);
     const progress = snapshot ? { services: snapshot.services, logs: snapshot.logs } : {};
     if (waitForReady) {
