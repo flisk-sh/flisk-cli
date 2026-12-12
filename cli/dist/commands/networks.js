@@ -79,7 +79,7 @@ async function checkHttpStatus(url, report = reportStatusWarning) {
         return "unavailable";
     }
 }
-export function determineDefaultDomain(dockerUp = true, report = (message) => console.warn(chalk.yellow(`⚠️ ${message}`)), projectRoot = findProjectRoot()) {
+export function determineDefaultDomain(dockerUp = true, report = (message) => console.warn(chalk.yellow(`⚠️ ${message}`)), projectRoot = findProjectRoot(), runningLabels) {
     if (projectRoot) {
         const checkoutDomain = getCheckoutDomain(projectRoot);
         if (checkoutDomain)
@@ -92,7 +92,10 @@ export function determineDefaultDomain(dockerUp = true, report = (message) => co
     const domains = new Set();
     if (dockerUp) {
         try {
-            const traefikLabels = execFileSync(findOnPath("docker") ?? "docker", ["ps", "--filter", "label=traefik.enable=true", "--format", "{{.Labels}}"], { encoding: "utf-8", windowsHide: process.platform === "win32" });
+            // A run that already listed the containers reuses their labels instead of spawning another `docker ps`.
+            const traefikLabels = runningLabels
+                ? runningLabels.filter((labels) => labels.includes("traefik.enable=true")).join("\n")
+                : execFileSync(findOnPath("docker") ?? "docker", ["ps", "--filter", "label=traefik.enable=true", "--format", "{{.Labels}}"], { encoding: "utf-8", windowsHide: process.platform === "win32" });
             // Capture every Host(`...`) in a rule (multi-host rules included), avoid ReDoS with bounded classes
             const domainRegex = /Host\(`([a-zA-Z0-9_.-]{1,100})`\)/g;
             for (let match = domainRegex.exec(traefikLabels); match !== null; match = domainRegex.exec(traefikLabels)) {
@@ -159,7 +162,7 @@ export function determineDefaultDomain(dockerUp = true, report = (message) => co
     }
     return "localhost";
 }
-export async function checkServiceStatus(serviceName, _port, url, report = reportStatusWarning) {
+export async function checkServiceStatus(serviceName, _port, url, report = reportStatusWarning, runningContainers) {
     if (url) {
         let validUrl;
         try {
@@ -179,8 +182,12 @@ export async function checkServiceStatus(serviceName, _port, url, report = repor
         if (httpStatus !== "unavailable")
             return httpStatus;
     }
+    const containerName = sanitizeForShell(serviceName);
+    // A run that already listed the containers matches the name in memory instead of spawning `docker ps` per service.
+    if (runningContainers) {
+        return runningContainers.some((name) => name.includes(containerName)) ? "running" : "stopped";
+    }
     try {
-        const containerName = sanitizeForShell(serviceName);
         const result = await execSafe("docker", ["ps", "--filter", `name=${containerName}`, "--format", "{{.Names}}"], { timeout: 5000 });
         if (result && result.trim().length > 0) {
             return "running";
@@ -192,18 +199,37 @@ export async function checkServiceStatus(serviceName, _port, url, report = repor
     }
     return "stopped";
 }
-/**
- * Whether the Docker daemon answers `docker ps`, probed once per `networks` run. When it cannot, every per-service Docker
- * lookup below would fail the same way, so the run skips them behind a single warning.
- */
-export async function isDockerReachable() {
+export async function listRunningContainers() {
     try {
-        await execSafe("docker", ["ps"], { timeout: 5000 });
-        return true;
+        const output = await execSafe("docker", ["ps", "--format", "{{.Names}}\t{{.Labels}}"], { timeout: 5000 });
+        return output
+            .split(/\r?\n/)
+            .filter((line) => line.trim().length > 0)
+            .map((line) => {
+            const tab = line.indexOf("\t");
+            return tab === -1
+                ? { name: line, labels: "" }
+                : { name: line.slice(0, tab), labels: line.slice(tab + 1) };
+        });
     }
     catch {
-        return false;
+        return null;
     }
+}
+/** How many URL probes run at once, so a project with many services does not start them all together. */
+const PROBE_CONCURRENCY = 8;
+/** Maps `items` through `fn` with at most `limit` calls in flight; results keep the input order. */
+async function mapWithConcurrency(items, limit, fn) {
+    const results = new Array(items.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < items.length) {
+            const index = next++;
+            results[index] = await fn(items[index], index);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return results;
 }
 /** The one line a dead Docker produces, in place of one warning per service per check. */
 const DOCKER_DOWN_WARNING = "Docker is not running, so every service is shown as stopped";
@@ -272,7 +298,12 @@ export const networksCommand = addProjectOption(attachNoPositionalHint(new Comma
         const routableServices = services.filter(isRoutableService);
         // Probe Docker once per run: a dead daemon makes every per-service lookup fail the same way, so the run emits one
         // warning and shows every service as stopped instead of repeating a warning per service per check.
-        const dockerUp = nativeStates !== null || routableServices.length === 0 ? true : await isDockerReachable();
+        const runningContainers = nativeStates !== null || routableServices.length === 0
+            ? undefined
+            : await listRunningContainers();
+        const dockerUp = runningContainers !== null;
+        const runningNames = runningContainers?.map((container) => container.name);
+        const runningLabels = runningContainers?.map((container) => container.labels);
         const warnings = [];
         const collectWarning = (message) => {
             warnings.push(message);
@@ -281,7 +312,7 @@ export const networksCommand = addProjectOption(attachNoPositionalHint(new Comma
         // FLISK_PUBLIC_HOST is the same kind of override (see getBaseDomain), so either one leaves the host to resolveServiceUrl.
         const baseDomain = nativeStates !== null || process.env.FLISK_SERVICE_BASE_URL || process.env.FLISK_PUBLIC_HOST
             ? undefined
-            : determineDefaultDomain(dockerUp, collectWarning, projectRoot);
+            : determineDefaultDomain(dockerUp, collectWarning, projectRoot, runningLabels);
         const warningBuckets = routableServices.map(() => []);
         const servicesWithUrls = nativeStates
             ? services.flatMap((s) => {
@@ -303,13 +334,13 @@ export const networksCommand = addProjectOption(attachNoPositionalHint(new Comma
                     },
                 ];
             })
-            : await Promise.all(routableServices.map(async (s, index) => {
+            : await mapWithConcurrency(routableServices, PROBE_CONCURRENCY, async (s, index) => {
                 const url = resolveServiceUrl(s, httpPort, baseDomain) ?? "";
                 const resolvedPath = resolveServicePath(s);
                 const basePath = resolvedPath.startsWith("/") ? resolvedPath : `/${resolvedPath}`;
                 const port = s.config?.port;
                 const status = dockerUp
-                    ? await checkServiceStatus(s.name, port, url, (warning) => warningBuckets[index]?.push(warning))
+                    ? await checkServiceStatus(s.name, port, url, (warning) => warningBuckets[index]?.push(warning), runningNames)
                     : "stopped";
                 return {
                     name: s.name,
@@ -326,7 +357,7 @@ export const networksCommand = addProjectOption(attachNoPositionalHint(new Comma
                     port,
                     status,
                 };
-            }));
+            });
         const filteredServices = options.stack
             ? servicesWithUrls.filter((s) => s.stack === options.stack)
             : servicesWithUrls;

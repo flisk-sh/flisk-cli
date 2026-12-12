@@ -843,6 +843,69 @@ describe("networksCommand and helpers", () => {
       });
     });
 
+    describe("Docker probes per run", () => {
+      it("lists running containers with one docker ps for all services, not one per unreachable URL", async () => {
+        setupProject("acme", [
+          { name: "web", appType: "frontend", stack: "shop", port: 5173 },
+          { name: "orders-api", appType: "backend", stack: "shop", port: 4000 },
+          { name: "payments-api", appType: "backend", stack: "shop", port: 4100 },
+          { name: "notes-api", appType: "backend", stack: "shop", port: 4200 },
+        ]);
+        vi.mocked(globalThis.fetch).mockRejectedValue(new Error("connect ECONNREFUSED"));
+        vi.mocked(childProcess.spawn).mockImplementation(() =>
+          createMockChildProcess({
+            stdout: "acme-orders-api-1\tcom.docker.compose.project=acme\nacme-notes-api-1\n",
+          }),
+        );
+        vi.mocked(childProcess.execFileSync).mockImplementation(() => {
+          throw new Error("Cannot connect to the Docker daemon");
+        });
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const lines = captureLogLines();
+
+        await networksCommand.parseAsync(["node", "flisk", "--json"], { from: "node" });
+
+        // One `docker ps` for the whole run, and no second `docker` for the domain scan on the no-checkout path.
+        expect(childProcess.spawn).toHaveBeenCalledTimes(1);
+        expect(childProcess.execFileSync).not.toHaveBeenCalled();
+        const body = JSON.parse(lines.join("\n")) as {
+          data: { services: Array<{ name: string; status: string }> };
+        };
+        // Each service's status comes from its own name in the single listing.
+        expect(body.data.services.find((s) => s.name === "orders-api")?.status).toBe("running");
+        expect(body.data.services.find((s) => s.name === "notes-api")?.status).toBe("running");
+        expect(body.data.services.find((s) => s.name === "payments-api")?.status).toBe("stopped");
+      });
+
+      it("never has more than 8 URL probes in flight", async () => {
+        const services = Array.from({ length: 12 }, (_, i) => ({
+          name: `svc${String(i).padStart(2, "0")}-api`,
+          appType: "backend",
+          stack: "shop",
+          port: 4000 + i,
+        }));
+        setupProject("acme", services);
+        let inFlight = 0;
+        let maxInFlight = 0;
+        vi.mocked(globalThis.fetch).mockImplementation(async () => {
+          inFlight += 1;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          inFlight -= 1;
+          throw new Error("connect ECONNREFUSED");
+        });
+        vi.mocked(childProcess.spawn).mockImplementation(() =>
+          createMockChildProcess({ stdout: "" }),
+        );
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        captureLogLines();
+
+        await networksCommand.parseAsync(["node", "flisk", "--json"], { from: "node" });
+
+        expect(maxInFlight).toBe(8);
+      });
+    });
+
     describe("Docker-down warnings", () => {
       const fourServices = [
         { name: "traefik", appType: "backend", stack: "platform", port: 4001 },
