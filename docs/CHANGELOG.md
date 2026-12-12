@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The MCP `up` tool keeps one log per project in the temp dir: a new start replaces the project's earlier `flisk-mcp-up-*.log`, and the log is removed when the start fails (an error result, an exit without a result, or a spawn error) as it already was on success. Only the log of a start still running when the wait ends is kept and returned. While it waits, `up` reads only the bytes appended since its last poll instead of the whole log every 250 ms (#891).
+
 ## 1.4.85 (2026-12-12)
 
 - `flisk distribute kit` warns about unreadable MCP source files, including dangling symlinks, and still lists tools from readable files (#823).
