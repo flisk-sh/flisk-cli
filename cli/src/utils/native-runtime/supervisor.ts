@@ -7,6 +7,7 @@ import { removeNativeContainers } from "../native-container.js";
 import {
   appendNativeRunExit,
   appendNativeRunStart,
+  closeAllLogFds,
   latestNativeRunId,
   maxNativeLogSeq,
 } from "../native-log.js";
@@ -374,6 +375,8 @@ export class NativeSupervisor {
     }
     rmSync(nativeRunStatePath(this.projectRoot), { force: true });
     clearMigratorOutputs(this.projectRoot);
+    // Release every open log descriptor: no service will write again after stop.
+    closeAllLogFds();
   }
 
   /** The current process id of a service, for tests and diagnostics. */

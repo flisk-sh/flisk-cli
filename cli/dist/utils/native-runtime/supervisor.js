@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { clearMigratorOutputs } from "../migrator-output.js";
 import { removeNativeContainers } from "../native-container.js";
-import { appendNativeRunExit, appendNativeRunStart, latestNativeRunId, maxNativeLogSeq, } from "../native-log.js";
+import { appendNativeRunExit, appendNativeRunStart, closeAllLogFds, latestNativeRunId, maxNativeLogSeq, } from "../native-log.js";
 import { processStartTime } from "../process-identity.js";
 import { createEnvRedactor, OUTPUT_WITHHELD, secretValuesFromEnv } from "../secret-redaction.js";
 import { prepareJobRun, recordJobExit } from "./jobs.js";
@@ -290,6 +290,8 @@ export class NativeSupervisor {
         }
         rmSync(nativeRunStatePath(this.projectRoot), { force: true });
         clearMigratorOutputs(this.projectRoot);
+        // Release every open log descriptor: no service will write again after stop.
+        closeAllLogFds();
     }
     /** The current process id of a service, for tests and diagnostics. */
     pidOf(name) {
