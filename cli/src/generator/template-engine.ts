@@ -1290,6 +1290,23 @@ async function vendorFliskExtension(
     return;
   }
 
+  // Skip re-vendoring when nothing changed: the vendored fingerprint already matches the
+  // current engine/template sources, so cpSync is unnecessary and an unchanged
+  // `flisk config regenerate` leaves vendored file mtimes alone (#876).
+  const vendoredStamp = path.join(vendoredDir, ENGINE_FINGERPRINT_FILE);
+  let previousStamp = "";
+  try {
+    previousStamp = fs.readFileSync(vendoredStamp, "utf8").trim();
+  } catch {
+    // No vendored stamp yet: (re)vendor below.
+  }
+  if (previousStamp !== "" && previousStamp === engineSourceFingerprint(sourceRoot)) {
+    if (!options.quiet) {
+      console.log("ℹ️  Vendored extension unchanged — skipping copy");
+    }
+    return;
+  }
+
   await replaceDirectoryAtomic(vendoredDir, async (stageDir) => {
     fs.copyFileSync(resolveTiltfile(sourceRoot), path.join(stageDir, "Tiltfile"));
     for (const dir of FLISK_EXTENSION_DIRS) {
