@@ -277,9 +277,13 @@ function isReleaseAssetUrl(url) {
         url.hostname === "github.com" &&
         url.pathname.includes("/releases/download/"));
 }
-export function createGitHubReleaseFetch({ sumsText, tag = "v1.4.0", includeChecksumsArrayBuffer = false, includeSigstoreMetadata = false, }) {
+export function createGitHubReleaseFetch({ sumsText, tag = "v1.4.0", npmVersion = "1.4.0", includeChecksumsArrayBuffer = false, includeSigstoreMetadata = false, }) {
     return vi.fn().mockImplementation(async (input) => {
         const url = toFetchUrl(input);
+        // `flisk upgrade` reads the published version over HTTP, never by starting npm (#883).
+        if (url.hostname === "registry.npmjs.org") {
+            return { ok: true, status: 200, json: async () => ({ version: npmVersion }) };
+        }
         if (isGitHubApiReleaseUrl(url)) {
             return { ok: true, status: 200, json: async () => ({ tag_name: tag }) };
         }

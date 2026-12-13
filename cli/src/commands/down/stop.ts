@@ -176,7 +176,8 @@ export async function stopTiltStack(
     try {
       const tiltfile = getTiltfilePath();
       stoppedTilt = stopProjectTiltUp(tiltfile);
-      if (stoppedTilt.length > 0) await waitForTiltUpExit(tiltfile);
+      // The PIDs are already known, so the wait polls them instead of reading the process table (#868).
+      if (stoppedTilt.length > 0) await waitForTiltUpExit(tiltfile, 8000, stoppedTilt);
     } catch {
       // Not fatal: the containers are already down.
     }

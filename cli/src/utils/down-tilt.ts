@@ -214,16 +214,47 @@ export function stopProjectTiltUp(
   return pids;
 }
 
-/** Wait (up to `timeoutMs`) for the `tilt up` processes to exit after TERM, so `tilt down` does not race a live Tilt. */
+/**
+ * True when the process still exists. A `kill(pid, 0)` signal check costs no process start on any platform, and
+ * EPERM means the process is there but owned by another user.
+ */
+function processExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException | null)?.code === "EPERM";
+  }
+}
+
+/**
+ * PIDs to wait for. `stopProjectTiltUp` already returns them, so `down` passes the list instead of asking the
+ * process table again. A function stays supported for callers that have no PID yet.
+ */
+export type TiltPidSource = readonly number[] | ((tiltfilePath: string) => number[]);
+
+/**
+ * Wait (up to `timeoutMs`) for the `tilt up` processes to exit after TERM, so `tilt down` does not race a live Tilt.
+ *
+ * Known PIDs are polled with a signal check every `pollMs`, so a wait costs no process start and works on Windows
+ * too, where the process table cannot tell which `tilt up` belongs to this project (#868). Without PIDs the table is
+ * read once, not once per tick.
+ */
 export async function waitForTiltUpExit(
   tiltfilePath: string,
   timeoutMs = 8000,
-  findPids: (tiltfilePath: string) => number[] = findProjectTiltUpPids,
+  pids: TiltPidSource = findProjectTiltUpPids(tiltfilePath),
+  pollMs = 100,
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
-  while (findPids(tiltfilePath).length > 0) {
+  let source = pids;
+  while (true) {
+    const alive =
+      typeof source === "function" ? source(tiltfilePath) : source.filter(processExists);
+    if (alive.length === 0) return true;
     if (Date.now() >= deadline) return false;
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    // Keep polling only the PIDs that are still there.
+    source = typeof source === "function" ? source : alive;
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
-  return true;
 }

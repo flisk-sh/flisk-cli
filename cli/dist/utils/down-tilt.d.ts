@@ -27,5 +27,16 @@ export declare function tiltUpPidsIn(entries: ProcessEntry[], tiltfilePath: stri
  */
 export declare function findProjectTiltUpPids(tiltfilePath: string, platform?: NodeJS.Platform, commandRunner?: CommandRunner): number[];
 export declare function stopProjectTiltUp(tiltfilePath: string, platform?: NodeJS.Platform, commandRunner?: CommandRunner): number[];
-/** Wait (up to `timeoutMs`) for the `tilt up` processes to exit after TERM, so `tilt down` does not race a live Tilt. */
-export declare function waitForTiltUpExit(tiltfilePath: string, timeoutMs?: number, findPids?: (tiltfilePath: string) => number[]): Promise<boolean>;
+/**
+ * PIDs to wait for. `stopProjectTiltUp` already returns them, so `down` passes the list instead of asking the
+ * process table again. A function stays supported for callers that have no PID yet.
+ */
+export type TiltPidSource = readonly number[] | ((tiltfilePath: string) => number[]);
+/**
+ * Wait (up to `timeoutMs`) for the `tilt up` processes to exit after TERM, so `tilt down` does not race a live Tilt.
+ *
+ * Known PIDs are polled with a signal check every `pollMs`, so a wait costs no process start and works on Windows
+ * too, where the process table cannot tell which `tilt up` belongs to this project (#868). Without PIDs the table is
+ * read once, not once per tick.
+ */
+export declare function waitForTiltUpExit(tiltfilePath: string, timeoutMs?: number, pids?: TiltPidSource, pollMs?: number): Promise<boolean>;

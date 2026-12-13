@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { execFileSync, execSync, } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync, } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import chalk from "chalk";
@@ -560,35 +561,14 @@ export function getCurrentVersion() {
         return "unknown";
     }
 }
-function getNpmRegistryVersion() {
-    try {
-        // The user's own npm, found on PATH, is the point here: it carries their registry configuration.
-        // Sonar typescript:S4036 (PATH lookup) is therefore suppressed on the call.
-        const options = {
-            encoding: "utf-8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 10_000,
-        };
-        return execFileSync("npm", ["view", "@flisk-sh/flisk", "version"], options).trim(); // NOSONAR
-    }
-    catch (err) {
-        if (err instanceof Error && "code" in err && err.code === "ENOENT")
-            return null;
-        // The subprocess error message can include npm's raw stderr.
-        throw new FliskError("npm view failed", [
-            "Check your network connection and npm registry access",
-            "Run: npm view @flisk-sh/flisk version",
-        ]);
-    }
-}
 /** @internal Exported for unit tests only; not part of the package API. */
 export async function getLatestVersion(options = {}) {
     const quiet = options.quiet === true;
     const spinner = quiet ? null : startSpinner("Checking for latest version...");
     try {
-        // Keep npm's configured registry on Unix. Windows already uses the HTTP path.
-        const result = (isWindows() ? null : getNpmRegistryVersion()) ??
-            (await fetchRegistryVersion(AbortSignal.timeout(10_000))).trim();
+        // One HTTP lookup on every platform. Starting the user's npm only to read the registry
+        // version cost a process start (0.3-3 s, more on Windows) for the same answer (#883).
+        const result = (await fetchRegistryVersion(AbortSignal.timeout(10_000))).trim();
         spinner?.succeed(`Latest version: ${chalk.green(result)}`);
         return result;
     }
@@ -604,11 +584,53 @@ export async function getLatestVersion(options = {}) {
     }
 }
 /**
+ * Package folders the given manager installs globally into, worked out from the environment
+ * without starting the manager. A folder in this list that does not exist only means nothing
+ * is installed there.
+ *
+ * @internal Exported for unit tests only; not part of the package API.
+ */
+export function globalPackageRoots(manager, env = process.env) {
+    const home = homedir();
+    if (manager === "bun") {
+        const bunInstall = env.BUN_INSTALL?.trim() ? env.BUN_INSTALL.trim() : join(home, ".bun");
+        return [join(bunInstall, "install", "global", "node_modules")];
+    }
+    const roots = new Set();
+    for (const prefix of [env.npm_config_prefix, env.NPM_CONFIG_PREFIX]) {
+        if (prefix?.trim())
+            roots.add(join(prefix.trim(), "node_modules"));
+    }
+    // Node lives in <prefix>/bin (Unix) or directly in <prefix> (Windows).
+    const nodeBin = dirname(process.execPath);
+    roots.add(join(nodeBin, "node_modules"));
+    roots.add(join(nodeBin, "..", "lib", "node_modules"));
+    if (env.APPDATA?.trim())
+        roots.add(join(env.APPDATA.trim(), "npm", "node_modules"));
+    roots.add(join(home, ".npm-global", "lib", "node_modules"));
+    return [...roots];
+}
+/**
+ * True when the package the CLI shipped under before the rename is installed for this manager.
+ * It is checked on disk, because starting npm or bun just to learn "not installed" costs what
+ * the uninstall would have cost (#883).
+ *
+ * @internal Exported for unit tests only; not part of the package API.
+ */
+export function isLegacyPackageInstalled(manager, env = process.env) {
+    return globalPackageRoots(manager, env).some((root) => existsSync(join(root, LEGACY_PACKAGE, "package.json")));
+}
+/**
  * Removes the package the CLI shipped under before the rename. It owns the old `flisk` command,
  * so npm and bun refuse to install @flisk-sh/flisk next to it (EEXIST) and the upgrade dies
- * before it starts. The removal is best effort: the package is often not installed at all.
+ * before it starts. The removal is best effort: the package is usually not installed at all,
+ * and then no manager is started.
  */
 function removeLegacyInstallation(manager) {
+    if (!isLegacyPackageInstalled(manager)) {
+        logVerbose(`Legacy package ${LEGACY_PACKAGE} is not installed under ${manager}; skipping removal`);
+        return;
+    }
     const command = manager === "npm" ? `npm uninstall -g ${LEGACY_PACKAGE}` : `bun remove -g ${LEGACY_PACKAGE}`;
     try {
         execSync(command, { stdio: ["ignore", "ignore", "ignore"], timeout: 60000 });
