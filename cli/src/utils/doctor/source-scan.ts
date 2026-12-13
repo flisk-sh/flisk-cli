@@ -28,9 +28,9 @@ export const HEALTH_SOURCE_EXTENSIONS = /\.(?:ts|tsx|mts|js|mjs|cjs)$/;
 /**
  * Directory names no doctor source walker ever descends into. `build` and
  * `coverage` are deliberately absent: application source can legitimately
- * live under `src/build/` or `src/coverage/`, so those names are only
- * excluded when the directory is recognisable generated output (see
- * `generatedOutputDirs` below) — never by name alone.
+ * live under `src/build/` or `src/coverage/`, so files under those names
+ * are only excluded when individually recognisable as generated output
+ * (see `generatedOutputFiles` below) — never by directory name alone.
  */
 export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
   "node_modules",
@@ -194,64 +194,71 @@ export function createDoctorSourceScan(options: DoctorSourceScanOptions = {}): D
   }
 
   /**
-   * The `build`/`coverage` directories under `rootDir` that are recognisable
-   * generated output rather than application source. A candidate directory
-   * is generated output when its subtree contains coverage-report markers
-   * (`lcov.info` & co.), any sourcemap (`*.map`, which only compiled output
-   * carries), or only compiled JS whose TypeScript source counterpart
+   * The individual files under `rootDir` that are recognisable generated
+   * output, judged per file — never by suppressing a whole `build`/
+   * `coverage` directory because one artifact exists in it. A file under
+   * such a directory is generated when it is itself a sourcemap or a
+   * coverage-report marker, when its sibling sourcemap (`<file>.map`)
+   * exists, or when it is compiled JS whose TypeScript source counterpart
    * exists elsewhere in the scanned tree (`tsc` outDir layout). Application
-   * source under those names — TypeScript sources, or JS with no source
-   * counterpart — is kept, preserving the pre-existing check results.
+   * source sharing the directory — TypeScript sources, or JS with no
+   * sourcemap sibling or counterpart — is kept, preserving the
+   * pre-existing check results.
    */
-  function generatedOutputDirs(rootDir: string, files: string[]): Set<string> {
+  function generatedOutputFiles(rootDir: string, files: string[]): Set<string> {
     const root = resolve(rootDir);
-    const candidates = new Map<string, string>(); // resolved dir -> dir name
-    for (const file of files) {
-      const segments = relative(root, resolve(file))
+    const resolvedFiles = files.map((file) => resolve(file));
+    const fileSet = new Set(resolvedFiles);
+    const stem = (name: string): string => basename(name).replace(/\.(?:[cm]?[jt]sx?|vue)$/, "");
+    const outsideStemsByDir = new Map<string, Set<string>>();
+    const outsideStems = (dir: string): Set<string> => {
+      let stems = outsideStemsByDir.get(dir);
+      if (!stems) {
+        const prefixBackslash = `${dir}\\`;
+        const prefixPosix = `${dir}/`;
+        stems = new Set(
+          resolvedFiles
+            .filter(
+              (file) =>
+                !file.startsWith(prefixBackslash) &&
+                !file.startsWith(prefixPosix) &&
+                SOURCE_FILE.test(basename(file)),
+            )
+            .map(stem),
+        );
+        outsideStemsByDir.set(dir, stems);
+      }
+      return stems;
+    };
+    const generated = new Set<string>();
+    for (const resolved of resolvedFiles) {
+      const segments = relative(root, resolved)
         .split(/[\\/]+/)
         .filter(Boolean);
-      for (let i = 0; i < segments.length - 1; i++) {
-        if (AMBIGUOUS_GENERATED_DIRS.has(segments[i])) {
-          const dir = resolve(root, ...segments.slice(0, i + 1));
-          candidates.set(dir, segments[i]);
-        }
-      }
-    }
-    const stem = (name: string): string => basename(name).replace(/\.(?:[cm]?[jt]sx?|vue)$/, "");
-    const generated = new Set<string>();
-    for (const [dir, name] of candidates) {
-      const prefix = `${dir}\\`;
-      const prefixPosix = `${dir}/`;
-      const under = (file: string): boolean => {
-        const resolved = resolve(file);
-        return resolved.startsWith(prefix) || resolved.startsWith(prefixPosix);
-      };
-      const subtree = files.filter(under);
-      const hasMarker =
-        subtree.some((file) => file.endsWith(".map")) ||
-        (name === "coverage" && subtree.some((file) => COVERAGE_MARKERS.has(basename(file))));
-      if (hasMarker) {
-        generated.add(dir);
+      const ambiguousIndex = segments
+        .slice(0, -1)
+        .findIndex((segment) => AMBIGUOUS_GENERATED_DIRS.has(segment));
+      if (ambiguousIndex === -1) continue;
+      const name = basename(resolved);
+      if (name.endsWith(".map") || COVERAGE_MARKERS.has(name)) {
+        generated.add(resolved);
         continue;
       }
-      const jsOutputs = subtree.filter((file) => JS_OUTPUT_FILE.test(basename(file)));
-      if (jsOutputs.length === 0) continue;
-      const outsideStems = new Set(
-        files.filter((file) => !under(file) && SOURCE_FILE.test(basename(file))).map(stem),
-      );
-      if (jsOutputs.every((file) => outsideStems.has(stem(file)))) generated.add(dir);
+      if (!JS_OUTPUT_FILE.test(name)) continue;
+      if (fileSet.has(`${resolved}.map`)) {
+        generated.add(resolved);
+        continue;
+      }
+      const candidateDir = resolve(root, ...segments.slice(0, ambiguousIndex + 1));
+      if (outsideStems(candidateDir).has(stem(resolved))) generated.add(resolved);
     }
     return generated;
   }
 
   function withoutGeneratedOutput(rootDir: string, files: string[]): string[] {
-    const generated = generatedOutputDirs(rootDir, files);
+    const generated = generatedOutputFiles(rootDir, files);
     if (generated.size === 0) return files;
-    const prefixes = [...generated].flatMap((dir) => [`${dir}\\`, `${dir}/`]);
-    return files.filter((file) => {
-      const resolved = resolve(file);
-      return !prefixes.some((prefix) => resolved.startsWith(prefix));
-    });
+    return files.filter((file) => !generated.has(resolve(file)));
   }
 
   function isTestFile(file: string, rootDir: string, filter: DoctorTestFileFilter): boolean {

@@ -18,9 +18,9 @@ export declare const HEALTH_SOURCE_EXTENSIONS: RegExp;
 /**
  * Directory names no doctor source walker ever descends into. `build` and
  * `coverage` are deliberately absent: application source can legitimately
- * live under `src/build/` or `src/coverage/`, so those names are only
- * excluded when the directory is recognisable generated output (see
- * `generatedOutputDirs` below) — never by name alone.
+ * live under `src/build/` or `src/coverage/`, so files under those names
+ * are only excluded when individually recognisable as generated output
+ * (see `generatedOutputFiles` below) — never by directory name alone.
  */
 export declare const SKIPPED_DIRS: ReadonlySet<string>;
 /** A test-file infix in a basename: `.test.` or `.spec.`. */

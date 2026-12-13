@@ -369,6 +369,34 @@ describe("doctor checks sharing one source scan (#879)", () => {
     );
   });
 
+  it("keeps application source in mixed build/coverage directories next to generated artifacts", () => {
+    service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        // Mixed build/: a real health route in TS next to generated output.
+        "src/build/api.ts": "app.get('/health', h);",
+        "src/build/compiled.js": "app.get('/orders', h);",
+        "src/build/compiled.js.map": "{}",
+        // Mixed coverage/: a real migration command in TS next to a report.
+        "src/coverage/db.ts": 'execFileSync("bunx", ["prisma", "migrate", "deploy"]);',
+        "src/coverage/lcov.info": "TN:",
+      },
+    );
+    const src = join(root, "services", "shop", "orders-api", "src");
+    const scan = createDoctorSourceScan();
+    // The TS application files survive; only the generated JS (sourcemap
+    // sibling) is filtered out.
+    expect(scan.listSourceFiles(src).sort()).toEqual([
+      join(src, "build", "api.ts"),
+      join(src, "coverage", "db.ts"),
+    ]);
+    expect(checkHealthRoutes(root, scan).didPass).toBe(true);
+    expect(checkMigrationsInApi(root, scan).message.replace(/\\/g, "/")).toContain(
+      "src/coverage/db.ts",
+    );
+  });
+
   it("still excludes recognisable generated coverage output from the migration check", () => {
     service(
       "orders-api",
