@@ -55,9 +55,6 @@ const COVERAGE_MARKERS: ReadonlySet<string> = new Set([
 /** Compiled JS-family outputs (not TypeScript sources, not `.vue` components). */
 const JS_OUTPUT_FILE = /\.(?:[cm]?js|jsx)$/;
 
-/** Source files a compiled JS output can be the build product of. */
-const SOURCE_FILE = /\.(?:[cm]?ts|tsx|jsx|vue)$/;
-
 /** A test-file infix in a basename: `.test.` or `.spec.`. */
 export const TEST_FILE = /\.(?:test|spec)\./;
 
@@ -199,37 +196,20 @@ export function createDoctorSourceScan(options: DoctorSourceScanOptions = {}): D
    * `coverage` directory because one artifact exists in it. A file under
    * such a directory is generated when it is itself a sourcemap or a
    * coverage-report marker, when its sibling sourcemap (`<file>.map`)
-   * exists, or when it is compiled JS whose TypeScript source counterpart
-   * exists elsewhere in the scanned tree (`tsc` outDir layout). Application
-   * source sharing the directory — TypeScript sources, or JS with no
-   * sourcemap sibling or counterpart — is kept, preserving the
-   * pre-existing check results.
+   * exists, or when it is compiled JS whose corresponding TypeScript
+   * source sits at the mirrored relative path once the generated
+   * directory is accounted for (`tsc` outDir layout: `build/nested/tool.js`
+   * is compiled from `nested/tool.ts`). A same-stem file in an unrelated
+   * directory is never a counterpart. Application source sharing the
+   * directory — TypeScript sources, or JS with no sourcemap sibling or
+   * mirrored counterpart — is kept, preserving the pre-existing check
+   * results.
    */
   function generatedOutputFiles(rootDir: string, files: string[]): Set<string> {
     const root = resolve(rootDir);
     const resolvedFiles = files.map((file) => resolve(file));
     const fileSet = new Set(resolvedFiles);
     const stem = (name: string): string => basename(name).replace(/\.(?:[cm]?[jt]sx?|vue)$/, "");
-    const outsideStemsByDir = new Map<string, Set<string>>();
-    const outsideStems = (dir: string): Set<string> => {
-      let stems = outsideStemsByDir.get(dir);
-      if (!stems) {
-        const prefixBackslash = `${dir}\\`;
-        const prefixPosix = `${dir}/`;
-        stems = new Set(
-          resolvedFiles
-            .filter(
-              (file) =>
-                !file.startsWith(prefixBackslash) &&
-                !file.startsWith(prefixPosix) &&
-                SOURCE_FILE.test(basename(file)),
-            )
-            .map(stem),
-        );
-        outsideStemsByDir.set(dir, stems);
-      }
-      return stems;
-    };
     const generated = new Set<string>();
     for (const resolved of resolvedFiles) {
       const segments = relative(root, resolved)
@@ -249,8 +229,18 @@ export function createDoctorSourceScan(options: DoctorSourceScanOptions = {}): D
         generated.add(resolved);
         continue;
       }
-      const candidateDir = resolve(root, ...segments.slice(0, ambiguousIndex + 1));
-      if (outsideStems(candidateDir).has(stem(resolved))) generated.add(resolved);
+      // The JS ties to its actual source only at the mirrored path: drop
+      // the generated segment from the relative path, keep everything
+      // before and after it, and swap in a source extension.
+      const mirrored = [
+        ...segments.slice(0, ambiguousIndex),
+        ...segments.slice(ambiguousIndex + 1, -1),
+        stem(name),
+      ];
+      const extensions = ["ts", "tsx", "mts", "cts", "jsx", "vue"];
+      if (extensions.some((ext) => fileSet.has(`${resolve(root, ...mirrored)}.${ext}`))) {
+        generated.add(resolved);
+      }
     }
     return generated;
   }

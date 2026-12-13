@@ -167,6 +167,49 @@ describe("createDoctorSourceScan", () => {
     ]);
   });
 
+  it("retains handwritten JS in build/ when only an unrelated same-stem TS exists elsewhere", () => {
+    const dir = service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        "src/build/index.js": "app.get('/health', h);",
+        "src/other/index.ts": "export {};",
+      },
+    );
+    const src = join(dir, "src");
+    const scan = createDoctorSourceScan();
+    // AK-Lmn reproduction: no sourcemap, and other/index.ts is not the
+    // source of build/index.js — the handwritten JS must not be excluded,
+    // or its health route disappears from Doctor.
+    expect(scan.listSourceFiles(src).sort()).toEqual([
+      join(src, "build", "index.js"),
+      join(src, "other", "index.ts"),
+    ]);
+    expect(checkHealthRoutes(root, scan).didPass).toBe(true);
+  });
+
+  it("excludes JS in build/ only when its corresponding TS source is at the mirrored relative path", () => {
+    const dir = service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        // Genuine tsc layout: build/nested/tool.js is compiled from
+        // nested/tool.ts once the generated directory is accounted for.
+        "src/build/nested/tool.js": "export {};",
+        "src/nested/tool.ts": "export {};",
+        // Same stem in an unrelated directory is not a counterpart.
+        "src/build/loose.js": "export {};",
+        "src/other/loose.ts": "export {};",
+      },
+    );
+    const src = join(dir, "src");
+    expect(createDoctorSourceScan().listSourceFiles(src).sort()).toEqual([
+      join(src, "build", "loose.js"),
+      join(src, "nested", "tool.ts"),
+      join(src, "other", "loose.ts"),
+    ]);
+  });
+
   it("keeps per-caller test filtering: basename for health, relative segments for wiring", () => {
     const dir = service(
       "orders-api",
