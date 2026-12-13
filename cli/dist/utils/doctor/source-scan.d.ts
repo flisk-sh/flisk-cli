@@ -15,7 +15,13 @@
 export declare const SOURCE_EXTENSIONS: RegExp;
 /** Extensions the health-route check has always scanned — deliberately narrower than {@link SOURCE_EXTENSIONS}. */
 export declare const HEALTH_SOURCE_EXTENSIONS: RegExp;
-/** Directory names no doctor source walker ever descends into, compiled output included. Read-only to callers. */
+/**
+ * Directory names no doctor source walker ever descends into. `build` and
+ * `coverage` are deliberately absent: application source can legitimately
+ * live under `src/build/` or `src/coverage/`, so those names are only
+ * excluded when the directory is recognisable generated output (see
+ * `generatedOutputDirs` below) — never by name alone.
+ */
 export declare const SKIPPED_DIRS: ReadonlySet<string>;
 /** A test-file infix in a basename: `.test.` or `.spec.`. */
 export declare const TEST_FILE: RegExp;
@@ -46,9 +52,16 @@ export interface DoctorSourceScanListOptions {
 }
 /** Whether a directory name is skipped by every doctor source walker, hidden directories included. */
 export declare function isSkippedDir(name: string): boolean;
+/** One directory entry, as produced by `readdirSync(dir, { withFileTypes: true })`. */
+export interface DoctorSourceDirEntry {
+    name: string;
+    isDirectory(): boolean;
+}
 export interface DoctorSourceScanOptions {
     /** Reads one file's text; defaults to a UTF-8 `readFileSync`. Tests inject a counting reader. */
     readFile?: (path: string) => string;
+    /** Lists one directory; defaults to `readdirSync` with file types. Tests inject a failing reader. */
+    readDir?: (dir: string) => readonly DoctorSourceDirEntry[];
 }
 export interface DoctorSourceScan {
     /**

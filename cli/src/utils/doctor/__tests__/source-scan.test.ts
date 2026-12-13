@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -121,14 +121,14 @@ describe("createDoctorSourceScan", () => {
     expect(createDoctorSourceScan().listSourceFiles(src).length).toBe(3);
   });
 
-  it("applies one skip policy: build outputs, coverage and hidden dirs are not walked", () => {
+  it("applies one skip policy: unconditional skips and hidden dirs are not walked, build/coverage app source is", () => {
     const dir = service(
       "orders-api",
       { appType: "backend" },
       {
         "src/index.ts": "export {};",
-        "src/build/compiled.ts": "export {};",
-        "src/coverage/lcov.ts": "export {};",
+        "src/build/app.ts": "export {};",
+        "src/coverage/app.ts": "export {};",
         "src/.next/cache.ts": "export {};",
         "src/.hidden/secret.ts": "export {};",
         "src/node_modules/dep/index.ts": "export {};",
@@ -137,8 +137,33 @@ describe("createDoctorSourceScan", () => {
         "src/index.test.ts": "export {};",
       },
     );
-    expect(createDoctorSourceScan().listSourceFiles(join(dir, "src"))).toEqual([
+    expect(createDoctorSourceScan().listSourceFiles(join(dir, "src")).sort()).toEqual([
+      join(dir, "src", "build", "app.ts"),
+      join(dir, "src", "coverage", "app.ts"),
       join(dir, "src", "index.ts"),
+    ]);
+  });
+
+  it("excludes recognisable generated output under build/ and coverage/", () => {
+    const dir = service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        "src/index.ts": "export {};",
+        // tsc-style output: compiled JS + sourcemap, TS counterpart outside build/.
+        "src/build/index.js": "export {};",
+        "src/build/index.js.map": "{}",
+        // Counterpart-only output: compiled JS whose .ts source lives outside build/.
+        "src/build/only.js": "export {};",
+        "src/only.ts": "export {};",
+        // Coverage-tool output: report marker plus an instrumented JS copy.
+        "src/coverage/lcov.info": "TN:",
+        "src/coverage/index.js": "export {};",
+      },
+    );
+    expect(createDoctorSourceScan().listSourceFiles(join(dir, "src")).sort()).toEqual([
+      join(dir, "src", "index.ts"),
+      join(dir, "src", "only.ts"),
     ]);
   });
 
@@ -222,6 +247,42 @@ describe("createDoctorSourceScan", () => {
     expect(readsOf(missing)).toBe(3);
     expect(scan.readText(file)).toBe("export {};");
   });
+
+  it("does not let a guarded partial listing hide a nested error from a later strict listing", () => {
+    const dir = service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        "src/index.ts": "export {};",
+        "src/nested/inner.ts": "export {};",
+      },
+    );
+    const src = join(dir, "src");
+    const nested = join(src, "nested");
+    const listCounts = new Map<string, number>();
+    const scan = createDoctorSourceScan({
+      readDir: (readDirPath) => {
+        const key = resolve(readDirPath);
+        listCounts.set(key, (listCounts.get(key) ?? 0) + 1);
+        if (key === resolve(nested)) throw new Error("EACCES: nested listing failed");
+        return readdirSync(readDirPath, { withFileTypes: true });
+      },
+    });
+
+    // Guarded (migrations-style) listing: partial results, error swallowed.
+    expect(scan.listSourceFiles(src)).toEqual([join(src, "index.ts")]);
+    // Strict (health-style) listing of the same ancestor on the same scan:
+    // the original nested error surfaces instead of the cached partial list.
+    expect(() => scan.listSourceFiles(src, undefined, { throwOnListError: true })).toThrow(
+      "EACCES: nested listing failed",
+    );
+    // Neither directory was listed again — the error came from the cache entry.
+    expect(listCounts.get(resolve(src))).toBe(1);
+    expect(listCounts.get(resolve(nested))).toBe(1);
+    // A later guarded listing still returns the same partial results.
+    expect(scan.listSourceFiles(src)).toEqual([join(src, "index.ts")]);
+    expect(listCounts.get(resolve(src))).toBe(1);
+  });
 });
 
 describe("doctor checks sharing one source scan (#879)", () => {
@@ -279,16 +340,46 @@ describe("doctor checks sharing one source scan (#879)", () => {
     );
   });
 
-  it("does not count a health route that only exists in a skipped build dir", () => {
+  it("does not count a health route that only exists in generated build output", () => {
     service(
       "orders-api",
       { appType: "backend" },
       {
         "src/index.ts": "app.get('/orders', h);",
-        "src/build/compiled.ts": "app.get('/health', h);",
+        "src/build/compiled.js": "app.get('/health', h);",
+        "src/build/compiled.js.map": "{}",
       },
     );
     expect(checkHealthRoutes(root, createDoctorSourceScan()).didPass).toBe(false);
+  });
+
+  it("counts application source under src/build/ and src/coverage/", () => {
+    service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        "src/build/api.ts": "app.get('/health', h);",
+        "src/coverage/db.ts": 'execFileSync("bunx", ["prisma", "migrate", "deploy"]);',
+      },
+    );
+    const scan = createDoctorSourceScan();
+    expect(checkHealthRoutes(root, scan).didPass).toBe(true);
+    expect(checkMigrationsInApi(root, scan).message.replace(/\\/g, "/")).toContain(
+      "src/coverage/db.ts",
+    );
+  });
+
+  it("still excludes recognisable generated coverage output from the migration check", () => {
+    service(
+      "orders-api",
+      { appType: "backend" },
+      {
+        "src/index.ts": "app.get('/health', h);",
+        "src/coverage/index.js": 'execFileSync("bunx", ["prisma", "migrate", "deploy"]);',
+        "src/coverage/lcov.info": "TN:",
+      },
+    );
+    expect(checkMigrationsInApi(root, createDoctorSourceScan()).didPass).toBe(true);
   });
 
   it("stays correct when checks run concurrently (--all) on one scan", async () => {
