@@ -354,7 +354,8 @@ describe("stopTiltStack", () => {
   it("stops tilt up first, then runs tilt down", async () => {
     const outcome = await stopTiltStack(projectRoot, { idle: false, json: false, verbose: false });
     expect(cleanup.stopProjectTiltUp).toHaveBeenCalledWith("/project/Tiltfile");
-    expect(cleanup.waitForTiltUpExit).toHaveBeenCalledWith("/project/Tiltfile");
+    // The PIDs the stop already returned go to the wait, so it polls them instead of the process table (#868).
+    expect(cleanup.waitForTiltUpExit).toHaveBeenCalledWith("/project/Tiltfile", 8000, [42]);
     expect(tilt.runTilt).toHaveBeenCalledWith("down", ["-f", "/project/Tiltfile"], {
       verbose: false,
       inheritStdio: true,

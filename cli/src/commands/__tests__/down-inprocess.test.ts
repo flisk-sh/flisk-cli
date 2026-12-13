@@ -721,6 +721,8 @@ describe("flisk down (in-process)", () => {
     );
     expect(cleanup.waitForTiltUpExit).toHaveBeenCalledWith(
       join(root, ".flisk/.flisk-out/Tiltfile"),
+      8000,
+      [1234, 5678],
     );
     expect(run.stdout).toContain("Stopped tilt up (pid 1234, 5678).");
     expect(run.stdout).toContain("Running: tilt down -f .flisk/.flisk-out/Tiltfile");

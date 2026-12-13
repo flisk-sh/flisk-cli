@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { spawn } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
 import {
   findProjectTiltUpPids,
@@ -132,5 +133,33 @@ describe("waitForTiltUpExit", () => {
     const seq = [[1], [1], []];
     expect(await waitForTiltUpExit(TILTFILE, 5000, () => seq.shift() ?? [])).toBe(true);
     expect(await waitForTiltUpExit(TILTFILE, 300, () => [1])).toBe(false);
+  });
+
+  it("waits on known pids without reading the process table (#868)", async () => {
+    const started = Date.now();
+    expect(await waitForTiltUpExit(TILTFILE, 5000, [999_999])).toBe(true);
+    expect(Date.now() - started).toBeLessThan(100);
+  });
+
+  it("returns false when a known pid is still there at the deadline", async () => {
+    const started = Date.now();
+    expect(await waitForTiltUpExit(TILTFILE, 200, [process.pid], 50)).toBe(false);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(200);
+  });
+
+  it("notices a real process exit within one poll interval", async () => {
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 400)"], {
+      stdio: "ignore",
+    });
+    const started = Date.now();
+    try {
+      expect(await waitForTiltUpExit(TILTFILE, 8000, [child.pid ?? 0])).toBe(true);
+      const elapsed = Date.now() - started;
+      // It waited for the real exit instead of timing out, and did not sleep past one poll interval.
+      expect(elapsed).toBeGreaterThanOrEqual(300);
+      expect(elapsed).toBeLessThan(1500);
+    } finally {
+      child.kill();
+    }
   });
 });
