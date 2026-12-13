@@ -55,7 +55,8 @@ export async function stopDemoStack(
 
 async function stopContainersUnder(folder: string): Promise<string[]> {
   const { stopComposeProjectsUnder } = await import("./down-cleanup.js");
-  return stopComposeProjectsUnder(folder).failed.map((entry) => entry.name);
+  const result = await stopComposeProjectsUnder(folder);
+  return result.failed.map((entry) => entry.name);
 }
 
 async function stopRunningTilt(tiltfile: string): Promise<void> {
