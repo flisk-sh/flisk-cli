@@ -51,4 +51,22 @@ describe("generatedFieldErrorsForFile", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("#820: accepts safe URL-path characters in healthCheckPath and basePath", () => {
+    const dir = mkdtempSync(join(tmpdir(), "service-manifest-file-"));
+    try {
+      const accepted = join(dir, "accepted.json");
+      writeFileSync(
+        accepted,
+        JSON.stringify({
+          ...manifestBase(),
+          healthCheckPath: "/_cluster/health",
+          basePath: "/Shop_web",
+        }),
+      );
+      expect(generatedFieldErrorsForFile(accepted, "accepted.json")).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

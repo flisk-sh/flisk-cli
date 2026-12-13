@@ -40,6 +40,12 @@ describe("--base-path validation", () => {
       const { resolveBasePath } = await import("../../commands/resource.js");
       expect(resolveBasePath("/storefront")).toBe("/storefront");
       expect(resolveBasePath("/shop/web-2")).toBe("/shop/web-2");
+      // #820: safe URL-path characters (uppercase, "_", ".", "~") are now accepted, like apiPath.
+      expect(resolveBasePath("/Storefront")).toBe("/Storefront");
+      expect(resolveBasePath("/shop_web")).toBe("/shop_web");
+      expect(resolveBasePath("/health.json")).toBe("/health.json");
+      expect(resolveBasePath("/_cluster/health")).toBe("/_cluster/health");
+      expect(resolveBasePath("/a.b~c")).toBe("/a.b~c");
     });
 
     it("adds the leading slash the engine would add at runtime", async () => {
@@ -55,8 +61,6 @@ describe("--base-path validation", () => {
 
     it.each([
       ["Bad Path/x y", "/bad-path/x-y"],
-      ["/Storefront", "/storefront"],
-      ["/shop_web", "/shop-web"],
       ["/a\nb: c", "/a-b-c"],
       ["   ", "/storefront"],
       ["!!!", "/storefront"],
