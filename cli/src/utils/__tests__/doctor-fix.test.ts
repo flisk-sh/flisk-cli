@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -434,6 +441,50 @@ describe("findFliskInstalls", () => {
     }
     const installs = await findFliskInstalls([link, bin], async () => "1.0.0");
     expect(installs).toEqual([{ path: link, version: "1.0.0" }]);
+  });
+
+  it("counts an npm shim beside its program once and caps concurrent version reads", async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const others = [1, 2, 3, 4, 5, 6].map((n) => `/nonexistent/dir${n}/flisk`);
+    const installs = await findFliskInstalls(
+      ["/nonexistent/npm/flisk", "/nonexistent/npm/flisk.cmd", ...others],
+      async () => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        inFlight--;
+        return "1.0.0";
+      },
+    );
+    expect(installs.map((i) => i.path)).toEqual(["/nonexistent/npm/flisk", ...others]);
+    expect(maxInFlight).toBe(4);
+  });
+
+  it("counts an npm shim install once and reads its version from package.json, not by starting the shim", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-flisk-"));
+    const pkgDir = join(dir, "node_modules", "@flisk-sh", "flisk");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify({ name: "@flisk-sh/flisk", version: "9.8.7" }),
+    );
+    writeFileSync(join(dir, "flisk"), "#!/bin/sh\necho 0.0.1\n");
+    writeFileSync(join(dir, "flisk.cmd"), "@echo off\r\necho 0.0.1\r\n");
+    writeFileSync(join(dir, "flisk.ps1"), "");
+    // A shim with no package beside it is never started (it would print 1.0.0 if run).
+    const lone = mkdtempSync(join(tmpdir(), "lone-flisk-"));
+    writeFileSync(join(lone, "other.cmd"), "#!/bin/sh\necho 1.0.0\n");
+    chmodSync(join(lone, "other.cmd"), 0o755);
+    const installs = await findFliskInstalls([
+      join(dir, "flisk.cmd"),
+      join(dir, "flisk"),
+      join(dir, "flisk.ps1"),
+    ]);
+    expect(installs).toEqual([{ path: join(dir, "flisk"), version: "9.8.7" }]);
+    expect(await findFliskInstalls([join(lone, "other.cmd")])).toEqual([
+      { path: join(lone, "other.cmd"), version: null },
+    ]);
   });
 
   it("keeps unresolvable paths and reads their versions", async () => {
