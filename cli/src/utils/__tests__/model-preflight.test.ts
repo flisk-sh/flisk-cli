@@ -304,9 +304,11 @@ describe("pullModelWithRetries", () => {
 describe("runModelPreflight", () => {
   it("resolves successfully when models list is empty", async () => {
     const exec: ModelPullExec = vi.fn();
-    const result = await runModelPreflight([], { exec });
-    expect(result).toEqual({ ok: true, pulled: [] });
+    const listLocal = vi.fn().mockResolvedValue([]);
+    const result = await runModelPreflight([], { exec, listLocal });
+    expect(result).toEqual({ ok: true, pulled: [], skipped: [] });
     expect(exec).not.toHaveBeenCalled();
+    expect(listLocal).not.toHaveBeenCalled();
   });
 
   it("pulls all required models in sequence", async () => {
@@ -320,11 +322,14 @@ describe("runModelPreflight", () => {
     const result = await runModelPreflight(["ai/smollm2", "ai/granite-embedding-multilingual"], {
       exec,
       sleep,
+      listLocal: async () => [],
+      concurrency: 1,
     });
 
     expect(result).toEqual({
       ok: true,
       pulled: ["ai/smollm2", "ai/granite-embedding-multilingual"],
+      skipped: [],
     });
     expect(pulledModels).toEqual(["ai/smollm2", "ai/granite-embedding-multilingual"]);
     expect(sleep).not.toHaveBeenCalled();
@@ -345,7 +350,7 @@ describe("runModelPreflight", () => {
 
     const result = await runModelPreflight(
       ["ai/smollm2", "ai/granite-embedding-multilingual", "ai/qwen3:8B"],
-      { exec, sleep },
+      { exec, sleep, listLocal: async () => [], concurrency: 1 },
     );
 
     expect(result).toEqual({
@@ -353,6 +358,8 @@ describe("runModelPreflight", () => {
       failedModel: "ai/granite-embedding-multilingual",
       attempts: 3,
       error: "writing blob: remove incomplete file: no such file or directory",
+      pulled: ["ai/smollm2"],
+      skipped: [],
     });
     // Third model (ai/qwen3:8B) should not have been called
     expect(exec).toHaveBeenCalledTimes(4); // 1 for smollm2 + 3 for granite
