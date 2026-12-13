@@ -362,6 +362,11 @@ function isShim(path: string): boolean {
   return SHIM_EXTENSIONS.has(extname(path).toLowerCase());
 }
 
+/** An npm install's own entries: its shims and the extensionless bin, never a program with its own extension. */
+function isNpmEntry(path: string): boolean {
+  return isShim(path) || extname(path) === "";
+}
+
 /** The version in an installed `@flisk-sh/flisk` package.json, or null when the file is not that package. */
 function readPackageVersion(file: string): string | null {
   try {
@@ -377,7 +382,10 @@ function readPackageVersion(file: string): string | null {
  * `flisk.cmd` shim, or above the real file a Unix bin symlink points to.
  */
 function readNpmInstallVersion(path: string): string | null {
-  const candidates = [join(dirname(path), "node_modules", NPM_PACKAGE_NAME, "package.json")];
+  // Only an npm entry (a shim or an extensionless bin) belongs to the package beside it; an independent `.exe` does not.
+  const candidates = isNpmEntry(path)
+    ? [join(dirname(path), "node_modules", NPM_PACKAGE_NAME, "package.json")]
+    : [];
   const real = realpathOrSelf(path);
   // Only a symlink (the Unix bin link) leads up into the package; a shim is never walked up from.
   if (!isShim(path) && real !== path) {
@@ -427,8 +435,11 @@ export async function findFliskInstalls(
   readVersion: (path: string) => Promise<string | null> = readFliskVersion,
 ): Promise<FliskInstall[]> {
   // An npm global install puts `flisk` and its `flisk.cmd` / `flisk.ps1` shims side by side: one install, not two.
+  // Only npm entries share a group; an independent `flisk.exe` stays its own install.
   const groupOf = (path: string): string =>
-    `${dirname(path)}${sep}${basename(path, extname(path)).toLowerCase()}`;
+    isNpmEntry(path)
+      ? `${dirname(path)}${sep}${basename(path, extname(path)).toLowerCase()}`
+      : path;
   const shimGroups = new Set(paths.filter(isShim).map(groupOf));
   // Keep the program (no shim extension) from a shim group, since the shim itself is never started.
   const program = new Map<string, string>();

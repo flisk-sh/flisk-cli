@@ -487,6 +487,30 @@ describe("findFliskInstalls", () => {
     ]);
   });
 
+  it("keeps an independent flisk.exe beside an npm shim pair as its own install", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mixed-flisk-"));
+    const pkgDir = join(dir, "node_modules", "@flisk-sh", "flisk");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify({ name: "@flisk-sh/flisk", version: "2.0.0" }),
+    );
+    writeFileSync(join(dir, "flisk"), "#!/bin/sh\necho 2.0.0\n");
+    writeFileSync(join(dir, "flisk.cmd"), "@echo off\r\necho 2.0.0\r\n");
+    // A real program with its own extension, started for its version (it prints 1.0.0, not the npm package's 2.0.0).
+    writeFileSync(join(dir, "flisk.exe"), "#!/bin/sh\necho 1.0.0\n");
+    chmodSync(join(dir, "flisk.exe"), 0o755);
+    const installs = await findFliskInstalls([
+      join(dir, "flisk.exe"),
+      join(dir, "flisk.cmd"),
+      join(dir, "flisk"),
+    ]);
+    expect(installs).toEqual([
+      { path: join(dir, "flisk.exe"), version: "1.0.0" },
+      { path: join(dir, "flisk"), version: "2.0.0" },
+    ]);
+  });
+
   it("keeps unresolvable paths and reads their versions", async () => {
     const installs = await findFliskInstalls(
       ["/nonexistent/flisk-a", "/nonexistent/flisk-b"],
