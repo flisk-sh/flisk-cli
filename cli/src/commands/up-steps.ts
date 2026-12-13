@@ -1545,10 +1545,17 @@ async function upInferredNodeProject(run: UpRun): Promise<void> {
       quiet: run.options.quiet,
       force: run.options.force,
       emit: run.emit,
+      readyTimeoutMs: nativeReadyTimeoutMs(),
       inferred: { command: inferredProject.command, script: inferredProject.script },
     });
     run.didFinish = true;
   }
+}
+
+/** `FLISK_UP_READY_TIMEOUT_MS` forwarded to the native (local-process) readiness wait. */
+function nativeReadyTimeoutMs(): number | undefined {
+  const ms = Number(process.env.FLISK_UP_READY_TIMEOUT_MS);
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
 }
 
 /**
@@ -1635,6 +1642,7 @@ async function upNativeRun(run: UpRun): Promise<void> {
       quiet: run.options.quiet,
       force: run.options.force,
       emit: run.emit,
+      readyTimeoutMs: nativeReadyTimeoutMs(),
     });
     run.didFinish = true;
   }
