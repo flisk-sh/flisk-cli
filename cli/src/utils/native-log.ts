@@ -204,6 +204,37 @@ export function readNativeLogEntries(path: string): NativeLogEntry[] {
   return entriesFromText(logTexts(path, false).join("\n"));
 }
 
+/**
+ * The last `tail` output lines of the current file only, read from the end in blocks (#894), so a `--tail` read costs
+ * the size of the answer instead of the size of the log. The result equals `readNativeLogEntries(path)` cut to its last
+ * `tail` lines; supervisor markers are dropped, so the read widens until it holds enough output lines or reaches the
+ * start of the file. With `cutoffMs`, reading stops at the first older line, as `readLogTail` does. A `tail` of 0 or
+ * less reads every line.
+ */
+export function readNativeLogTailEntries(
+  path: string,
+  tail: number,
+  cutoffMs: number | null = null,
+): NativeLogEntry[] {
+  // A service that wrote nothing yet has no log file: it contributes no lines, as the whole-file read did.
+  const tailLines = (request: number): string[] => {
+    try {
+      return readLogTail(path, request, cutoffMs);
+    } catch {
+      return [];
+    }
+  };
+  if (tail <= 0) return entriesFromText(tailLines(0).join("\n"));
+  let request = Math.max(tail * 2, 64);
+  for (;;) {
+    const raw = tailLines(request);
+    const entries = entriesFromText(raw.join("\n"));
+    // Fewer lines than asked for means the read reached the start of the file (or the cutoff).
+    if (entries.length >= tail || raw.length < request) return entries.slice(-tail);
+    request *= 2;
+  }
+}
+
 function startIdsIn(text: string): string[] {
   const ids: string[] = [];
   for (const raw of text.split(/\r?\n/)) {

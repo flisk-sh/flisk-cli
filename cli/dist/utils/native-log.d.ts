@@ -35,6 +35,14 @@ export declare function readLogTail(path: string, tail: number, cutoffMs?: numbe
 export declare function readNativeRunLog(path: string): NativeLogEntry[];
 /** All output lines of the current file only; used when no `--run` selector was given. */
 export declare function readNativeLogEntries(path: string): NativeLogEntry[];
+/**
+ * The last `tail` output lines of the current file only, read from the end in blocks (#894), so a `--tail` read costs
+ * the size of the answer instead of the size of the log. The result equals `readNativeLogEntries(path)` cut to its last
+ * `tail` lines; supervisor markers are dropped, so the read widens until it holds enough output lines or reaches the
+ * start of the file. With `cutoffMs`, reading stops at the first older line, as `readLogTail` does. A `tail` of 0 or
+ * less reads every line.
+ */
+export declare function readNativeLogTailEntries(path: string, tail: number, cutoffMs?: number | null): NativeLogEntry[];
 /** Every run id in a service's logs, numeric order oldest first (a run can have written no output). */
 export declare function nativeRunIds(path: string): string[];
 /** The highest run id already in a service's logs, or null when it has never been supervised. */

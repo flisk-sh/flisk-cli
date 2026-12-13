@@ -11,7 +11,7 @@ import {
 import { join } from "node:path";
 import chalk from "chalk";
 import type { ServiceRuntimeState } from "../../types/index.js";
-import { nativeRunIds, readNativeLogEntries, readNativeRunLog } from "../native-log.js";
+import { nativeRunIds, readNativeLogTailEntries, readNativeRunLog } from "../native-log.js";
 import { bootTimeMs, processStartTime } from "../process-identity.js";
 import { isProcessAlive } from "./ready.js";
 
@@ -301,7 +301,12 @@ export function readNativeLogLines(
     const from =
       currentStart === undefined ? cutoff : Math.max(cutoff ?? currentStart, currentStart);
     // With no run selector only the current file is read, as before; a selected previous run may live in the rotated one.
-    const entries = options.run === undefined ? readNativeLogEntries(path) : readNativeRunLog(path);
+    // Without a selector the answer is the last `tail` lines, so the read starts at the end of the file (#894); a
+    // selected run needs every marker of the file to tell which lines belong to it.
+    const entries =
+      options.run === undefined
+        ? readNativeLogTailEntries(path, options.tail, from)
+        : readNativeRunLog(path);
     const kept = entries
       .filter((entry) => selected === null || (entry.run !== null && selected.has(entry.run)))
       .filter((entry) => from === null || (entry.time !== null && Date.parse(entry.time) >= from))
