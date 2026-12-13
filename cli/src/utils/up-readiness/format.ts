@@ -5,10 +5,13 @@ import { execFile } from "node:child_process";
 import { redactProjectText } from "../secret-redaction.js";
 import { findOnPath } from "../which.js";
 
+/** Resolve the `tilt` binary once per process, so every `flisk up --wait` tick reuses it instead of re-walking PATH. (#870) */
+const tiltPath = findOnPath("tilt") ?? "tilt";
+
 export function tiltGetUiResources(port: number): Promise<string | null> {
   return new Promise((resolve) => {
     execFile(
-      findOnPath("tilt") ?? "tilt",
+      tiltPath,
       ["get", "uiresources", "-o", "json", "--port", String(port)],
       { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout) => resolve(error ? null : stdout),
@@ -20,7 +23,7 @@ export function tiltGetUiResources(port: number): Promise<string | null> {
 export function tiltGetSession(port: number): Promise<string | null> {
   return new Promise((resolve) => {
     execFile(
-      findOnPath("tilt") ?? "tilt",
+      tiltPath,
       ["get", "session", "-o", "json", "--port", String(port)],
       { timeout: 15_000, maxBuffer: 1024 * 1024 },
       (error, stdout) => resolve(error ? null : stdout),
@@ -31,7 +34,7 @@ export function tiltGetSession(port: number): Promise<string | null> {
 export function tiltResourceLogs(port: number, name: string): Promise<string | null> {
   return new Promise((resolve) => {
     execFile(
-      findOnPath("tilt") ?? "tilt",
+      tiltPath,
       ["logs", name, "--port", String(port)],
       { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 },
       // An application can print its own environment, so what the user or an agent reads is masked here, at the one place every
