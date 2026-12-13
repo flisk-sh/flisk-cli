@@ -1,36 +1,42 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { execFileSync, execSync, spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { findOnPath } from "./which.js";
 // A wedged daemon makes `docker ps` block forever instead of failing.
 const RUNTIME_CHECK_TIMEOUT_MS = 10_000;
+/**
+ * Probe one runtime with `execFile`, so nothing goes through a shell. A runtime that is not on PATH
+ * cannot answer, so it is skipped without a spawn (#866).
+ */
+function probeRuntime(binary, args) {
+    const executable = findOnPath(binary);
+    if (!executable)
+        return Promise.resolve("missing");
+    return new Promise((resolve) => {
+        execFile(executable, args, { timeout: RUNTIME_CHECK_TIMEOUT_MS, windowsHide: true }, (error) => {
+            if (!error)
+                return resolve("running");
+            const failure = error;
+            resolve(failure.code === "ETIMEDOUT" || failure.killed === true ? "unresponsive" : "missing");
+        });
+    });
+}
 /** Whether Docker, Colima, or Podman is reachable, hung, or absent. */
-export function getContainerRuntimeStatus() {
-    let sawTimeout = false;
-    if (process.platform === "win32") {
-        try {
-            execFileSync(findOnPath("docker") ?? "docker", ["ps"], {
-                stdio: "ignore",
-                timeout: RUNTIME_CHECK_TIMEOUT_MS,
-                windowsHide: true,
-            });
-            return "running";
-        }
-        catch (err) {
-            return err.code === "ETIMEDOUT" ? "unresponsive" : "missing";
-        }
+export async function getContainerRuntimeStatus() {
+    // Windows has no Colima, and probing another runtime there would change what `up` and `down` report.
+    if (process.platform === "win32")
+        return probeRuntime("docker", ["ps"]);
+    for (const [binary, args] of [
+        ["docker", ["ps"]],
+        ["colima", ["status"]],
+        ["podman", ["ps"]],
+    ]) {
+        const status = await probeRuntime(binary, args);
+        // A timeout is a wedged daemon: the other runtimes cannot answer that question any faster (#866).
+        if (status !== "missing")
+            return status;
     }
-    for (const command of ["docker ps", "colima status", "podman ps"]) {
-        try {
-            execSync(command, { stdio: "ignore", timeout: RUNTIME_CHECK_TIMEOUT_MS });
-            return "running";
-        }
-        catch (err) {
-            if (err.code === "ETIMEDOUT")
-                sawTimeout = true;
-        }
-    }
-    return sawTimeout ? "unresponsive" : "missing";
+    return "missing";
 }
 /** What `docker ps` says when a daemon is there but this user cannot use it, or the CLI context is wrong. */
 const DOCKER_ACCESS_ERROR = /permission denied|access is denied|unauthorized|authentication required|login required|context .*(not found|does not exist)|no such context/i;

@@ -62,7 +62,7 @@ describe("down command module contract", () => {
     emitted.length = 0;
     vi.restoreAllMocks();
     const dockerDir = downProject(false);
-    vi.spyOn(docker, "getContainerRuntimeStatus").mockReturnValue("missing");
+    vi.spyOn(docker, "getContainerRuntimeStatus").mockResolvedValue("missing");
     await downCommand.parseAsync(["node", "flisk", "--project", dockerDir, "--json"], {
       from: "node",
     });

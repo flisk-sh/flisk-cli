@@ -290,7 +290,7 @@ export async function withTiltCheck(action, options) {
     const problems = [];
     // `down` can already know Docker answered from its idle probe; asking `docker ps` again is redundant (#4173).
     if (!options?.skipRuntimeCheck) {
-        const runtime = options?.containerRuntimeStatus ?? getContainerRuntimeStatus();
+        const runtime = options?.containerRuntimeStatus ?? (await getContainerRuntimeStatus());
         if (runtime === "unresponsive") {
             problems.push(errorFactories.dockerNotResponding());
         }

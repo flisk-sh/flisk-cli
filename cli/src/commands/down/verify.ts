@@ -52,13 +52,15 @@ export async function probeIdleBeforePrerequisites(
  * explicit network prune still needs Docker, and an unreadable process list is not treated as idle. A probe that
  * failed on permissions, authentication or the Docker context says nothing about the containers, so it is no shortcut.
  */
-export function nothingToStopWithoutDocker(options: {
+export async function nothingToStopWithoutDocker(options: {
   purge?: boolean;
   pruneCache?: boolean | string;
   pruneNetworks?: boolean;
   containerRuntimeStatus?: ContainerRuntimeStatus;
-}): boolean {
-  if ((options.containerRuntimeStatus ?? getContainerRuntimeStatus()) !== "missing") return false;
+}): Promise<boolean> {
+  const containerRuntimeStatus =
+    options.containerRuntimeStatus ?? (await getContainerRuntimeStatus());
+  if (containerRuntimeStatus !== "missing") return false;
   if (options.purge || options.pruneCache || options.pruneNetworks === true) return false;
   if (dockerProbeFailedWithAccessError()) return false;
   try {

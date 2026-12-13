@@ -4,40 +4,84 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getContainerRuntimeStatus } from "../docker.js";
 
-const { execSyncMock, execFileSyncMock } = vi.hoisted(() => ({
-  execSyncMock: vi.fn(),
+const { execFileMock, execFileSyncMock, execSyncMock, findOnPathMock } = vi.hoisted(() => ({
+  execFileMock: vi.fn(),
   execFileSyncMock: vi.fn(),
+  execSyncMock: vi.fn(),
+  findOnPathMock: vi.fn(),
 }));
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return {
     ...actual,
-    execSync: (command: string, options?: unknown) => execSyncMock(command, options),
-    execFileSync: (command: string, args: string[], options?: unknown) =>
-      execFileSyncMock(command, args, options),
+    execFile: (
+      file: string,
+      args: readonly string[],
+      options: unknown,
+      callback: (error: Error | null) => void,
+    ) => execFileMock(file, args, options, callback),
+    execFileSync: (...args: unknown[]) => execFileSyncMock(...args),
+    execSync: (...args: unknown[]) => execSyncMock(...args),
   };
 });
 
-vi.mock("../which.js", () => ({ findOnPath: () => "C:\\Docker\\docker.exe" }));
-
-function errorWithCode(code: string): NodeJS.ErrnoException {
-  return Object.assign(new Error(code), { code });
-}
+vi.mock("../which.js", () => ({
+  findOnPath: (command: string) => findOnPathMock(command),
+}));
 
 // `docker ps` exits non-zero when the CLI is installed but the daemon is down.
 function daemonDown(): Error {
   return Object.assign(new Error("Cannot connect to the Docker daemon"), { status: 1 });
 }
 
+// `execFile` marks a killed child with `killed`, and `exec` timeouts also carry ETIMEDOUT.
+function timedOut(withCode = true): NodeJS.ErrnoException {
+  return Object.assign(new Error("probe timed out"), {
+    killed: true,
+    ...(withCode ? { code: "ETIMEDOUT" } : {}),
+  });
+}
+
+type ProbeAnswer = "ok" | "fail" | "timeout";
+
 const realPlatform = process.platform;
 function setPlatform(platform: NodeJS.Platform): void {
   Object.defineProperty(process, "platform", { value: platform, configurable: true });
 }
 
+/** Only these runtimes answer PATH lookups; every other lookup misses. */
+function onPath(...names: string[]): void {
+  findOnPathMock.mockImplementation((command: string) =>
+    names.includes(command) ? `/usr/local/bin/${command}` : null,
+  );
+}
+
+/** Answer each `execFile` call in order; calls past the list fail like a stopped daemon. */
+function answerProbes(...answers: ProbeAnswer[]): void {
+  let call = 0;
+  execFileMock.mockImplementation(
+    (
+      _file: string,
+      _args: readonly string[],
+      _options: unknown,
+      callback: (error: Error | null) => void,
+    ) => {
+      const answer = answers[call++] ?? "fail";
+      callback(answer === "ok" ? null : answer === "timeout" ? timedOut() : daemonDown());
+    },
+  );
+}
+
+function probedCommands(): Array<[string, readonly string[]]> {
+  return execFileMock.mock.calls.map((call) => [call[0], call[1]] as [string, readonly string[]]);
+}
+
 beforeEach(() => {
-  execSyncMock.mockReset();
+  execFileMock.mockReset();
   execFileSyncMock.mockReset();
+  execSyncMock.mockReset();
+  findOnPathMock.mockReset();
 });
 
 afterEach(() => {
@@ -47,77 +91,130 @@ afterEach(() => {
 describe("getContainerRuntimeStatus on Non-Windows", () => {
   beforeEach(() => setPlatform("linux"));
 
-  it("returns running when docker ps succeeds and stops checking", () => {
-    execSyncMock.mockReturnValue(Buffer.from(""));
-    expect(getContainerRuntimeStatus()).toBe("running");
-    expect(execSyncMock).toHaveBeenCalledTimes(1);
-    expect(execSyncMock).toHaveBeenCalledWith(
-      "docker ps",
-      expect.objectContaining({ stdio: "ignore", timeout: 10_000 }),
+  it("returns running from one `docker ps` probe that uses no shell", async () => {
+    onPath("docker", "colima", "podman");
+    answerProbes("ok");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("running");
+
+    expect(execFileMock).toHaveBeenCalledTimes(1);
+    expect(execFileMock).toHaveBeenCalledWith(
+      "/usr/local/bin/docker",
+      ["ps"],
+      expect.objectContaining({ timeout: 10_000, windowsHide: true }),
+      expect.any(Function),
     );
+    expect(execFileMock.mock.calls[0]?.[2]).not.toHaveProperty("shell");
+    expect(execSyncMock).not.toHaveBeenCalled();
+    expect(execFileSyncMock).not.toHaveBeenCalled();
   });
 
-  it("falls back to colima and podman before giving up", () => {
-    execSyncMock.mockImplementation((command: string) => {
-      if (command === "podman ps") return Buffer.from("");
-      throw errorWithCode("ENOENT");
-    });
-    expect(getContainerRuntimeStatus()).toBe("running");
-    expect(execSyncMock.mock.calls.map(([command]) => command)).toEqual([
-      "docker ps",
-      "colima status",
-      "podman ps",
+  it("probes only the runtimes that are on PATH", async () => {
+    onPath("podman");
+    answerProbes("ok");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("running");
+
+    expect(probedCommands()).toEqual([["/usr/local/bin/podman", ["ps"]]]);
+  });
+
+  it("spawns nothing when no runtime is installed", async () => {
+    onPath();
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("missing");
+
+    expect(findOnPathMock).toHaveBeenCalledTimes(3);
+    expect(execFileMock).not.toHaveBeenCalled();
+  });
+
+  it("stops after the first timeout and reports unresponsive", async () => {
+    onPath("docker", "colima", "podman");
+    answerProbes("timeout", "ok");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("unresponsive");
+
+    expect(probedCommands()).toEqual([["/usr/local/bin/docker", ["ps"]]]);
+    expect(findOnPathMock.mock.calls.map(([command]) => command)).toEqual(["docker"]);
+  });
+
+  it("counts a killed probe without ETIMEDOUT as unresponsive", async () => {
+    onPath("docker", "colima", "podman");
+    execFileMock.mockImplementation(
+      (
+        _file: string,
+        _args: readonly string[],
+        _options: unknown,
+        callback: (error: Error | null) => void,
+      ) => {
+        callback(timedOut(false));
+      },
+    );
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("unresponsive");
+    expect(execFileMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to colima, then podman, when docker fails", async () => {
+    onPath("docker", "colima", "podman");
+    answerProbes("fail", "ok");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("running");
+
+    expect(probedCommands()).toEqual([
+      ["/usr/local/bin/docker", ["ps"]],
+      ["/usr/local/bin/colima", ["status"]],
     ]);
   });
 
-  it("returns missing when no runtime binary is installed", () => {
-    execSyncMock.mockImplementation(() => {
-      throw errorWithCode("ENOENT");
-    });
-    expect(getContainerRuntimeStatus()).toBe("missing");
-    expect(execSyncMock).toHaveBeenCalledTimes(3);
+  it("returns missing when docker is installed but the daemon is not running", async () => {
+    onPath("docker");
+    answerProbes("fail");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("missing");
+    expect(execFileMock).toHaveBeenCalledTimes(1);
   });
 
-  it("returns missing when docker is installed but the daemon is not running", () => {
-    execSyncMock.mockImplementation(() => {
-      throw daemonDown();
-    });
-    expect(getContainerRuntimeStatus()).toBe("missing");
-  });
+  it("returns missing when every installed runtime fails", async () => {
+    onPath("docker", "colima", "podman");
+    answerProbes("fail", "fail", "fail");
 
-  it("returns unresponsive when a check times out and none succeeds", () => {
-    execSyncMock.mockImplementation((command: string) => {
-      throw command === "docker ps" ? errorWithCode("ETIMEDOUT") : errorWithCode("ENOENT");
-    });
-    expect(getContainerRuntimeStatus()).toBe("unresponsive");
+    await expect(getContainerRuntimeStatus()).resolves.toBe("missing");
+    expect(execFileMock).toHaveBeenCalledTimes(3);
   });
 });
 
 describe("getContainerRuntimeStatus on Windows", () => {
   beforeEach(() => setPlatform("win32"));
 
-  it("returns running when docker ps succeeds", () => {
-    execFileSyncMock.mockReturnValue(Buffer.from(""));
-    expect(getContainerRuntimeStatus()).toBe("running");
-    expect(execFileSyncMock).toHaveBeenCalledWith(
-      "C:\\Docker\\docker.exe",
+  it("returns running from one `docker ps` probe", async () => {
+    onPath("docker", "colima", "podman");
+    answerProbes("ok");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("running");
+
+    expect(probedCommands()).toEqual([["/usr/local/bin/docker", ["ps"]]]);
+    expect(execFileMock).toHaveBeenCalledWith(
+      "/usr/local/bin/docker",
       ["ps"],
       expect.objectContaining({ timeout: 10_000, windowsHide: true }),
+      expect.any(Function),
     );
     expect(execSyncMock).not.toHaveBeenCalled();
+    expect(execFileSyncMock).not.toHaveBeenCalled();
   });
 
-  it("returns missing when docker ps fails", () => {
-    execFileSyncMock.mockImplementation(() => {
-      throw daemonDown();
-    });
-    expect(getContainerRuntimeStatus()).toBe("missing");
+  it("returns unresponsive when docker ps times out", async () => {
+    onPath("docker", "colima", "podman");
+    answerProbes("timeout");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("unresponsive");
+    expect(execFileMock).toHaveBeenCalledTimes(1);
   });
 
-  it("returns unresponsive when docker ps times out", () => {
-    execFileSyncMock.mockImplementation(() => {
-      throw errorWithCode("ETIMEDOUT");
-    });
-    expect(getContainerRuntimeStatus()).toBe("unresponsive");
+  it("returns missing when docker ps fails", async () => {
+    onPath("docker");
+    answerProbes("fail");
+
+    await expect(getContainerRuntimeStatus()).resolves.toBe("missing");
   });
 });
