@@ -158,14 +158,14 @@ export const downCommand = addProjectOption(attachNoPositionalHint(addYesOption(
     // An empty project with Docker off has nothing to stop. Asking for Docker makes teardown look failed (#5029).
     // Check once and reuse the result: withTiltCheck below would otherwise ask a second time. When the idle probe
     // already got an answer from Docker there is nothing to ask.
-    const containerRuntimeStatus = skipRuntimeCheck ? undefined : getContainerRuntimeStatus();
+    const containerRuntimeStatus = skipRuntimeCheck ? undefined : await getContainerRuntimeStatus();
     if (!skipRuntimeCheck &&
-        nothingToStopWithoutDocker({
+        (await nothingToStopWithoutDocker({
             purge: options.purge,
             pruneCache: shouldPruneCache,
             pruneNetworks: options.pruneNetworks,
             containerRuntimeStatus,
-        })) {
+        }))) {
         if (!options.json)
             console.log(chalk.gray("Nothing is running for this project."));
         emit?.({

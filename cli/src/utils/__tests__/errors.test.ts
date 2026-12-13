@@ -549,7 +549,7 @@ describe("requireProjectRoot", () => {
 
 describe("withTiltCheck", () => {
   beforeEach(() => {
-    vi.mocked(getContainerRuntimeStatus).mockReturnValue("running");
+    vi.mocked(getContainerRuntimeStatus).mockResolvedValue("running");
     vi.mocked(isTiltAvailable).mockResolvedValue(true);
   });
 
@@ -568,7 +568,7 @@ describe("withTiltCheck", () => {
 
   it("skips only the Docker check when the caller already probed Docker (#4173)", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(getContainerRuntimeStatus).mockReturnValue("missing");
+    vi.mocked(getContainerRuntimeStatus).mockResolvedValue("missing");
 
     await expect(withTiltCheck(async () => "started", { skipRuntimeCheck: true })).resolves.toBe(
       "started",
@@ -583,7 +583,7 @@ describe("withTiltCheck", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const exit = mockExit();
     const action = vi.fn(async () => "started");
-    vi.mocked(getContainerRuntimeStatus).mockReturnValue("unresponsive");
+    vi.mocked(getContainerRuntimeStatus).mockResolvedValue("unresponsive");
 
     await expect(withTiltCheck(action)).rejects.toThrow("process.exit(1)");
 
@@ -600,7 +600,7 @@ describe("withTiltCheck", () => {
   it("reports a missing Docker runtime and exits 1", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     mockExit();
-    vi.mocked(getContainerRuntimeStatus).mockReturnValue("missing");
+    vi.mocked(getContainerRuntimeStatus).mockResolvedValue("missing");
 
     await expect(withTiltCheck(async () => "started")).rejects.toThrow("process.exit(1)");
 
@@ -622,7 +622,7 @@ describe("withTiltCheck", () => {
   it("lists every missing prerequisite, separated by a blank line", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     mockExit();
-    vi.mocked(getContainerRuntimeStatus).mockReturnValue("missing");
+    vi.mocked(getContainerRuntimeStatus).mockResolvedValue("missing");
     vi.mocked(isTiltAvailable).mockResolvedValue(false);
 
     await expect(withTiltCheck(async () => "started")).rejects.toThrow("process.exit(1)");

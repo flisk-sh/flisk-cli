@@ -1,6 +1,6 @@
 export type ContainerRuntimeStatus = "running" | "unresponsive" | "missing";
 /** Whether Docker, Colima, or Podman is reachable, hung, or absent. */
-export declare function getContainerRuntimeStatus(): ContainerRuntimeStatus;
+export declare function getContainerRuntimeStatus(): Promise<ContainerRuntimeStatus>;
 /**
  * Whether `docker ps` failed for a reason other than "no daemon": a socket permission error, a failed
  * authentication, or a bad Docker context. `getContainerRuntimeStatus()` reports all of those as "missing",

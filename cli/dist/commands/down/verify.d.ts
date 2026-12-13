@@ -21,7 +21,7 @@ export declare function nothingToStopWithoutDocker(options: {
     pruneCache?: boolean | string;
     pruneNetworks?: boolean;
     containerRuntimeStatus?: ContainerRuntimeStatus;
-}): boolean;
+}): Promise<boolean>;
 /** This project's Docker objects for `--purge`; undefined when the project name cannot be read. */
 export declare function projectArtifacts(projectRoot: string): {
     name: string;
