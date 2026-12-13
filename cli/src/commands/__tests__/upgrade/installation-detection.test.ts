@@ -151,19 +151,17 @@ describe("getLatestVersion", () => {
     expect(m.npmViewMock).not.toHaveBeenCalled();
   });
 
-  it("asks the user's own npm for the version off Windows, with a timeout", async () => {
+  it("reads the registry over HTTP off Windows instead of starting npm (#883)", async () => {
     m.platformMock.isWindows.mockReturnValue(false);
-    m.npmViewMock.mockReturnValueOnce("1.4.6\n");
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ version: "1.4.6" }));
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await upgrade.getLatestVersion({ quiet: true })).toBe("1.4.6");
-    expect(m.npmViewMock).toHaveBeenCalledWith(["view", "@flisk-sh/flisk", "version"], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 10_000,
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://registry.npmjs.org/@flisk-sh%2fflisk/latest",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(m.npmViewMock).not.toHaveBeenCalled();
   });
 
   it.each([
