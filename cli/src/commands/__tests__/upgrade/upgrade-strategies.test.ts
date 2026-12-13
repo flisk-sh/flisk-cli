@@ -38,6 +38,16 @@ const SIGNER =
 describe("package-manager upgrade failures", () => {
   it("does not switch to the GitHub default branch when npm install fails", async () => {
     m.execSyncMock.mockReset();
+    // The legacy removal only runs when the package is really installed (#883).
+    const legacyPrefix = mkdtempSync(join(tmpdir(), "flisk-legacy-npm-"));
+    mkdirSync(join(legacyPrefix, "node_modules", "@tdk-landscape", "tdk-cli-core"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(legacyPrefix, "node_modules", "@tdk-landscape", "tdk-cli-core", "package.json"),
+      "{}",
+    );
+    vi.stubEnv("npm_config_prefix", legacyPrefix);
     const npmStderr = "npm error code EACCES: permission denied\n";
     // The legacy-package removal runs first and fails silently; the install fails and is reported.
     m.execSyncMock.mockImplementationOnce(() => {
@@ -71,12 +81,32 @@ describe("package-manager upgrade failures", () => {
     } finally {
       stderr.mockRestore();
       log.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(legacyPrefix, { recursive: true, force: true });
     }
   });
 
   it("does not switch to the GitHub default branch when Bun install fails", async () => {
     m.execSyncMock.mockReset();
     m.execFileSyncMock.mockReset();
+    const bunRoot = mkdtempSync(join(tmpdir(), "flisk-legacy-bun-"));
+    mkdirSync(
+      join(bunRoot, "install", "global", "node_modules", "@tdk-landscape", "tdk-cli-core"),
+      { recursive: true },
+    );
+    writeFileSync(
+      join(
+        bunRoot,
+        "install",
+        "global",
+        "node_modules",
+        "@tdk-landscape",
+        "tdk-cli-core",
+        "package.json",
+      ),
+      "{}",
+    );
+    vi.stubEnv("BUN_INSTALL", bunRoot);
     m.execFileSyncMock.mockImplementationOnce(() => {
       throw new Error("registry unavailable");
     });
@@ -99,6 +129,81 @@ describe("package-manager upgrade failures", () => {
       expect(output).not.toContain("Upgraded successfully");
     } finally {
       log.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(bunRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("legacy package removal (#883)", () => {
+  it("reports the legacy package as absent when the npm prefix has no such folder", () => {
+    const emptyPrefix = mkdtempSync(join(tmpdir(), "flisk-no-legacy-"));
+    try {
+      expect(upgrade.isLegacyPackageInstalled("npm", { npm_config_prefix: emptyPrefix })).toBe(
+        false,
+      );
+    } finally {
+      rmSync(emptyPrefix, { recursive: true, force: true });
+    }
+  });
+
+  it("finds the legacy package under the npm global prefix", () => {
+    const prefix = mkdtempSync(join(tmpdir(), "flisk-legacy-prefix-"));
+    mkdirSync(join(prefix, "node_modules", "@tdk-landscape", "tdk-cli-core"), { recursive: true });
+    writeFileSync(
+      join(prefix, "node_modules", "@tdk-landscape", "tdk-cli-core", "package.json"),
+      "{}",
+    );
+    try {
+      expect(upgrade.isLegacyPackageInstalled("npm", { npm_config_prefix: prefix })).toBe(true);
+    } finally {
+      rmSync(prefix, { recursive: true, force: true });
+    }
+  });
+
+  it("finds the legacy package under BUN_INSTALL", () => {
+    const bunRoot = mkdtempSync(join(tmpdir(), "flisk-legacy-bunroot-"));
+    mkdirSync(
+      join(bunRoot, "install", "global", "node_modules", "@tdk-landscape", "tdk-cli-core"),
+      {
+        recursive: true,
+      },
+    );
+    writeFileSync(
+      join(
+        bunRoot,
+        "install",
+        "global",
+        "node_modules",
+        "@tdk-landscape",
+        "tdk-cli-core",
+        "package.json",
+      ),
+      "{}",
+    );
+    try {
+      expect(upgrade.isLegacyPackageInstalled("bun", { BUN_INSTALL: bunRoot })).toBe(true);
+    } finally {
+      rmSync(bunRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("does not start npm to uninstall a legacy package that is not installed", async () => {
+    const emptyPrefix = mkdtempSync(join(tmpdir(), "flisk-no-legacy-run-"));
+    vi.stubEnv("npm_config_prefix", emptyPrefix);
+    m.execSyncMock.mockReset();
+    m.execSyncMock.mockImplementation(() => "");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      expect(await upgrade.upgradeViaNpm()).toBe(true);
+      const commands = m.execSyncMock.mock.calls.map((call) => String(call[0]));
+      expect(commands.some((command) => command.includes("uninstall"))).toBe(false);
+      expect(commands[0]).toBe("npm install -g @flisk-sh/flisk@latest");
+    } finally {
+      log.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(emptyPrefix, { recursive: true, force: true });
     }
   });
 });

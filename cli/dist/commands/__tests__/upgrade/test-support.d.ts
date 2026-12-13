@@ -74,10 +74,11 @@ export declare function stubFetchLatestThenAssetFailure(): void;
 type GitHubReleaseFetchOptions = {
     sumsText: string;
     tag?: string;
+    npmVersion?: string;
     includeChecksumsArrayBuffer?: boolean;
     includeSigstoreMetadata?: boolean;
 };
-export declare function createGitHubReleaseFetch({ sumsText, tag, includeChecksumsArrayBuffer, includeSigstoreMetadata, }: GitHubReleaseFetchOptions): Mock;
+export declare function createGitHubReleaseFetch({ sumsText, tag, npmVersion, includeChecksumsArrayBuffer, includeSigstoreMetadata, }: GitHubReleaseFetchOptions): Mock;
 type UpgradeEnvelopeExpectation = {
     currentVersion: string;
     latestVersion: string;

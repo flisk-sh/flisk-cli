@@ -137,9 +137,7 @@ describe("upgradeCommand action handler", () => {
     });
 
     it("prints manual install hints and exits with 1 when the registry request fails", async () => {
-      m.npmViewMock.mockImplementation(() => {
-        throw new Error("npm error: registry unavailable");
-      });
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("registry unavailable")));
 
       const res = await runUpgrade(["--dry-run"]);
       expect(res.status).toBe(1);
@@ -148,7 +146,7 @@ describe("upgradeCommand action handler", () => {
       expect(res.stdout).toContain("bun install -g @flisk-sh/flisk@latest");
       expect(res.stderr).not.toContain("command not found");
       expect(m.execSyncMock).not.toHaveBeenCalled();
-      expect(fetch).not.toHaveBeenCalled();
+      expect(m.npmViewMock).not.toHaveBeenCalled();
     });
 
     it("exits with 0 when already on the latest version and --force is not passed", async () => {
@@ -243,7 +241,7 @@ describe("upgradeCommand action handler", () => {
     });
   });
 
-  describe("configured npm registry lookup", () => {
+  describe("registry lookup", () => {
     beforeEach(() => {
       const bin = join(getTmp(), "node_modules", ".bin", "flisk");
       mkdirSync(dirname(bin), { recursive: true });
@@ -251,33 +249,31 @@ describe("upgradeCommand action handler", () => {
       m.findOnPathMock.mockReturnValue(bin);
     });
 
-    it("uses the version returned by npm with the scoped registry config", async () => {
-      m.npmViewMock.mockReturnValue("1.5.2\n");
+    it("reads the published version over HTTP without starting npm (#883)", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(Response.json({ version: "1.5.2" }));
+      vi.stubGlobal("fetch", fetchMock);
 
       const res = await runUpgrade(["--dry-run", "--json"]);
 
       expect(res.status).toBe(0);
       expect(res.stderr).toBe("");
       expect(JSON.parse(res.stdout).data.latestVersion).toBe("1.5.2");
-      expect(m.npmViewMock).toHaveBeenCalledWith(
-        ["view", "@flisk-sh/flisk", "version"],
-        expect.objectContaining({ stdio: ["ignore", "pipe", "pipe"], timeout: 10_000 }),
+      expect(m.npmViewMock).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://registry.npmjs.org/@flisk-sh%2fflisk/latest",
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
-      expect(fetch).not.toHaveBeenCalled();
     });
 
-    it("reports an npm lookup failure without retrying the public registry", async () => {
-      vi.stubEnv("FLISK_VERBOSE", "1");
-      m.npmViewMock.mockImplementation(() => {
-        throw Object.assign(new Error("Command failed\nnpm error E401"), { status: 1 });
-      });
+    it("reports a registry lookup failure without starting npm", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("registry unreachable")));
 
       const res = await runUpgrade(["--dry-run", "--json"]);
 
       expect(res.status).toBe(1);
       expect(JSON.parse(res.stdout).errors[0].message).toBe("Could not determine latest version");
-      expect(res.stderr).not.toContain("npm error E401");
-      expect(fetch).not.toHaveBeenCalled();
+      expect(m.npmViewMock).not.toHaveBeenCalled();
+      expect(m.execSyncMock).not.toHaveBeenCalled();
     });
   });
 
@@ -306,7 +302,7 @@ describe("upgradeCommand action handler", () => {
         "https://registry.npmjs.org/@flisk-sh%2fflisk/latest",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
-      expect(m.npmViewMock).toHaveBeenCalledOnce();
+      expect(m.npmViewMock).not.toHaveBeenCalled();
       expect(m.execSyncMock).not.toHaveBeenCalled();
     });
 
