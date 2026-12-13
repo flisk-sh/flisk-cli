@@ -2,7 +2,23 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const engineReads: string[] = [];
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...actual,
+    readFileSync: ((file: unknown, ...rest: unknown[]) => {
+      if (String(file).includes("engine")) engineReads.push(String(file));
+      return (actual.readFileSync as any)(file as string | Buffer | URL, ...rest);
+    }) as any,
+  };
+});
+
+beforeEach(() => {
+  engineReads.length = 0;
+});
 import { createTempDir, createTempProject } from "../../test-support/index.js";
 import {
   engineSourceFingerprint,
@@ -85,6 +101,31 @@ describe("the vendored engine fingerprint (#2899)", () => {
     // Vendoring leaves the engine's own tests out, so they do not make a project stale either.
     fs.writeFileSync(path.join(source, "ext", "x.test.ts"), "test\n");
     expect(engineSourceFingerprint(source, templates)).toBe(templateChanged);
+  });
+
+  it("#875: computes the fingerprint at most once per command when nothing changed", () => {
+    const source = makeExtensionSource();
+    const templates = makeTemplates();
+
+    // First call hashes every engine file.
+    engineSourceFingerprint(source, templates);
+    const firstReads = engineReads.length;
+    expect(firstReads).toBeGreaterThan(0);
+
+    // Second call on unchanged sources reuses the cached fingerprint: no engine file reads.
+    engineReads.length = 0;
+    expect(engineSourceFingerprint(source, templates)).toBe(
+      engineSourceFingerprint(source, templates),
+    );
+    const secondReads = engineReads.length;
+    expect(secondReads).toBe(0);
+
+    // Editing a source file invalidates the cache and re-reads contents.
+    fs.writeFileSync(path.join(source, "engine", "main.star"), "# engine, next release\n");
+    engineReads.length = 0;
+    engineSourceFingerprint(source, templates);
+    const afterEditReads = engineReads.length;
+    expect(afterEditReads).toBeGreaterThan(0);
   });
 
   it("calls a project stale when its vendored copy has no fingerprint or another one", () => {

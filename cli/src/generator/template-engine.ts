@@ -1139,6 +1139,46 @@ function extensionSourceCandidates(projectRoot: string): string[] {
  */
 const ENGINE_FINGERPRINT_FILE = ".source-fingerprint";
 
+type FingerprintSnapshot = Map<string, { size: number; mtimeMs: number }>;
+
+interface FingerprintCacheEntry {
+  fingerprint: string;
+  snapshot: FingerprintSnapshot;
+}
+
+/** One fingerprint per process (keyed by source root + templates dir). Recomputed only when a
+ * source file's size or mtime changes, so an unchanged `flisk up` reads no engine/template file
+ * contents — only their stats — and the fingerprint is computed at most once per command (#875). */
+const fingerprintCache = new Map<string, FingerprintCacheEntry>();
+
+function snapshotDir(root: string, dir: string, snapshot: FingerprintSnapshot): void {
+  if (!fs.existsSync(dir)) return;
+  const entries = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const entryPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      snapshotDir(root, entryPath, snapshot);
+    } else if (entry.isFile() && !isTestFile(entryPath)) {
+      const stat = fs.statSync(entryPath);
+      snapshot.set(
+        path.relative(root, entryPath).split(path.sep).join("/"),
+        { size: stat.size, mtimeMs: stat.mtimeMs },
+      );
+    }
+  }
+}
+
+function snapshotsEqual(a: FingerprintSnapshot, b: FingerprintSnapshot): boolean {
+  if (a.size !== b.size) return false;
+  for (const [key, value] of a) {
+    const other = b.get(key);
+    if (!other || other.size !== value.size || other.mtimeMs !== value.mtimeMs) return false;
+  }
+  return true;
+}
+
 function hashTree(hash: ReturnType<typeof createHash>, root: string, dir: string): void {
   if (!fs.existsSync(dir)) return;
   const entries = fs
@@ -1162,14 +1202,32 @@ export function engineSourceFingerprint(
   sourceRoot: string,
   templatesDir = defaultTemplatesDir(),
 ): string {
+  const cacheKey = `${sourceRoot}\0${templatesDir}`;
+  const cached = fingerprintCache.get(cacheKey);
+
+  // Stat every input (no content reads). If nothing changed since the last computation, reuse it.
+  const snapshot: FingerprintSnapshot = new Map();
+  const tiltfilePath = resolveTiltfile(sourceRoot);
+  snapshot.set("Tiltfile", { size: fs.statSync(tiltfilePath).size, mtimeMs: fs.statSync(tiltfilePath).mtimeMs });
+  snapshot.set("version", { size: getPackageVersion().length, mtimeMs: 0 });
+  for (const dir of FLISK_EXTENSION_DIRS) {
+    snapshotDir(sourceRoot, resolveExtensionDir(sourceRoot, dir), snapshot);
+  }
+  snapshotDir(templatesDir, templatesDir, snapshot);
+
+  if (cached && snapshotsEqual(cached.snapshot, snapshot)) return cached.fingerprint;
+
+  // Something changed (or this is the first call): hash contents and refresh the cache.
   const hash = createHash("sha256");
   hash.update(`flisk ${getPackageVersion()}\0`);
-  hash.update(fs.readFileSync(resolveTiltfile(sourceRoot)));
+  hash.update(fs.readFileSync(tiltfilePath));
   for (const dir of FLISK_EXTENSION_DIRS) {
     hashTree(hash, sourceRoot, resolveExtensionDir(sourceRoot, dir));
   }
   hashTree(hash, templatesDir, templatesDir);
-  return hash.digest("hex");
+  const fingerprint = hash.digest("hex");
+  fingerprintCache.set(cacheKey, { fingerprint, snapshot });
+  return fingerprint;
 }
 
 /**
