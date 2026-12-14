@@ -10,19 +10,25 @@ import { afterAll, beforeAll, type Mock, vi } from "vitest";
 import { getRegisteredCommands } from "../../../commands/registry.js";
 import { createFliskTools, type FliskRun, type UpDeps } from "../../tools.js";
 
-const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
+const { spawnMock, spawnSyncMock } = vi.hoisted(() => ({ spawnMock: vi.fn(), spawnSyncMock: vi.fn() }));
 
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   spawn: spawnMock,
+  spawnSync: spawnSyncMock,
 }));
 
 export function getSpawnMock(): Mock {
   return spawnMock;
 }
 
+export function getSpawnSyncMock(): Mock {
+  return spawnSyncMock;
+}
+
 export function resetSpawnMock() {
   spawnMock.mockReset();
+  spawnSyncMock.mockReset();
 }
 
 export function createProjectFixture() {

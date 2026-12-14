@@ -66,4 +66,30 @@ describe("runFliskCli timeout tree kill", () => {
       }
     },
   );
+  it.skipIf(process.platform === "win32")(
+    "keeps killing the group after a parent exits on SIGTERM, and reports the timeout",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "flisk-tree-kill-"));
+      const grandchildPidFile = join(dir, "grandchild.pid");
+      let grandchild = 0;
+      try {
+        // The parent exits 0 on SIGTERM; its grandchild ignores TERM and has its own stdio, so the parent's close
+        // does not reach the pipes the call is waiting on.
+        state.script = `sh -c "trap '' TERM; exec sleep 300" </dev/null >/dev/null 2>&1 & echo $! > "${grandchildPidFile}"; trap 'exit 0' TERM; while :; do sleep 1; done`;
+        const pending = runFliskCli([], { timeoutMs: 300 });
+        grandchild = await readPid(grandchildPidFile);
+        expect(isRunning(grandchild)).toBe(true);
+
+        const result = await pending;
+        expect(result.exitCode, "a timed-out call must not report a clean exit").toBe(null);
+        // SIGKILL is delivered asynchronously, so give the kernel a moment before judging the grandchild.
+        for (let i = 0; i < 40 && isRunning(grandchild); i++) await delay(50);
+        expect(isRunning(grandchild), "grandchild survived the parent's exit").toBe(false);
+      } finally {
+        if (grandchild > 0 && isRunning(grandchild)) process.kill(grandchild, "SIGKILL");
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    15_000,
+  );
 });

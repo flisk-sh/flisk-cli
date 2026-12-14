@@ -23,10 +23,12 @@ import {
   fakeChild,
   fakeUp,
   getSpawnMock,
+  getSpawnSyncMock,
   resetSpawnMock,
 } from "./test-support.js";
 
 const spawnMock = getSpawnMock();
+const spawnSyncMock = getSpawnSyncMock();
 
 beforeEach(() => {
   resetSpawnMock();
@@ -63,12 +65,29 @@ describe("runFliskCli", () => {
     try {
       const child = fakeChild();
       spawnMock.mockReturnValue(child);
-      const pending = runFliskCli(["down"], { timeoutMs: 1000 });
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(child.kill).toHaveBeenCalledWith("SIGTERM");
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(child.kill).toHaveBeenCalledWith("SIGKILL");
-      await expect(pending).resolves.toEqual({ exitCode: null, stdout: "", stderr: "" });
+      // Stub the signal and subprocess boundaries so no real PID is ever signalled.
+      const killSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
+      spawnSyncMock.mockReturnValue({ status: 0 });
+      try {
+        const pending = runFliskCli(["down"], { timeoutMs: 1000 });
+        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(5000);
+        await expect(pending).resolves.toEqual({ exitCode: null, stdout: "", stderr: "" });
+        if (process.platform === "win32") {
+          expect(spawnSyncMock).toHaveBeenCalledWith(
+            "taskkill",
+            ["/T", "/F", "/PID", "123"],
+            expect.anything(),
+          );
+          expect(child.kill).not.toHaveBeenCalled();
+        } else {
+          expect(killSpy).toHaveBeenCalledWith(-123, "SIGTERM");
+          expect(killSpy).toHaveBeenCalledWith(-123, "SIGKILL");
+          expect(spawnSyncMock).not.toHaveBeenCalled();
+        }
+      } finally {
+        killSpy.mockRestore();
+      }
     } finally {
       vi.useRealTimers();
     }
