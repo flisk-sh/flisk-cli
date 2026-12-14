@@ -274,9 +274,15 @@ function runInstall(
   exe: string,
   args: readonly string[],
   cwd: string,
+  verbatim = false,
 ): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
-    const child = spawn(exe, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    // verbatim: args is already one command line for cmd.exe, so Node must not quote it a second time.
+    const child = spawn(exe, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsVerbatimArguments: verbatim,
+    });
     // setEncoding decodes across chunk boundaries, so a multi-byte character split between two chunks survives.
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -436,13 +442,17 @@ export async function installServices(
       MAX_PARALLEL_INSTALLS,
       async ({ service, words, program, label }) => {
         console.log(`  Installing ${service.dir} (${label})...`);
-        // On Windows npm and friends are .cmd files, which Node cannot start directly, so cmd.exe runs them. The
-        // program and its arguments come from the generators, never from anything a person typed, and no shell
-        // option is involved.
-        const [exe, args] = isWindows()
-          ? (["cmd.exe", ["/d", "/s", "/c", program, ...words.slice(1)]] as const)
-          : ([program, words.slice(1)] as const);
-        const run = await runInstall(exe, args, join(projectDir, service.dir));
+        // On Windows npm and friends are .cmd or .bat wrappers, which Node cannot start directly, so cmd.exe runs
+        // them. A native executable (such as a quoted process.execPath under a path with spaces) is started
+        // directly with its argument boundaries intact. The program and its arguments come from the generators,
+        // never from anything a person typed, and no shell option is involved.
+        const resolved = isWindows() ? findOnPath(program) : null;
+        const viaCmd = isWindows() && (resolved === null || /\.(cmd|bat)$/i.test(resolved));
+        const quote = (word: string) => (/[\s"&()^|<>%]/.test(word) ? `"${word.replace(/"/g, '""')}"` : word);
+        const [exe, args, verbatim] = viaCmd
+          ? (["cmd.exe", ["/d", "/s", "/c", `"${[program, ...words.slice(1)].map(quote).join(" ")}"`], true] as const)
+          : ([program, words.slice(1), false] as const);
+        const run = await runInstall(exe, args, join(projectDir, service.dir), verbatim);
         if (run.ok) console.log(chalk.green(`  ${service.dir} done`));
         else console.log(chalk.red(`  ${service.dir} failed`));
         return { ...run, service, label };
