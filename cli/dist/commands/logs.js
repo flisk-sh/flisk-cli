@@ -176,7 +176,8 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     const reportAllHealthy = (stopped = []) => {
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({
-                services,
+                // Nothing failed, so no service is reported, even when --service named one.
+                services: [],
                 tail,
                 since: options.since ?? null,
                 run: options.run ?? null,

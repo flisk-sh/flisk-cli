@@ -551,7 +551,7 @@ describe("flisk logs (in-process)", () => {
       const run = await runLogs(["--json", "--unhealthy", "--service", "api"]);
 
       expect(parseEnvelope(run.stdout).data).toEqual({
-        services: ["api"],
+        services: [],
         tail: 200,
         since: null,
         run: null,
