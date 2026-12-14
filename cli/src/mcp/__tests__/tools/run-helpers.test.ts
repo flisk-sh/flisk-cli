@@ -3,7 +3,7 @@
 /// <reference types="vite/client" />
 
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import { tmpdir } from "node:os";
 
@@ -260,6 +260,31 @@ describe("startUp", () => {
       rmSync(logFile, { force: true });
     }
   });
+  it("reads the log incrementally, from where the previous read stopped", async () => {
+    const logFile = join(tmpdir(), `flisk-mcp-incremental-${randomUUID()}.log`);
+    writeFileSync(logFile, "starting\n");
+    try {
+      const { deps } = fakeUp({ logs: [""] });
+      const readLog = vi.spyOn(deps, "readLog");
+      const offsets: number[] = [];
+      deps.logFile = () => logFile;
+      deps.readLogFrom = (file, offset) => {
+        offsets.push(offset);
+        return readFileSync(file).subarray(offset);
+      };
+      let polls = 0;
+      deps.sleep = async () => {
+        polls += 1;
+        if (polls === 1) appendFileSync(logFile, '{"schemaVersion":1,"data":{"ok":true},"errors":[]}\n');
+      };
+      expect((await startUp({}, deps)).isError).toBe(false);
+      expect(readLog).not.toHaveBeenCalled();
+      expect(offsets).toEqual([0, "starting\n".length]);
+    } finally {
+      rmSync(logFile, { force: true });
+    }
+  });
+
   it("starts from an explicitly supplied project directory", async () => {
     const { deps, logFile } = fakeUp({
       logs: ['{"schemaVersion":1,"data":{"ok":true},"errors":[]}'],

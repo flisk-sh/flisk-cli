@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, readSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { ServiceRuntimeState } from "../../../types/index.js";
 import { cliInvocation } from "../../../utils/cli-invocation.js";
 import { createMachineEnvelope } from "../../../utils/machine-output.js";
@@ -86,6 +87,8 @@ export interface UpDeps {
   /** Starts `flisk up` detached, with output going to a log file. */
   spawnUp: (args: string[], logFile: string, cwd?: string) => ChildProcess;
   readLog: (logFile: string) => string;
+  /** Bytes of the log from `offset` to its end, so each poll reads only what was appended since the last one. */
+  readLogFrom?: (logFile: string, offset: number) => Buffer;
   /** What the supervising `flisk up` has on record for the local processes of the project at this path (native runs only). */
   nativeSnapshot?: (projectDir: string, since: number) => NativeUpSnapshot | null;
   sleep: (ms: number) => Promise<void>;
@@ -111,6 +114,20 @@ export const defaultUpDeps: UpDeps = {
       return readFileSync(logFile, "utf-8");
     } catch {
       return "";
+    }
+  },
+  readLogFrom(logFile, offset) {
+    let fd: number | undefined;
+    try {
+      fd = openSync(logFile, "r");
+      const size = fstatSync(fd).size;
+      if (size <= offset) return Buffer.alloc(0);
+      const bytes = Buffer.alloc(size - offset);
+      return bytes.subarray(0, readSync(fd, bytes, 0, bytes.length, offset));
+    } catch {
+      return Buffer.alloc(0);
+    } finally {
+      if (fd !== undefined) closeSync(fd);
     }
   },
   nativeSnapshot: readNativeUpSnapshot,
@@ -170,6 +187,9 @@ export async function startUp(
   const logFile = deps.logFile();
   const child = deps.spawnUp(argv, logFile, projectPath(args.projectPath));
   let exited: number | null | undefined;
+  let log = "";
+  let logOffset = 0;
+  const decoder = new StringDecoder("utf-8");
   child.once("exit", (code) => {
     exited = code;
   });
@@ -196,7 +216,13 @@ export async function startUp(
         stderr: `Could not start flisk up: ${spawnError.message}`,
       });
     }
-    const log = deps.readLog(logFile);
+    if (deps.readLogFrom) {
+      const chunk = deps.readLogFrom(logFile, logOffset);
+      logOffset += chunk.length;
+      log += decoder.write(chunk);
+    } else {
+      log = deps.readLog(logFile);
+    }
     const line = log
       .split("\n")
       .filter((l) => l.startsWith('{"schemaVersion"'))
