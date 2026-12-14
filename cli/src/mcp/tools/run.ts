@@ -38,16 +38,20 @@ export const runFliskCli: RunFlisk = (args, options = {}) =>
     });
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     let isSettled = false;
+    let timedOut = false;
     const settle = (exitCode: number | null): void => {
       if (isSettled) return;
       isSettled = true;
       clearTimeout(timer);
       clearTimeout(killTimer);
-      resolve({ exitCode, stdout, stderr });
+      // A timed-out call reports no exit code even if the direct child exited cleanly on SIGTERM.
+      resolve({ exitCode: timedOut ? null : exitCode, stdout, stderr });
     };
-    // On timeout, ask for SIGTERM, then SIGKILL if the child ignores it, and settle the call either way so a stuck
-    // command cannot hang the MCP request.
+    // On timeout, ask for SIGTERM, then SIGKILL if anything in the process group ignores it, and settle the call either
+    // way so a stuck command cannot hang the MCP request. The direct child closing does not cancel the escalation: a
+    // grandchild with its own stdio can outlive it.
     const timer = setTimeout(() => {
+      timedOut = true;
       killTree(child, "SIGTERM");
       killTimer = setTimeout(() => {
         killTree(child, "SIGKILL");
@@ -59,7 +63,9 @@ export const runFliskCli: RunFlisk = (args, options = {}) =>
       clearTimeout(killTimer);
       reject(error);
     });
-    child.once("close", (exitCode) => settle(exitCode));
+    child.once("close", (exitCode) => {
+      if (!timedOut) settle(exitCode);
+    });
   });
 
 /** Time a timed-out command gets to exit after SIGTERM before it is sent SIGKILL. */
