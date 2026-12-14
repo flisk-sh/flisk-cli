@@ -285,6 +285,24 @@ describe("startUp", () => {
     }
   });
 
+  it("gives overlapping starts separate logs, so one start's cleanup leaves the other's log", async () => {
+    const first = defaultUpDeps.logFile();
+    const second = defaultUpDeps.logFile();
+    expect(first).not.toBe(second);
+    writeFileSync(first, "live start\n");
+    writeFileSync(second, "failed start\n");
+    try {
+      const { deps } = fakeUp({ logs: ["", "", "failed start\n"], exitAfter: { atRead: 3, code: 1 } });
+      deps.logFile = () => second;
+      await startUp({}, deps);
+      expect(existsSync(second)).toBe(false);
+      expect(readFileSync(first, "utf-8")).toBe("live start\n");
+    } finally {
+      rmSync(first, { force: true });
+      rmSync(second, { force: true });
+    }
+  });
+
   it("starts from an explicitly supplied project directory", async () => {
     const { deps, logFile } = fakeUp({
       logs: ['{"schemaVersion":1,"data":{"ok":true},"errors":[]}'],
