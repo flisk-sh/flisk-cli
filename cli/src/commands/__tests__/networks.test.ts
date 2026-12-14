@@ -254,6 +254,17 @@ describe("networksCommand and helpers", () => {
       expect(determineDefaultDomain()).toBe("localhost");
     });
 
+    it("ignores containers whose label only ends with traefik.enable=true", () => {
+      setupProject("flisk-project");
+
+      expect(
+        determineDefaultDomain(true, undefined, null, [
+          "not_traefik.enable=true,traefik.http.routers.wrong.rule=Host(`app.wrong.localhost`)",
+          "traefik.enable=true,traefik.http.routers.app.rule=Host(`app.acme.localhost`)",
+        ]),
+      ).toBe("app.acme.localhost");
+    });
+
     it("warns and falls back to localhost when the Docker command fails", () => {
       setupProject("flisk-project");
       const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});

@@ -136,7 +136,9 @@ export function determineDefaultDomain(
     try {
       // A run that already listed the containers reuses their labels instead of spawning another `docker ps`.
       const traefikLabels = runningLabels
-        ? runningLabels.filter((labels) => labels.includes("traefik.enable=true")).join("\n")
+        ? runningLabels
+            .filter((labels) => labels.split(",").includes("traefik.enable=true"))
+            .join("\n")
         : execFileSync(
             findOnPath("docker") ?? "docker",
             ["ps", "--filter", "label=traefik.enable=true", "--format", "{{.Labels}}"],
