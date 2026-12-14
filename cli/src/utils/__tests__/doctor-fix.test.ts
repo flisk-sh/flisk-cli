@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { ColimaStatus } from "../colima.js";
 import { type OrphanedEventsWatcher, watcherIdentity } from "../compose-events-watchers.js";
@@ -497,14 +497,12 @@ describe("findFliskInstalls", () => {
     );
     writeFileSync(join(dir, "flisk"), "#!/bin/sh\necho 2.0.0\n");
     writeFileSync(join(dir, "flisk.cmd"), "@echo off\r\necho 2.0.0\r\n");
-    // A real program with its own extension, started for its version (it prints 1.0.0, not the npm package's 2.0.0).
-    writeFileSync(join(dir, "flisk.exe"), "#!/bin/sh\necho 1.0.0\n");
-    chmodSync(join(dir, "flisk.exe"), 0o755);
-    const installs = await findFliskInstalls([
-      join(dir, "flisk.exe"),
-      join(dir, "flisk.cmd"),
-      join(dir, "flisk"),
-    ]);
+    // The .exe is not executable on every platform, so inject its version (1.0.0, not the npm package's 2.0.0).
+    const versions: Record<string, string> = { "flisk.exe": "1.0.0", flisk: "2.0.0", "flisk.cmd": "2.0.0" };
+    const installs = await findFliskInstalls(
+      [join(dir, "flisk.exe"), join(dir, "flisk.cmd"), join(dir, "flisk")],
+      async (p) => versions[basename(p)] ?? null,
+    );
     expect(installs).toEqual([
       { path: join(dir, "flisk.exe"), version: "1.0.0" },
       { path: join(dir, "flisk"), version: "2.0.0" },
