@@ -228,7 +228,7 @@ describe("checkWindowsHostConfiguration", () => {
       "powershell.exe": "80: PID 4\n5432: PID 4242\n",
     });
     await checkWindowsHostConfiguration();
-    const powershell = mocks.execFileSync.mock.calls.find(([file]) => file === "powershell.exe");
+    const powershell = mocks.execFileAsync.mock.calls.find(([file]) => file === "powershell.exe");
     const script = String(powershell?.[1][2]);
     expect(script.indexOf("Get-CimInstance Win32_Service")).toBeLessThan(
       script.indexOf("foreach ($port in $ports)"),
