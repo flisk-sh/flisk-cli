@@ -34,7 +34,7 @@ function searchListForTab(activeTab, selectedStackData, selectedServiceData, sta
     if (activeTab === "overview" || (activeTab === "resources" && !selectedStackData)) {
         return { total: stackCount };
     }
-    if ((activeTab === "files" && !selectedServiceData) || activeTab === "config") {
+    if ((activeTab === "files" || activeTab === "config") && !selectedServiceData) {
         return { total: serviceCount };
     }
     return null;
@@ -498,6 +498,10 @@ export const TUIApp = ({ animated = true }) => {
             return;
         }
         if (key.escape) {
+            if (searchQuery && searchList) {
+                setSearchQuery("");
+                return;
+            }
             if (selectedFile) {
                 setSelectedFile(null);
                 return;
@@ -508,6 +512,10 @@ export const TUIApp = ({ animated = true }) => {
             }
             if (selectedStack) {
                 setSelectedStack(null);
+                return;
+            }
+            if (searchQuery) {
+                setSearchQuery("");
                 return;
             }
             statusMessage.show("Press q to quit", 2000);
@@ -529,7 +537,8 @@ export const TUIApp = ({ animated = true }) => {
         if (input === "/") {
             setIsSearching(true);
             setSearchQuery("");
-            setMessage("Search: ");
+            statusMessage.dispose();
+            setMessage("");
             return;
         }
         if (input === "m") {
