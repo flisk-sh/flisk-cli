@@ -24,6 +24,10 @@ export declare function listProjectNetworks(commandRunner?: CommandRunner): stri
  * Remove this project's own networks. Only the exact names the engine creates are touched, and `docker network rm`
  * itself refuses a network that still has containers attached, so another project's networks and in-use networks
  * are never removed. `existingNetworks` reuses a list read earlier on the idle path, avoiding a second network ls.
+ *
+ * All of this project's existing networks are removed in a single `docker network rm` call (#872): `ls` + `rm`
+ * is two docker spawns regardless of how many networks exist. A network Docker refuses to remove is reported in
+ * `kept` with the first error line that names it.
  */
 export declare function pruneProjectNetworks(projectName: string, commandRunner?: CommandRunner, existingNetworks?: readonly string[]): PruneNetworksResult;
 export interface PruneNetworksPlan {
@@ -37,9 +41,12 @@ export interface PruneNetworksPlan {
 }
 /**
  * What {@link pruneProjectNetworks} would do, without removing anything: the same exact project network names, each
- * checked with `docker ps --filter network=<name>` for running attached containers (the reason `docker network rm`
- * refuses one). `down` stops before it prunes, so containers of the compose projects in `stoppedByDown` (this project's
- * stacks, from {@link projectComposeProjects}) do not count: they will be gone by the time the network is removed.
+ * checked with one `docker ps` for running attached containers (the reason `docker network rm` refuses one).
+ * `down` stops before it prunes, so containers of the compose projects in `stoppedByDown` (this project's stacks,
+ * from {@link projectComposeProjects}) do not count: they will be gone by the time the network is removed.
+ *
+ * #872: lists every container's networks in a single `docker ps` call instead of one per network, so plan mode
+ * spawns `ls` + `ps` regardless of how many networks exist.
  */
 export declare function planProjectNetworkPrune(projectName: string, commandRunner?: CommandRunner, stoppedByDown?: readonly string[]): PruneNetworksPlan;
 export {};

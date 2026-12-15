@@ -94,16 +94,16 @@ describe("fliskNetworkOwner", () => {
 });
 
 describe("pruneProjectNetworks", () => {
-  it("removes only this project's networks and reports those Docker refuses to remove", () => {
+  it("removes all networks in one rm call and reports those Docker refuses to remove (#872)", () => {
     const calls: string[][] = [];
     const runner = vi.fn((_cmd: string, args: string[]) => {
       calls.push(args);
       if (args[1] === "ls")
         return "bridge\r\nshop_backend\r\nshop_database\r\nother_backend\r\nshop_proxy\r\n";
-      if (args[2] === "shop_database") {
+      if (args[0] === "network" && args[1] === "rm") {
         throw Object.assign(new Error("x"), {
           stderr:
-            "Error response from daemon: network shop_database has active endpoints\nsecond line",
+            'Error response from daemon: network "shop_database" has active endpoints\nsecond line',
         });
       }
       return "";
@@ -113,24 +113,29 @@ describe("pruneProjectNetworks", () => {
     expect(result.kept).toEqual([
       {
         name: "shop_database",
-        reason: "Error response from daemon: network shop_database has active endpoints",
+        reason: 'Error response from daemon: network "shop_database" has active endpoints',
       },
     ]);
-    const removed = calls.filter((a) => a[1] === "rm").map((a) => a[2]);
-    expect(removed).not.toContain("other_backend");
-    expect(removed).not.toContain("bridge");
+    const rmCalls = calls.filter((a) => a[1] === "rm");
+    // One rm call for all networks (#872).
+    expect(rmCalls).toHaveLength(1);
+    expect(rmCalls[0]).toEqual(["network", "rm", "shop_backend", "shop_database", "shop_proxy"]);
+    expect(rmCalls[0]).not.toContain("other_backend");
+    expect(rmCalls[0]).not.toContain("bridge");
   });
 
   it("handles errors where stderr is a Buffer", () => {
     const runner = vi.fn((_cmd: string, args: string[]) => {
       if (args[1] === "ls") return "shop_backend\n";
-      throw Object.assign(new Error("err"), {
-        stderr: Buffer.from("network is in use\n"),
-      });
+      if (args[0] === "network" && args[1] === "rm")
+        throw Object.assign(new Error("err"), {
+          stderr: Buffer.from('network "shop_backend" is in use\n'),
+        });
+      return "";
     });
     const result = pruneProjectNetworks("shop", runner);
     expect(result.removed).toEqual([]);
-    expect(result.kept).toEqual([{ name: "shop_backend", reason: "network is in use" }]);
+    expect(result.kept).toEqual([{ name: "shop_backend", reason: 'network "shop_backend" is in use' }]);
   });
 
   it("handles empty network list without running rm", () => {
@@ -170,18 +175,15 @@ describe("pruneProjectNetworks", () => {
 });
 
 describe("planProjectNetworkPrune", () => {
-  it("sorts this project's networks into remove and keep by attached containers, removing nothing", () => {
+  it("sorts this project's networks into remove and keep by attached containers (#872)", () => {
     const calls: string[][] = [];
     const runner = vi.fn((_cmd: string, args: string[]) => {
       calls.push(args);
       if (args[1] === "ls")
         return "bridge\r\nshop_backend\r\nshop_database\r\nother_backend\r\nshop_proxy\n";
-      if (args[0] === "ps") {
-        const network = args[args.indexOf("--filter") + 1];
-        // An unlabelled container prints just the prefix.
-        if (network === "network=shop_database") return "c:pgadmin\r\nc:\n";
-        if (network === "network=shop_proxy") return "c:other\n";
-        return "";
+      // One docker ps call listing every container's networks and compose project.
+      if (args[0] === "ps" && args[1] === "--format") {
+        return "shop_database\tpgadmin\r\nshop_database\t\r\nshop_proxy\tother\n";
       }
       throw new Error(`unexpected docker ${args.join(" ")}`);
     });
@@ -192,22 +194,20 @@ describe("planProjectNetworkPrune", () => {
       { name: "shop_proxy", reason: "1 container is attached" },
     ]);
     expect(calls.some((a) => a[1] === "rm")).toBe(false);
-    const checked = calls.filter((a) => a[0] === "ps").map((a) => a[a.indexOf("--filter") + 1]);
-    expect(checked).not.toContain("network=other_backend");
-    expect(checked).not.toContain("network=bridge");
+    const psCalls = calls.filter((a) => a[0] === "ps" && a[1] === "--format");
+    expect(psCalls).toHaveLength(1); // one ps call for all networks (#872)
   });
 
   it("does not count containers of the stacks down stops first (#3875)", () => {
     const runner = vi.fn((_cmd: string, args: string[]) => {
       if (args[1] === "ls") return "shop_backend\nshop_database\nshop_proxy\n";
-      const network = args[args.indexOf("--filter") + 1];
-      // Only this project's stacks are attached: down removes them, so the network goes too.
-      if (network === "network=shop_backend") return "c:shop_api\nc:shop_web\n";
-      // A container of another compose project stays attached after down.
-      if (network === "network=shop_database") return "c:shop_api\nc:pgadmin\n";
-      // So does a container that is not part of any compose project.
-      if (network === "network=shop_proxy") return "c:\n";
-      return "";
+      if (args[0] === "ps" && args[1] === "--format") {
+        return (
+          "shop_backend\tshop_api\r\nshop_backend\tshop_web\r\nshop_database\tshop_api\r\n" +
+          "shop_database\tpgadmin\r\nshop_proxy\t\r\n"
+        );
+      }
+      throw new Error(`unexpected docker ${args.join(" ")}`);
     });
     expect(planProjectNetworkPrune("shop", runner, ["shop_api", "shop_web"])).toEqual({
       remove: ["shop_backend"],
@@ -221,7 +221,9 @@ describe("planProjectNetworkPrune", () => {
   it("keeps a network Docker cannot inspect, with the first stderr line as the reason", () => {
     const runner = vi.fn((_cmd: string, args: string[]) => {
       if (args[1] === "ls") return "shop_backend\n";
-      throw Object.assign(new Error("err"), { stderr: Buffer.from("permission denied\nmore\n") });
+      if (args[0] === "ps" && args[1] === "--format")
+        throw Object.assign(new Error("err"), { stderr: Buffer.from("permission denied\nmore\n") });
+      return "";
     });
     expect(planProjectNetworkPrune("shop", runner)).toEqual({
       remove: [],
