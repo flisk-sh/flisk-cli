@@ -893,6 +893,37 @@ function extensionSourceCandidates(projectRoot) {
  * engine or different templates (an upgrade, or a checkout on another commit) and regenerate .flisk/.flisk-out/ (#2899).
  */
 const ENGINE_FINGERPRINT_FILE = ".source-fingerprint";
+/** One fingerprint per process (keyed by source root + templates dir). Recomputed only when a
+ * source file's size or mtime changes, so an unchanged `flisk up` reads no engine/template file
+ * contents — only their stats — and the fingerprint is computed at most once per command (#875). */
+const fingerprintCache = new Map();
+function snapshotDir(root, dir, snapshot) {
+    if (!fs.existsSync(dir))
+        return;
+    const entries = fs
+        .readdirSync(dir, { withFileTypes: true })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+        const entryPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            snapshotDir(root, entryPath, snapshot);
+        }
+        else if (entry.isFile() && !isTestFile(entryPath)) {
+            const stat = fs.statSync(entryPath);
+            snapshot.set(path.relative(root, entryPath).split(path.sep).join("/"), { size: stat.size, mtimeMs: stat.mtimeMs });
+        }
+    }
+}
+function snapshotsEqual(a, b) {
+    if (a.size !== b.size)
+        return false;
+    for (const [key, value] of a) {
+        const other = b.get(key);
+        if (!other || other.size !== value.size || other.mtimeMs !== value.mtimeMs)
+            return false;
+    }
+    return true;
+}
 function hashTree(hash, root, dir) {
     if (!fs.existsSync(dir))
         return;
@@ -914,14 +945,30 @@ function hashTree(hash, root, dir) {
 }
 /** Hash of the CLI version, the templates, and the extension files vendoring copies from `sourceRoot`. */
 export function engineSourceFingerprint(sourceRoot, templatesDir = defaultTemplatesDir()) {
+    const cacheKey = `${sourceRoot}\0${templatesDir}`;
+    const cached = fingerprintCache.get(cacheKey);
+    // Stat every input (no content reads). If nothing changed since the last computation, reuse it.
+    const snapshot = new Map();
+    const tiltfilePath = resolveTiltfile(sourceRoot);
+    snapshot.set("Tiltfile", { size: fs.statSync(tiltfilePath).size, mtimeMs: fs.statSync(tiltfilePath).mtimeMs });
+    snapshot.set("version", { size: getPackageVersion().length, mtimeMs: 0 });
+    for (const dir of FLISK_EXTENSION_DIRS) {
+        snapshotDir(sourceRoot, resolveExtensionDir(sourceRoot, dir), snapshot);
+    }
+    snapshotDir(templatesDir, templatesDir, snapshot);
+    if (cached && snapshotsEqual(cached.snapshot, snapshot))
+        return cached.fingerprint;
+    // Something changed (or this is the first call): hash contents and refresh the cache.
     const hash = createHash("sha256");
     hash.update(`flisk ${getPackageVersion()}\0`);
-    hash.update(fs.readFileSync(resolveTiltfile(sourceRoot)));
+    hash.update(fs.readFileSync(tiltfilePath));
     for (const dir of FLISK_EXTENSION_DIRS) {
         hashTree(hash, sourceRoot, resolveExtensionDir(sourceRoot, dir));
     }
     hashTree(hash, templatesDir, templatesDir);
-    return hash.digest("hex");
+    const fingerprint = hash.digest("hex");
+    fingerprintCache.set(cacheKey, { fingerprint, snapshot });
+    return fingerprint;
 }
 /**
  * True when .flisk/.flisk-out/ was generated from another engine or other templates than this CLI ships: the vendored copy's
@@ -966,6 +1013,23 @@ async function vendorFliskExtension(projectRoot, options = {}) {
             broken
                 .map(({ candidate, report }) => `\n   ${describeLayoutProblems(candidate, report)}`)
                 .join(""));
+        return;
+    }
+    // Skip re-vendoring when nothing changed: the vendored fingerprint already matches the
+    // current engine/template sources, so cpSync is unnecessary and an unchanged
+    // `flisk config regenerate` leaves vendored file mtimes alone (#876).
+    const vendoredStamp = path.join(vendoredDir, ENGINE_FINGERPRINT_FILE);
+    let previousStamp = "";
+    try {
+        previousStamp = fs.readFileSync(vendoredStamp, "utf8").trim();
+    }
+    catch {
+        // No vendored stamp yet: (re)vendor below.
+    }
+    if (previousStamp !== "" && previousStamp === engineSourceFingerprint(sourceRoot)) {
+        if (!options.quiet) {
+            console.log("ℹ️  Vendored extension unchanged — skipping copy");
+        }
         return;
     }
     await replaceDirectoryAtomic(vendoredDir, async (stageDir) => {
