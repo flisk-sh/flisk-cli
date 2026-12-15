@@ -8,9 +8,7 @@ import { readProjectConfig } from "../../generator/template-engine.js";
 import type { RepoConfig } from "../../types/index.js";
 import { errorFactories, FliskError } from "../errors.js";
 import { JsonCommandError } from "../json-command.js";
-import { redactRepoUrl, validateRepoDir, validateRepoList, validateRepoUrl } from "./validate.js";
-
-export { redactRepoUrl };
+import { validateRepoDir, validateRepoList, validateRepoUrl } from "./validate.js";
 
 const execFilePromise = promisify(execFile);
 const GIT_TIMEOUT_MS = 120_000;
@@ -40,6 +38,11 @@ export interface CloneRepoResult {
 function firstLine(error: unknown): string {
   const stderr = String((error as { stderr?: Buffer | string }).stderr ?? error).trim();
   return stderr.split(/\r?\n/)[0] ?? "";
+}
+
+/** Replaces user-info (tokens, passwords) in any URL inside a string, so it can be printed safely. */
+export function redactRepoUrl(text: string): string {
+  return text.replace(/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^@/\s]+@/gi, "$1***@");
 }
 
 /**
@@ -105,10 +108,9 @@ export async function cloneRepo(
       "Specify a path relative to the project root, such as services/shop/orders-api",
     ]);
   }
-  const redactedUrl = redactRepoUrl(repo.url);
   const urlValidation = validateRepoUrl(repo.url);
   if (!urlValidation.valid) {
-    throw new FliskError(`Invalid repository URL "${redactedUrl}": ${urlValidation.reason}`, [
+    throw new FliskError(`Invalid repository URL "${repo.url}": ${urlValidation.reason}`, [
       "Specify a valid git clone URL, such as git@github.com:org/repo.git or https://github.com/org/repo.git",
     ]);
   }
@@ -117,12 +119,12 @@ export async function cloneRepo(
   if (classifyRepoDestination(targetPath) !== "missing") {
     if (!statSync(targetPath).isDirectory()) {
       throw new FliskError(
-        `Cannot clone "${redactedUrl}": "${repo.dir}" exists and is not a directory`,
+        `Cannot clone "${redactRepoUrl(repo.url)}": "${repo.dir}" exists and is not a directory`,
         ["Move or remove the file, then run flisk repos clone again"],
       );
     }
     return {
-      url: redactedUrl,
+      url: repo.url,
       dir: repo.dir,
       cloned: false,
       skipped: true,
@@ -174,7 +176,7 @@ export async function cloneRepo(
     // Another process created the destination while this clone ran; keep its copy.
     rmSync(tempPath, { recursive: true, force: true });
     return {
-      url: redactedUrl,
+      url: repo.url,
       dir: repo.dir,
       cloned: false,
       skipped: true,
@@ -184,7 +186,7 @@ export async function cloneRepo(
   }
   renameSync(tempPath, targetPath);
   return {
-    url: redactedUrl,
+    url: repo.url,
     dir: repo.dir,
     cloned: true,
     skipped: false,
@@ -225,16 +227,15 @@ export function planRepoClones(projectRoot: string, repos?: RepoConfig[]): RepoC
         ["Specify a path relative to the project root, such as services/shop/orders-api"],
       );
     }
-    const redactedUrl = redactRepoUrl(repo.url);
     const urlValidation = validateRepoUrl(repo.url);
     if (!urlValidation.valid) {
-      throw new FliskError(`Invalid repository URL "${redactedUrl}": ${urlValidation.reason}`, [
+      throw new FliskError(`Invalid repository URL "${repo.url}": ${urlValidation.reason}`, [
         "Specify a valid git clone URL, such as git@github.com:org/repo.git or https://github.com/org/repo.git",
       ]);
     }
 
     const identity = {
-      url: redactedUrl,
+      url: repo.url,
       dir: repo.dir,
       ...(repo.branch ? { branch: repo.branch } : {}),
     };
@@ -284,7 +285,7 @@ export async function cloneMissingRepos(
       return await cloneRepo(repo, projectRoot, runner, (paths) => failedParents.push(...paths));
     } catch (error) {
       return {
-        url: redactRepoUrl(repo.url),
+        url: repo.url,
         dir: repo.dir,
         cloned: false,
         skipped: false,
