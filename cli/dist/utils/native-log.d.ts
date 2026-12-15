@@ -5,6 +5,9 @@
 export declare const NATIVE_LOG_MAX_BYTES: number;
 /** How many run start markers are copied into a fresh log on rotation, so the last runs stay addressable (#4693). */
 export declare const NATIVE_LOG_KEEP_RUNS = 5;
+/** Close every open log file descriptor (for example on `flisk down`). Flushes nothing - writes are already
+ * pushed to the OS - but releases the handles so rotations and reads are not starved. */
+export declare function closeAllLogFds(): void;
 /** A supervisor boundary written into a local-process service log, never shown as service output. */
 export interface NativeRunMarker {
     runId: string;

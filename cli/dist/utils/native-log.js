@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { appendFileSync, chmodSync, closeSync, openSync, readFileSync, readSync, renameSync, statSync, } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, renameSync, statSync, writeSync, } from "node:fs";
 /**
  * Size at which a local process's log is rotated to `<service>.log.1` (one old file is kept), so a noisy dev server
  * cannot fill the disk (#3720). Maintainers may tune this number.
@@ -10,6 +10,31 @@ export const NATIVE_LOG_MAX_BYTES = 10 * 1024 * 1024;
 export const NATIVE_LOG_KEEP_RUNS = 5;
 /** Bytes read per step when `flisk logs` reads a log from the end. */
 const TAIL_BLOCK_BYTES = 64 * 1024;
+/** One open file descriptor per log path, shared by a service's stdout and stderr writers. Opened once (mode 0o600 set
+ * at open) and reused for every line instead of open/write/close/chmod per line (#867). Closed by closeAllLogFds. */
+const openLogFds = new Map();
+/** Open the log file once and keep its descriptor: mode is applied at open, never per line. */
+function getOrOpenLogFd(logPath) {
+    let fd = openLogFds.get(logPath);
+    if (fd === undefined) {
+        fd = openSync(logPath, "a", 0o600);
+        openLogFds.set(logPath, fd);
+    }
+    return fd;
+}
+/** Close every open log file descriptor (for example on `flisk down`). Flushes nothing - writes are already
+ * pushed to the OS - but releases the handles so rotations and reads are not starved. */
+export function closeAllLogFds() {
+    for (const fd of openLogFds.values()) {
+        try {
+            closeSync(fd);
+        }
+        catch {
+            // Best effort: a descriptor may already be closed.
+        }
+    }
+    openLogFds.clear();
+}
 /** A log line is `<timestamp> [#<seq> ]<text>`; the sequence number is absent in logs written by an older Flisk. */
 const TIMESTAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z) (?:#(\d+) )?/;
 const RUN_MARKER = /^\[flisk\] run (\d+) (started \(pid (\d+)\)|exited \(code (-?\d+|null)\))$/;
@@ -246,9 +271,9 @@ export function appendNativeLogLine(path, text, sizes, maxBytes = NATIVE_LOG_MAX
         if (size >= maxBytes)
             size = rotate(path);
     }
-    appendFileSync(path, text, { mode: 0o600 });
-    // Also fix permissions on files left by an earlier run (append's mode only applies on creation).
-    chmodSync(path, 0o600);
+    // Write through the one open descriptor for this path: mode was set at open, so no per-line open/write/close/chmod (#867).
+    const fd = getOrOpenLogFd(path);
+    writeSync(fd, text);
     size += Buffer.byteLength(text);
     if (size >= maxBytes)
         size = rotate(path);
@@ -263,7 +288,8 @@ function rotate(path) {
         renamed = true;
     }
     catch {
-        // A rename can fail (for example while another program holds the old file open on Windows); keep appending.
+        // A rename can fail (for example while another program holds the old file open on Windows); keep appending. The
+        // descriptor (if open) now refers to the renamed file, which still exists, so leave it open.
         try {
             return statSync(path).size;
         }
@@ -271,14 +297,21 @@ function rotate(path) {
             return 0;
         }
     }
+    // The descriptor (if open) now refers to the renamed file, so close it: the next write reopens `path` fresh.
+    const fd = openLogFds.get(path);
+    if (fd !== undefined) {
+        try {
+            closeSync(fd);
+        }
+        catch {
+            // Best effort.
+        }
+        openLogFds.delete(path);
+    }
     if (!renamed || !preserved)
         return 0;
-    try {
-        appendFileSync(path, preserved, { mode: 0o600 });
-        chmodSync(path, 0o600);
-        return Buffer.byteLength(preserved);
-    }
-    catch {
-        return 0;
-    }
+    // Write the preserved markers into the fresh file through its (reopened) descriptor.
+    const freshFd = getOrOpenLogFd(path);
+    writeSync(freshFd, preserved);
+    return Buffer.byteLength(preserved);
 }
