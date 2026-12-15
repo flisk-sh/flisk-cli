@@ -81,11 +81,24 @@ export async function waitForTiltResourcesReady(
   const deferred = options.deferred ?? getDeferredResourceNames();
   const disabledHealth = options.disabledHealth ?? getDisabledHealthResourceNames();
   const optionalHealth = options.optionalHealth ?? getOptionalHealthResourceNames();
-  const probeCannotRun =
+  const probeCannotRunFactory =
     options.probeCannotRun ??
     (options.fetchJson && options.fetchJson !== tiltGetUiResources
       ? undefined
       : healthProbeCannotRun);
+  // Cache per service for the session: a container's health-check command does not change mid-`flisk up`, so
+  // re-probing Docker on every 2 s tick would re-run `docker ps` + `docker inspect` for every unhealthy
+  // service on every tick (#869). Compute it once per service and reuse the result.
+  const cannotRunCache = new Map<string, boolean>();
+  const probeCannotRun: ((service: string) => boolean) | undefined =
+    probeCannotRunFactory === undefined
+      ? undefined
+      : (service: string) => {
+          if (cannotRunCache.has(service)) return cannotRunCache.get(service)!;
+          const result = probeCannotRunFactory(service);
+          cannotRunCache.set(service, result);
+          return result;
+        };
   const now = options.now ?? Date.now;
   const sleep =
     options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
