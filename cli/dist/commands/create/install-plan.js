@@ -6,7 +6,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, win32 } from "node:path";
 import chalk from "chalk";
 import { DEFAULT_BACKEND_LANGUAGE, getBackendLanguage } from "../../backend-languages/registry.js";
 import { arrowSelect, PromptCancelled } from "../../utils/arrow-prompt.js";
@@ -16,7 +16,7 @@ import { FliskError } from "../../utils/errors.js";
 import { installServiceDependencies } from "../../utils/one-command.js";
 import { isWindows } from "../../utils/platform.js";
 import { discoverResourcesWithProblems } from "../../utils/services.js";
-import { findOnPath } from "../../utils/which.js";
+import { findAllOnPath, findOnPath, JS_PACKAGE_MANAGERS } from "../../utils/which.js";
 import { commandFailureTail, installFailureSuggestions, localInstallPlan, nextSteps, recoveryMessage, whereToOpen, } from "./recovery.js";
 /** Builds one report from the plan and whatever the run wrote, so both routes share a shape. */
 export function createJsonData(answers, projectDir, steps, resources, next, dryRun) {
@@ -186,6 +186,8 @@ function runStep(invocation, step, cwd) {
 }
 /** Most service installs that run at once: enough to overlap slow downloads, not so many they swamp npm's cache and the CPU. */
 const MAX_PARALLEL_INSTALLS = 4;
+/** How often a slow install says it is still running. */
+const PROGRESS_INTERVAL_MS = 10_000;
 /** Maps items with at most `limit` calls of `run` in flight; results keep the input order. */
 async function mapWithLimit(items, limit, run) {
     const results = [];
@@ -200,12 +202,58 @@ async function mapWithLimit(items, limit, run) {
     return results;
 }
 /**
+ * Splits installs into lanes: the lanes run at the same time, the installs inside one lane run in order.
+ * Every JavaScript service is a member of the same root workspace, so their installs write one node_modules and
+ * one lockfile and must not overlap. Any other program gets a lane of its own.
+ */
+function installLanes(plan) {
+    const sharesWorkspace = ({ program }) => JS_PACKAGE_MANAGERS.includes(program);
+    const workspace = plan.filter(sharesWorkspace);
+    const alone = plan.filter((item) => !sharesWorkspace(item)).map((item) => [item]);
+    return workspace.length > 0 ? [workspace, ...alone] : alone;
+}
+/**
+ * The file Windows can actually start for a program. npm's folder also holds an extensionless `npm` shell script
+ * and `npm.ps1`, which it cannot, so only .exe, .com, .cmd and .bat count. An absolute path is used as it is
+ * instead of being looked up on PATH.
+ */
+function windowsExecutable(program) {
+    const runnable = /\.(exe|com|cmd|bat)$/i;
+    const candidates = win32.isAbsolute(program)
+        ? ["", ".exe", ".cmd", ".bat"].map((suffix) => `${program}${suffix}`).filter(existsSync)
+        : findAllOnPath(program);
+    return candidates.find((candidate) => runnable.test(candidate)) ?? null;
+}
+/**
+ * How to spawn an install command. On Windows npm and friends are .cmd or .bat wrappers, which Node cannot start
+ * directly, so cmd.exe runs them. A native executable is started directly with its argument boundaries intact.
+ * The program and its arguments come from the generators, never from anything a person typed, and no shell option
+ * is involved. That matters for the cmd.exe line: cmd still expands %VAR% inside quotes, and doubling a quote only
+ * escapes it for some programs, so do not pass user input through here.
+ */
+export function installSpawn(program, args) {
+    if (!isWindows())
+        return { exe: program, args, verbatim: false };
+    const resolved = windowsExecutable(program);
+    if (resolved !== null && !/\.(cmd|bat)$/i.test(resolved)) {
+        return { exe: resolved, args, verbatim: false };
+    }
+    const quote = (word) => /[\s"&()^|<>%,;=]/.test(word) ? `"${word.replace(/"/g, '""')}"` : word;
+    const line = [resolved ?? program, ...args].map(quote).join(" ");
+    return { exe: "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], verbatim: true };
+}
+/**
  * Runs one service's install without blocking the event loop, so other installs keep going. Resolves with
  * the output on failure; a program that cannot start counts as a failure too.
  */
-function runInstall(exe, args, cwd) {
+function runInstall(exe, args, cwd, verbatim = false) {
     return new Promise((resolve) => {
-        const child = spawn(exe, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+        // verbatim: args is already one command line for cmd.exe, so Node must not quote it a second time.
+        const child = spawn(exe, args, {
+            cwd,
+            stdio: ["ignore", "pipe", "pipe"],
+            windowsVerbatimArguments: verbatim,
+        });
         // setEncoding decodes across chunk boundaries, so a multi-byte character split between two chunks survives.
         child.stdout.setEncoding("utf8");
         child.stderr.setEncoding("utf8");
@@ -322,8 +370,8 @@ export async function resolveStartIntent(answers, interactive, requested) {
 export async function installServices(projectDir, answers, services) {
     const defaultInstall = getBackendLanguage(DEFAULT_BACKEND_LANGUAGE).installHint;
     if (answers.runtime === "local") {
-        // Services are independent (each runs in its own folder), so their installs run at the same time, up to
-        // MAX_PARALLEL_INSTALLS at once. Every install is allowed to finish, so a failure never leaves a sibling
+        // Services install at the same time, up to MAX_PARALLEL_INSTALLS at once, except the ones that share the root
+        // workspace (see installLanes). Every install is allowed to finish, so a failure never leaves a sibling
         // half-installed; the first failure in plan order is then reported with the service it belongs to.
         const plan = localInstallPlan(services).map((service) => {
             const words = splitCommand(service.install);
@@ -331,21 +379,38 @@ export async function installServices(projectDir, answers, services) {
             const program = wanted === "npm" && !findOnPath("npm") ? (defaultInstall.split(" ")[0] ?? "npm") : wanted;
             return { service, words, program, label: [program, ...words.slice(1)].join(" ") };
         });
-        const results = await mapWithLimit(plan, MAX_PARALLEL_INSTALLS, async ({ service, words, program, label }) => {
+        const running = new Set();
+        const install = async ({ service, words, program, label }) => {
             console.log(`  Installing ${service.dir} (${label})...`);
-            // On Windows npm and friends are .cmd files, which Node cannot start directly, so cmd.exe runs them. The
-            // program and its arguments come from the generators, never from anything a person typed, and no shell
-            // option is involved.
-            const [exe, args] = isWindows()
-                ? ["cmd.exe", ["/d", "/s", "/c", program, ...words.slice(1)]]
-                : [program, words.slice(1)];
-            const run = await runInstall(exe, args, join(projectDir, service.dir));
+            running.add(service.dir);
+            const { exe, args, verbatim } = installSpawn(program, words.slice(1));
+            const run = await runInstall(exe, args, join(projectDir, service.dir), verbatim);
+            running.delete(service.dir);
             if (run.ok)
                 console.log(chalk.green(`  ${service.dir} done`));
             else
                 console.log(chalk.red(`  ${service.dir} failed`));
             return { ...run, service, label };
-        });
+        };
+        const finished = new Map();
+        const startedAt = Date.now();
+        // A slow install prints nothing of its own here, so say what is still running.
+        const progress = setInterval(() => {
+            if (running.size === 0)
+                return;
+            const seconds = Math.round((Date.now() - startedAt) / 1000);
+            console.log(chalk.gray(`  still installing ${[...running].join(", ")} (${seconds}s)`));
+        }, PROGRESS_INTERVAL_MS);
+        try {
+            await mapWithLimit(installLanes(plan), MAX_PARALLEL_INSTALLS, async (lane) => {
+                for (const item of lane)
+                    finished.set(item, await install(item));
+            });
+        }
+        finally {
+            clearInterval(progress);
+        }
+        const results = plan.flatMap((item) => finished.get(item) ?? []);
         for (const run of results) {
             if (run.ok)
                 continue;
