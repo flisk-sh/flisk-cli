@@ -91,7 +91,9 @@ export function determineDefaultDomain(dockerUp = true, report = (message) => co
         try {
             // A run that already listed the containers reuses their labels instead of spawning another `docker ps`.
             const traefikLabels = runningLabels
-                ? runningLabels.filter((labels) => labels.includes("traefik.enable=true")).join("\n")
+                ? runningLabels
+                    .filter((labels) => labels.split(",").includes("traefik.enable=true"))
+                    .join("\n")
                 : execFileSync(findOnPath("docker") ?? "docker", ["ps", "--filter", "label=traefik.enable=true", "--format", "{{.Labels}}"], { encoding: "utf-8", windowsHide: process.platform === "win32" });
             // Capture every Host(`...`) in a rule (multi-host rules included), avoid ReDoS with bounded classes
             const domainRegex = /Host\(`([a-zA-Z0-9_.-]{1,100})`\)/g;
