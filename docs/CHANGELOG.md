@@ -4,6 +4,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- Generated `spec.master` quotes `project.name` and `project.version` with the Starlark helper, and Starlark string literals escape control characters, so a version with `'`, `&`, `=` or a trailing backslash is no longer HTML-escaped, and a `discovery.paths` entry with a newline no longer splits the literal across lines (#827).
+
 - The `tool-loop` and `super-agent` starters now fence the question or goal they send to the model (`<user_question>`, `<user_goal>`) and tell it to treat that text and tool results as data, and the `tool-loop` agent sends the same instructions to an OpenAI-compatible server. Starter `package.json` files declare `engines.node`, and the generated Drizzle client logs a lost Postgres connection on one line.
 - `flisk resource --path` accepts project folders whose names start with two dots, such as `..foo/api`, while rejecting paths that leave the project (#806).
 - `flisk project` rejects `--config-file` on existing projects unless `--force` is set. Starter template clones reject `--check`, `--config-file`, and `--force` before writing files (#803).
