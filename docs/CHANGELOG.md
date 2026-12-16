@@ -48,6 +48,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - `discoverServiceManifestPaths` now shares the per-root discovery cache with `discoverResourcesWithProblems` and `clearDiscoveryResultCache`, so commands like `flisk config regenerate` and `flisk up --dry-run` walk the project tree once instead of multiple times (#878).
 - Host-port planning identifies a project's Docker containers by their Compose working directory, so projects with similar names cannot claim each other's ports (#817).
 - `flisk up` now falls back to its 15-minute readiness timeout when `FLISK_UP_READY_TIMEOUT_MS` is not a positive number of milliseconds. A value such as `15m` used to make the wait never end, and an empty value or `0` timed out on the first poll (#810).
+- `flisk networks` reads the running containers with one `docker ps` per run instead of one per service, and probes at most 8 URLs at once (#871).
 
 ## 1.4.85 (2026-12-12)
 
