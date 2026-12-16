@@ -72,10 +72,7 @@ describe("flisk completion bash lookups", () => {
     writeFileSync(scriptPath, script);
     execFileSync(
       "bash",
-      [
-        "-c",
-        `source "${scriptPath}"; COMP_WORDS=(flisk up ''); COMP_CWORD=2; _flisk_completions`,
-      ],
+      ["-c", `source "${scriptPath}"; COMP_WORDS=(flisk up ''); COMP_CWORD=2; _flisk_completions`],
       { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } },
     );
     const lines = readFileSync(events, "utf-8").trim().split("\n");
