@@ -1493,7 +1493,7 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
         // Prevent path traversal attacks
         const relativePathResult = relative(projectRoot, fullPath);
         // Thrown, not exited: runCommand prints and exits the same way, and --json reports it.
-        if (relativePathResult.startsWith("..") || isAbsolute(relativePathResult)) {
+        if (isRelativeOutside(relativePathResult)) {
             throw errorFactories.invalidPath(fullPath);
         }
         if (!isPathSafe(finalResourcePath)) {

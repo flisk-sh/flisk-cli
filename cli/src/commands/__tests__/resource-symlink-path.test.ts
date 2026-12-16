@@ -36,7 +36,11 @@ describe("resource --path through symlinks", () => {
   });
 
   it("rejects a --path whose symlinked ancestor points outside the project", async () => {
-    symlinkSync(outside, join(root, "services", "main", "lnk"), process.platform === "win32" ? "junction" : "dir");
+    symlinkSync(
+      outside,
+      join(root, "services", "main", "lnk"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
 
     const result = await runResource(
       ["esc", "--path", "services/main/lnk/esc", "--yes", "--json"],
@@ -50,7 +54,11 @@ describe("resource --path through symlinks", () => {
 
   it("rejects a --dockerfile whose symlinked ancestor points outside the project", async () => {
     mkdirSync(join(root, "services", "main", "esc"), { recursive: true });
-    symlinkSync(outside, join(root, "services", "main", "esc", "lnk"), process.platform === "win32" ? "junction" : "dir");
+    symlinkSync(
+      outside,
+      join(root, "services", "main", "esc", "lnk"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
 
     const result = await runResource(
       [
@@ -73,7 +81,11 @@ describe("resource --path through symlinks", () => {
   });
 
   it("rejects a prisma migrator whose symlinked folder points outside the project", async () => {
-    symlinkSync(outside, join(root, "services", "main", "esc-migrator"), process.platform === "win32" ? "junction" : "dir");
+    symlinkSync(
+      outside,
+      join(root, "services", "main", "esc-migrator"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
 
     const result = await runResource(
       [
@@ -98,7 +110,11 @@ describe("resource --path through symlinks", () => {
   it("still scaffolds through a symlink that stays inside the project", async () => {
     const target = join(root, "services", "main", "real");
     mkdirSync(target, { recursive: true });
-    symlinkSync(target, join(root, "services", "main", "lnk"), process.platform === "win32" ? "junction" : "dir");
+    symlinkSync(
+      target,
+      join(root, "services", "main", "lnk"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
 
     const result = await runResource(
       ["esc", "--path", "services/main/lnk/esc", "--yes", "--json"],
@@ -109,11 +125,23 @@ describe("resource --path through symlinks", () => {
     expect(existsSync(join(target, "esc", "service.json"))).toBe(true);
   });
 
+  it("still scaffolds a direct --path whose folder name starts with two dots", async () => {
+    // The direct path check must use the same component-aware test as the symlink check.
+    const result = await runResource(["api", "--path", "..assets/api", "--yes", "--json"], root);
+
+    expect(parseEnvelope(result.stdout).errors).toEqual([]);
+    expect(existsSync(join(root, "..assets", "api", "service.json"))).toBe(true);
+  });
+
   it("still scaffolds through a symlink to an in-project directory whose name starts with two dots", async () => {
     // `..assets` is an ordinary directory name, not a parent traversal, so it must not be refused.
     const target = join(root, "..assets");
     mkdirSync(target, { recursive: true });
-    symlinkSync(target, join(root, "services", "main", "lnk"), process.platform === "win32" ? "junction" : "dir");
+    symlinkSync(
+      target,
+      join(root, "services", "main", "lnk"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
 
     const result = await runResource(
       ["esc", "--path", "services/main/lnk/esc", "--yes", "--json"],
