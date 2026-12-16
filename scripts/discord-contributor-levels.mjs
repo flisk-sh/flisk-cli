@@ -173,7 +173,7 @@ export async function syncLevels({ discord, github, log = console.log }) {
       if (result) searched++;
     } catch (error) {
       failed++;
-      log(`::warning::Levels for seat ${entry.n} failed: ${error.message}`);
+      log(`::warning::Levels for seat ${entry.n} failed: ${String(error.message).replaceAll(/[\r\n]+/g, " ")}`);
     }
   }
   if (unseen.length > 0) {
