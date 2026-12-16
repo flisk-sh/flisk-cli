@@ -4,6 +4,7 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- The `tool-loop` and `super-agent` starters now fence the question or goal they send to the model (`<user_question>`, `<user_goal>`) and tell it to treat that text and tool results as data, and the `tool-loop` agent sends the same instructions to an OpenAI-compatible server. Starter `package.json` files declare `engines.node`, and the generated Drizzle client logs a lost Postgres connection on one line.
 - `flisk resource --path` accepts project folders whose names start with two dots, such as `..foo/api`, while rejecting paths that leave the project (#806).
 - `flisk project` rejects `--config-file` on existing projects unless `--force` is set. Starter template clones reject `--check`, `--config-file`, and `--force` before writing files (#803).
 - `flisk import` now reads the importer's section headers and inline mapping keys in its coverage summary without backtracking regexes, which clears the GEL `sonar-patterns` findings (typescript:S5852) that failed the GEL run on `main`. The summary itself is unchanged.
