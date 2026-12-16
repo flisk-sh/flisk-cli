@@ -112,7 +112,9 @@ function readJson(file, what) {
   try {
     return JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
-    console.error(`coverage-ratchet: cannot read ${what} at ${file}: ${String(error.message).replaceAll(/[\r\n]+/g, " ")}`);
+    console.error(
+      `coverage-ratchet: cannot read ${what} at ${file}: ${String(error.message).replaceAll(/[\r\n]+/g, " ")}`,
+    );
     process.exit(2);
   }
 }
