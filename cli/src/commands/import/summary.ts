@@ -94,8 +94,8 @@ function categoryOf(text: string): CoverageCategory | null {
 const SERVICE_HEADER = /^ {2}(\S+)\s+\((?:service|job)\b/;
 const NOTE_LINE = /^\s+note:\s+(\S.*)$/;
 const REJECTED_LINE = /^ {2}not written: (.*?): (.*)$/;
-const SKIPPED_HEADER = /^Skipped \/ not fully imported:\s*$/;
-const SCAN_NOTES_HEADER = /^Scan notes:\s*$/;
+const SKIPPED_HEADER = "Skipped / not fully imported:";
+const SCAN_NOTES_HEADER = "Scan notes:";
 // A skip line is "<indent><name> [<tag>]: <text>". The indented head and the tag are matched
 // separately and the tag from the right: a ".*" between overlapping sets is what made the old
 // single expression super-linear (typescript:S8786).
@@ -130,11 +130,11 @@ export function importCoverage(importerStdout: string): ImportCoverage {
       service = header[1];
       continue;
     }
-    if (SKIPPED_HEADER.test(line)) {
+    if (line.trimEnd() === SKIPPED_HEADER) {
       inSkips = true;
       continue;
     }
-    if (SCAN_NOTES_HEADER.test(line)) {
+    if (line.trimEnd() === SCAN_NOTES_HEADER) {
       inSkips = false;
       continue;
     }
@@ -821,10 +821,8 @@ function flowEntries(body: string): { key: string; value: string }[] {
         ) {
           continue;
         }
-        const rawKey = entry
-          .slice(0, i)
-          .trim()
-          .replace(/^\?\s+/, "");
+        const keyText = entry.slice(0, i).trim();
+        const rawKey = /^\?\s/.test(keyText) ? keyText.slice(1).trimStart() : keyText;
         const key = unquoteYamlValue(rawKey);
         if (key) entries.push({ key, value: entry.slice(i + 1).trim() });
         break;
