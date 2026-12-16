@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +27,7 @@ import { FliskError } from "../../../utils/errors.js";
 import {
   dryRunResult,
   installServices,
+  installSpawn,
   renderStep,
   resolveStartIntent,
   runPlanSteps,
@@ -288,6 +289,71 @@ describe("installServices", () => {
     }
   });
 
+  // The stub npm is a shebang script, which Windows cannot start.
+  it.skipIf(process.platform === "win32")(
+    "runs npm installs one after another, because they share the root workspace",
+    async () => {
+      const bin = join(dir, "bin");
+      for (const folder of ["bin", "web", "api"]) mkdirSync(join(dir, folder), { recursive: true });
+      // Fails when another npm is still inside the shared lock folder.
+      writeFileSync(
+        join(bin, "npm"),
+        [
+          `#!${process.execPath}`,
+          'const { mkdirSync, rmdirSync } = require("node:fs");',
+          "mkdirSync('../npm.lock');",
+          "setTimeout(() => rmdirSync('../npm.lock'), 300);",
+          "",
+        ].join("\n"),
+      );
+      chmodSync(join(bin, "npm"), 0o755);
+      vi.stubEnv("PATH", bin);
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        await expect(
+          installServices(dir, localApp, [
+            { dir: "web", install: "npm install", run: "npm run dev" },
+            { dir: "api", install: "npm install", run: "npm run dev" },
+          ]),
+        ).resolves.toBeUndefined();
+      } finally {
+        vi.unstubAllEnvs();
+        log.mockRestore();
+      }
+    },
+  );
+
+  it("says which installs are still running while a slow one is silent", async () => {
+    mkdirSync(join(dir, "web"), { recursive: true });
+    const script = join(dir, "wait.mjs");
+    writeFileSync(
+      script,
+      [
+        'import { existsSync } from "node:fs";',
+        "while (!existsSync('../go')) await new Promise((resolve) => setTimeout(resolve, 20));",
+        "",
+      ].join("\n"),
+    );
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const install = installServices(dir, localApp, [
+        { dir: "web", install: `"${process.execPath}" "${script}"`, run: "npm run dev" },
+      ]);
+      vi.advanceTimersByTime(20_000);
+      const printed = () => log.mock.calls.map((call) => String(call[0]));
+      expect(printed()).toContainEqual(expect.stringContaining("still installing web (20s)"));
+      writeFileSync(join(dir, "go"), "");
+      await install;
+      const lines = printed().length;
+      vi.advanceTimersByTime(60_000);
+      expect(printed()).toHaveLength(lines);
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
+  });
+
   it("the Docker route installs through the shared installer and reports the failures", async () => {
     const dockerApp: CreateAnswers = { ...localApp, runtime: "docker" };
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -311,6 +377,51 @@ describe("installServices", () => {
       write.mockRestore();
       log.mockRestore();
     }
+  });
+});
+
+describe("installSpawn on Windows", () => {
+  const platform = process.platform;
+  beforeEach(() => Object.defineProperty(process, "platform", { value: "win32" }));
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: platform });
+    vi.unstubAllEnvs();
+  });
+
+  /** A Node.js folder as the Windows installer leaves it, under a path with spaces. */
+  function nodeFolder(): string {
+    const folder = join(dir, "Program Files", "nodejs");
+    mkdirSync(folder, { recursive: true });
+    for (const file of ["node.exe", "npm", "npm.cmd", "npm.ps1"]) {
+      writeFileSync(join(folder, file), "");
+    }
+    vi.stubEnv("PATH", folder);
+    return folder;
+  }
+
+  it("runs npm.cmd through cmd.exe, not the npm shell script beside it", () => {
+    const folder = nodeFolder();
+    expect(installSpawn("npm", ["install"])).toEqual({
+      exe: "cmd.exe",
+      args: ["/d", "/s", "/c", `""${join(folder, "npm.cmd")}" install"`],
+      verbatim: true,
+    });
+  });
+
+  it("starts a quoted absolute node.exe directly, keeping its arguments apart", () => {
+    const node = join(nodeFolder(), "node.exe");
+    vi.stubEnv("PATH", "");
+    const [program, ...args] = splitCommand(`"${node}" "a b.mjs" x`);
+    expect(installSpawn(program as string, args)).toEqual({
+      exe: node,
+      args: ["a b.mjs", "x"],
+      verbatim: false,
+    });
+  });
+
+  it("spawns the full path of a native program found on PATH", () => {
+    const folder = nodeFolder();
+    expect(installSpawn("node", ["-v"]).exe).toBe(join(folder, "node.exe"));
   });
 });
 
