@@ -498,7 +498,11 @@ describe("findFliskInstalls", () => {
     writeFileSync(join(dir, "flisk"), "#!/bin/sh\necho 2.0.0\n");
     writeFileSync(join(dir, "flisk.cmd"), "@echo off\r\necho 2.0.0\r\n");
     // The .exe is not executable on every platform, so inject its version (1.0.0, not the npm package's 2.0.0).
-    const versions: Record<string, string> = { "flisk.exe": "1.0.0", flisk: "2.0.0", "flisk.cmd": "2.0.0" };
+    const versions: Record<string, string> = {
+      "flisk.exe": "1.0.0",
+      flisk: "2.0.0",
+      "flisk.cmd": "2.0.0",
+    };
     const installs = await findFliskInstalls(
       [join(dir, "flisk.exe"), join(dir, "flisk.cmd"), join(dir, "flisk")],
       async (p) => versions[basename(p)] ?? null,
