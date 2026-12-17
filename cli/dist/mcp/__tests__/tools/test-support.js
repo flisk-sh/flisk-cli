@@ -8,16 +8,24 @@ import { join } from "node:path";
 import { afterAll, beforeAll, vi } from "vitest";
 import { getRegisteredCommands } from "../../../commands/registry.js";
 import { createFliskTools } from "../../tools.js";
-const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
+const { spawnMock, spawnSyncMock } = vi.hoisted(() => ({
+    spawnMock: vi.fn(),
+    spawnSyncMock: vi.fn(),
+}));
 vi.mock("node:child_process", async (importOriginal) => ({
     ...(await importOriginal()),
     spawn: spawnMock,
+    spawnSync: spawnSyncMock,
 }));
 export function getSpawnMock() {
     return spawnMock;
 }
+export function getSpawnSyncMock() {
+    return spawnSyncMock;
+}
 export function resetSpawnMock() {
     spawnMock.mockReset();
+    spawnSyncMock.mockReset();
 }
 export function createProjectFixture() {
     let projectDir = "";

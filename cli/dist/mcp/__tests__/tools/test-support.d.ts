@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { type Mock } from "vitest";
 import { createFliskTools, type FliskRun, type UpDeps } from "../../tools.js";
 export declare function getSpawnMock(): Mock;
+export declare function getSpawnSyncMock(): Mock;
 export declare function resetSpawnMock(): void;
 export declare function createProjectFixture(): {
     readonly projectDir: string;

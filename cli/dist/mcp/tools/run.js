@@ -24,18 +24,27 @@ export const runFliskCli = (args, options = {}) => new Promise((resolve, reject)
     });
     let killTimer;
     let isSettled = false;
+    let timedOut = false;
     const settle = (exitCode) => {
         if (isSettled)
             return;
         isSettled = true;
         clearTimeout(timer);
         clearTimeout(killTimer);
-        resolve({ exitCode, stdout, stderr });
+        // A timed-out call reports no exit code even if the direct child exited cleanly on SIGTERM.
+        resolve({ exitCode: timedOut ? null : exitCode, stdout, stderr });
     };
-    // On timeout, ask for SIGTERM, then SIGKILL if the child ignores it, and settle the call either way so a stuck
-    // command cannot hang the MCP request.
+    // On timeout, ask for SIGTERM, then SIGKILL if anything in the process group ignores it, and settle the call either
+    // way so a stuck command cannot hang the MCP request. The direct child closing does not cancel the escalation: a
+    // grandchild with its own stdio can outlive it.
     const timer = setTimeout(() => {
-        killTree(child, "SIGTERM");
+        timedOut = true;
+        // Windows force-ends the whole tree at once, so there is nothing to escalate. A second taskkill after the grace
+        // period could hit a PID that Windows has since reused.
+        if (killTree(child, "SIGTERM")) {
+            settle(null);
+            return;
+        }
         killTimer = setTimeout(() => {
             killTree(child, "SIGKILL");
             settle(null);
@@ -46,22 +55,30 @@ export const runFliskCli = (args, options = {}) => new Promise((resolve, reject)
         clearTimeout(killTimer);
         reject(error);
     });
-    child.once("close", (exitCode) => settle(exitCode));
+    child.once("close", (exitCode) => {
+        if (!timedOut)
+            settle(exitCode);
+    });
 });
 /** Time a timed-out command gets to exit after SIGTERM before it is sent SIGKILL. */
 const KILL_GRACE_MS = 5_000;
 /**
  * Signals the child's whole process tree. On POSIX the child was spawned detached, so its group id is its pid and
  * `kill(-pid)` reaches its grandchildren. On Windows `taskkill /T /F` is the only way to reach them, and it always forces.
+ * Returns true when the kill is final (Windows), so the caller settles now instead of escalating later.
  */
 function killTree(child, signal) {
     if (child.pid === undefined) {
         child.kill(signal);
-        return;
+        return false;
     }
     if (process.platform === "win32") {
-        spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
-        return;
+        const result = spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], {
+            stdio: "ignore",
+        });
+        if (result.status !== 0)
+            child.kill(signal); // taskkill failed; at least end the direct child.
+        return true;
     }
     try {
         process.kill(-child.pid, signal);
@@ -69,6 +86,7 @@ function killTree(child, signal) {
     catch {
         child.kill(signal); // The group is already gone; the child itself may still be alive.
     }
+    return false;
 }
 function parseObject(text) {
     try {

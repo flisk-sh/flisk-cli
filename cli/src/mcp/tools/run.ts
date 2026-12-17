@@ -52,7 +52,12 @@ export const runFliskCli: RunFlisk = (args, options = {}) =>
     // grandchild with its own stdio can outlive it.
     const timer = setTimeout(() => {
       timedOut = true;
-      killTree(child, "SIGTERM");
+      // Windows force-ends the whole tree at once, so there is nothing to escalate. A second taskkill after the grace
+      // period could hit a PID that Windows has since reused.
+      if (killTree(child, "SIGTERM")) {
+        settle(null);
+        return;
+      }
       killTimer = setTimeout(() => {
         killTree(child, "SIGKILL");
         settle(null);
@@ -74,21 +79,26 @@ const KILL_GRACE_MS = 5_000;
 /**
  * Signals the child's whole process tree. On POSIX the child was spawned detached, so its group id is its pid and
  * `kill(-pid)` reaches its grandchildren. On Windows `taskkill /T /F` is the only way to reach them, and it always forces.
+ * Returns true when the kill is final (Windows), so the caller settles now instead of escalating later.
  */
-function killTree(child: ChildProcess, signal: NodeJS.Signals): void {
+function killTree(child: ChildProcess, signal: NodeJS.Signals): boolean {
   if (child.pid === undefined) {
     child.kill(signal);
-    return;
+    return false;
   }
   if (process.platform === "win32") {
-    spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
-    return;
+    const result = spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], {
+      stdio: "ignore",
+    });
+    if (result.status !== 0) child.kill(signal); // taskkill failed; at least end the direct child.
+    return true;
   }
   try {
     process.kill(-child.pid, signal);
   } catch {
     child.kill(signal); // The group is already gone; the child itself may still be alive.
   }
+  return false;
 }
 
 type Envelope = {

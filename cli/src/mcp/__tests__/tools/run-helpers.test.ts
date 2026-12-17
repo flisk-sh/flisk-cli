@@ -74,6 +74,7 @@ describe("runFliskCli", () => {
         await vi.advanceTimersByTimeAsync(5000);
         await expect(pending).resolves.toEqual({ exitCode: null, stdout: "", stderr: "" });
         if (process.platform === "win32") {
+          expect(spawnSyncMock).toHaveBeenCalledTimes(1);
           expect(spawnSyncMock).toHaveBeenCalledWith(
             "taskkill",
             ["/T", "/F", "/PID", "123"],
@@ -89,6 +90,33 @@ describe("runFliskCli", () => {
         killSpy.mockRestore();
       }
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("settles a Windows timeout after one forced taskkill and never escalates later", async () => {
+    vi.useFakeTimers();
+    const realPlatform = Object.getOwnPropertyDescriptor(process, "platform");
+    try {
+      const child = fakeChild();
+      spawnMock.mockReturnValue(child);
+      spawnSyncMock.mockReturnValue({ status: 0 });
+      // Simulate Windows: the tree kill path is selected by process.platform at call time.
+      Object.defineProperty(process, "platform", { value: "win32" });
+      const pending = runFliskCli(["down"], { timeoutMs: 1000 });
+      await vi.advanceTimersByTimeAsync(1000);
+      // Advance past the grace period: a delayed second taskkill would reuse a PID that may now belong to another process.
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(pending).resolves.toEqual({ exitCode: null, stdout: "", stderr: "" });
+      expect(spawnSyncMock).toHaveBeenCalledTimes(1);
+      expect(spawnSyncMock).toHaveBeenCalledWith(
+        "taskkill",
+        ["/T", "/F", "/PID", "123"],
+        expect.anything(),
+      );
+      expect(child.kill).not.toHaveBeenCalled();
+    } finally {
+      if (realPlatform) Object.defineProperty(process, "platform", realPlatform);
       vi.useRealTimers();
     }
   });
