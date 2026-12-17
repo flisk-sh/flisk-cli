@@ -11,7 +11,7 @@ import { createDoctorProbeEnvironment, } from "../../utils/doctor-probe-cache.js
 import { createDoctorProgress } from "../../utils/doctor-progress.js";
 import { printFixActions, renderDoctorOutput } from "../../utils/doctor-render.js";
 import { collectDoctorChecks, createDoctorReport, createDoctorUsageReport, getDoctorExitCode, summarizeDoctorFix, } from "../../utils/doctor-report.js";
-import { doctorCheckName, getDoctorOutcomeMessage, orderDoctorResults, runChecks, } from "../../utils/doctor-runner.js";
+import { countDoctorWarnings, doctorCheckName, doctorVerdictLine, orderDoctorResults, runChecks, } from "../../utils/doctor-runner.js";
 import { execAsync } from "../../utils/exec-async.js";
 import { cacheExecAsync, createAsyncCommandCache, createHostCommandCache, } from "../../utils/host-command-cache.js";
 import { getHostPortPlan, resolveRuntimeIngressPort } from "../../utils/host-port-config.js";
@@ -344,8 +344,7 @@ export async function runDoctor(options) {
         if (!options.json)
             printFixActions(fixActions, options.dryRun, failedCount);
     }
-    const outcome = getDoctorOutcomeMessage(inProject, allPassed);
-    console.log(`${allPassed ? chalk.green(chalk.bold("✓")) : chalk.red(chalk.bold("✗"))} ${outcome}`);
+    console.log(doctorVerdictLine(inProject, allPassed, countDoctorWarnings(results)));
     if (exitCode !== 0)
         process.exit(exitCode);
 }

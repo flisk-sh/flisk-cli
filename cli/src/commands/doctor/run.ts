@@ -36,9 +36,10 @@ import {
   summarizeDoctorFix,
 } from "../../utils/doctor-report.js";
 import {
+  countDoctorWarnings,
   type DoctorCheckFn,
   doctorCheckName,
-  getDoctorOutcomeMessage,
+  doctorVerdictLine,
   orderDoctorResults,
   runChecks,
 } from "../../utils/doctor-runner.js";
@@ -455,9 +456,6 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
     ).length;
     if (!options.json) printFixActions(fixActions, options.dryRun as boolean, failedCount);
   }
-  const outcome = getDoctorOutcomeMessage(inProject, allPassed);
-  console.log(
-    `${allPassed ? chalk.green(chalk.bold("✓")) : chalk.red(chalk.bold("✗"))} ${outcome}`,
-  );
+  console.log(doctorVerdictLine(inProject, allPassed, countDoctorWarnings(results)));
   if (exitCode !== 0) process.exit(exitCode);
 }
