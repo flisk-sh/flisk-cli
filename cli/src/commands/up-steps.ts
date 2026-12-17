@@ -164,6 +164,7 @@ import {
   runSmokePlans,
   safeSmokeDeps,
 } from "../utils/smoke.js";
+import { removeStaleProjectImages } from "../utils/stale-projects.js";
 import { explainFailures, machineProblemFixes, withLoggedReasons } from "../utils/startup-fixes.js";
 import { buildStartupReport, isStartupStalled } from "../utils/startup-report.js";
 import { formatFailureDetail, formatStartupReport } from "../utils/startup-report-format.js";
@@ -1738,6 +1739,13 @@ async function upDockerMaintenance(run: UpRun): Promise<void> {
       chalk.gray(
         `Removed ${tilt.removed.length} superseded tilt-* image(s) (up to ${(tilt.removedBytes / 1e9).toFixed(1)} GB).`,
       ),
+    );
+  }
+  // A deleted project folder leaves its images behind: nothing else runs `flisk down` for it.
+  const orphaned = removeStaleProjectImages();
+  if (orphaned.length > 0 && !run.options.quiet) {
+    console.log(
+      chalk.gray(`Removed ${orphaned.length} image(s) of projects whose folders are gone.`),
     );
   }
   const cache = await enforceBuildCacheCeiling();
