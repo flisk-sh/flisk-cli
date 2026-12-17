@@ -877,7 +877,11 @@ export const TUIApp: React.FC<{ animated?: boolean }> = ({ animated = true }) =>
 
       {showHelp && (
         <Box paddingX={1} flexGrow={1} alignItems="center" justifyContent="center">
-          <HelpPanel activeTab={activeTab} onClose={() => setShowHelp(false)} />
+          <HelpPanel
+            activeTab={activeTab}
+            onClose={() => setShowHelp(false)}
+            maxWidth={Math.max(1, terminalWidth - 2)}
+          />
         </Box>
       )}
 
