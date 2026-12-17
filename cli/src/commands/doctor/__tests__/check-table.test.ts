@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { execSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -36,7 +36,8 @@ let root: string;
 let originalCwd: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "flisk-doctor-check-table-"));
+  // Resolved: chdir makes cwd the real path, and macOS's temp folder is a symlink.
+  root = realpathSync(mkdtempSync(join(tmpdir(), "flisk-doctor-check-table-")));
   originalCwd = process.cwd();
 });
 
