@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import type { execSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,7 +50,8 @@ let root: string;
 let originalCwd: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "flisk-source-scan-regression-"));
+  // Resolved: chdir makes cwd the real path, and macOS's temp folder is a symlink.
+  root = realpathSync(mkdtempSync(join(tmpdir(), "flisk-source-scan-regression-")));
   originalCwd = process.cwd();
   observed.watchedReads.clear();
   observed.watchedListings.clear();
