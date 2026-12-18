@@ -176,7 +176,8 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     const reportAllHealthy = (stopped = []) => {
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({
-                services,
+                // Nothing failed, so no service is reported, even when --service named one.
+                services: [],
                 tail,
                 since: options.since ?? null,
                 run: options.run ?? null,
@@ -324,7 +325,8 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             const lines = grep ? filterLogContent(redacted, grep, context) : redacted;
             if (options.json) {
                 console.log(JSON.stringify(redactValue(createMachineEnvelope({
-                    services,
+                    // With --unhealthy, the services reported are the failing ones, as in the text output and status.
+                    services: unhealthy === undefined ? services : selected,
                     tail,
                     since: options.since ?? null,
                     run: options.run ?? null,
@@ -476,7 +478,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             return;
         }
         console.log(JSON.stringify(redactValue(createMachineEnvelope({
-            services,
+            services: unhealthy === undefined ? services : selectedServices,
             tail,
             since: options.since ?? null,
             run: null,

@@ -604,6 +604,17 @@ describe("flisk logs --unhealthy", () => {
     expect(tilt.runTilt).toHaveBeenCalledTimes(1);
   });
 
+  it("reports no failing service in JSON when the named --service is healthy", async () => {
+    tilt.runTilt
+      .mockResolvedValueOnce(resources("api", "db"))
+      .mockResolvedValueOnce(states(["api", "ok", "ok"], ["db", "error", "none"]));
+    const { envelope, code } = await run("--unhealthy", "--service", "api");
+    expect(code).toBeNull();
+    expect(envelope.data).toMatchObject({ services: [], lines: [], unhealthy: [] });
+    expect(tilt.runTilt).toHaveBeenCalledTimes(2);
+    logsCommand.setOptionValue("service", undefined);
+  });
+
   it("prints a plain sentence in human mode when everything is healthy", async () => {
     tilt.runTilt.mockResolvedValueOnce(states(["api", "ok", "ok"]));
     logsCommand.setOptionValue("json", false);
