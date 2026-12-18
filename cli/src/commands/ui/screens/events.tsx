@@ -121,7 +121,11 @@ const EventsScreen: React.FC<TuiScreenProps> = ({
                         ? theme.ascii
                           ? "[>] RUN  "
                           : "▶ RUN  "
-                        : theme.ascii
+                        : event.kind === "status"
+                          ? theme.ascii
+                            ? "[i] INFO "
+                            : "ℹ INFO "
+                          : theme.ascii
                           ? "[+] OK   "
                           : "✓ OK   ";
                 return (
@@ -134,7 +138,9 @@ const EventsScreen: React.FC<TuiScreenProps> = ({
                             ? theme.warning
                             : event.kind === "running"
                               ? theme.info
-                              : theme.success
+                              : event.kind === "status"
+                                ? theme.muted
+                                : theme.success
                       }
                     >
                       {eventBadge}

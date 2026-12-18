@@ -4,6 +4,7 @@ import { render, renderToString } from "ink";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createTUITheme, TUIThemeContext } from "../../../../components/ui-theme.js";
+import { eventsScreen } from "../events.js";
 import { ttyStreams } from "../../../../test-support/index.js";
 import type {
   DiscoveredResource,
@@ -147,6 +148,16 @@ describe("TUI screen registry", () => {
 });
 
 describe("screen bodies", () => {
+  it("renders status events with an informational badge", () => {
+    const output = renderScreen(eventsScreen, {
+      eventSnapshot: {
+        ...snapshot,
+        events: [{ ...snapshot.events[0], kind: "status", title: "Ready state unknown" }],
+      },
+    });
+    expect(output).toContain("[i] INFO");
+  });
+
   it.each<{
     name: string;
     tab: TabId;
