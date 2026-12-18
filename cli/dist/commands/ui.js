@@ -290,6 +290,8 @@ export const TUIApp = ({ animated = true }) => {
             });
         }
         if (activeTab === "config") {
+            if (selectedServiceData)
+                return [];
             return filteredServices.map((s) => {
                 const stackPrefix = s.stack && s.stack !== "unknown" ? `${s.stack}/` : "";
                 const stackLabel = s.stack ? ` [${s.stack}]` : "";
@@ -353,8 +355,10 @@ export const TUIApp = ({ animated = true }) => {
             }
         }
         else if (activeTab === "config") {
-            setSelectedService(item.value);
-            statusMessage.show(`Viewing config for: ${item.value}`, 2000);
+            if (!hasSelectedService) {
+                setSelectedService(item.value);
+                statusMessage.show(`Viewing config for: ${item.value}`, 2000);
+            }
         }
     }, [activeTab, hasSelectedStack, hasSelectedService, statusMessage]);
     const resolveCurrentResource = useCallback(() => {

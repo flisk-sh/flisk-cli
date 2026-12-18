@@ -1013,6 +1013,14 @@ it("steps back out of drilled-in config before clearing search and hides search 
 
     // Opening config detail and typing a non-matching search does not show search match errors over the JSON viewer.
     await sendAndCapture("\r");
+    // Navigation and Enter/Space on the config detail view must not switch to a hidden service.
+    await sendAndCapture("j");
+    const afterDetailEnter = await sendAndCapture("\r");
+    expect(afterDetailEnter).not.toContain("Viewing config for: worker");
+    expect(afterDetailEnter).not.toContain("/tmp/test/core/worker/service.json");
+    const afterDetailSpace = await sendAndCapture(" ");
+    expect(afterDetailSpace).not.toContain("Viewing config for: worker");
+    expect(afterDetailSpace).not.toContain("/tmp/test/core/worker/service.json");
     await sendAndCapture("/");
     await sendAndCapture("z");
     await sendAndCapture("z");
