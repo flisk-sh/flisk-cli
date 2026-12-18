@@ -48,12 +48,18 @@ const PLACEHOLDER_PATTERNS = [
     /^sample[-_]?(token|key|secret)?$/i,
     /^(change|replace)[-_]me(.*)$/i,
     /^insert[-_]key(.*)$/i,
-    /^<[^>]+>$/,
-    /^\[[^\]]+\]$/,
-    /^\{[^}]+\}$/,
+    /^<[^>]{1,512}>$/,
+    /^\[[^\]]{1,512}\]$/,
+    /^\{[^}]{1,512}\}$/,
     /^xxx+$/i,
     /^\.\.\.+$/,
 ];
+/**
+ * Longest value prefix inspected by the placeholder and text heuristics.
+ * A credential is short, so a pasted blob (minified JSON, certificate, 1 MB key)
+ * is only scanned through this prefix, keeping the cost per value bounded.
+ */
+const MAX_SCANNED_VALUE_LENGTH = 512;
 /**
  * High-confidence provider secret patterns.
  * Evaluated before generic text heuristics (such as kebab-case words).
@@ -177,39 +183,42 @@ export function isSecretLookingValue(rawValue, varName) {
             return false;
     }
     // 5. Placeholders & example tokens (sk_test_x, <YOUR_KEY>, replace_me, dummy, etc.)
+    // Only a bounded prefix is inspected: a credential is short, and running the
+    // placeholder/heuristic regexes over a huge pasted value was quadratic in its length.
+    const scanned = value.length > MAX_SCANNED_VALUE_LENGTH ? value.slice(0, MAX_SCANNED_VALUE_LENGTH) : value;
     for (const pattern of PLACEHOLDER_PATTERNS) {
-        if (pattern.test(value))
+        if (pattern.test(scanned))
             return false;
     }
-    if (/\b(placeholder|replace_me|change_me|your_key|my_key|fake_key|dummy_key|sample_key)\b/i.test(value)) {
+    if (/\b(placeholder|replace_me|change_me|your_key|my_key|fake_key|dummy_key|sample_key)\b/i.test(scanned)) {
         return false;
     }
     // 6. File paths
-    if (value.startsWith("/") ||
-        value.startsWith("./") ||
-        value.startsWith("../") ||
-        value.startsWith("~/") ||
-        /^[a-zA-Z]:\\/.test(value)) {
+    if (scanned.startsWith("/") ||
+        scanned.startsWith("./") ||
+        scanned.startsWith("../") ||
+        scanned.startsWith("~/") ||
+        /^[a-zA-Z]:\\/.test(scanned)) {
         return false;
     }
     // 7. URLs without credentials are safe public config (a URL with user:pass@ or a credential-named
     // query/fragment parameter, such as access_token=, falls through to the sensitive-name check)
-    if (/^https?:\/\/[^\s]+$/i.test(value) &&
-        !/^https?:\/\/[^\s/?#]*@/i.test(value) &&
-        !urlCarriesCredentialParam(value)) {
+    if (/^https?:\/\/[^\s]+$/i.test(scanned) &&
+        !/^https?:\/\/[^\s/?#]*@/i.test(scanned) &&
+        !urlCarriesCredentialParam(scanned)) {
         return false;
     }
     // 8. Standard UUIDs are safe identifiers
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(scanned)) {
         return false;
     }
     // 9. Ordinary kebab-case configuration strings (e.g. my-ordinary-public-configuration-value-2026).
     // Every segment must be all letters or all digits; mixed segments (xk9-7f3a-...) stay token-shaped.
-    if (/^(?:[a-z]+|[0-9]+)(?:-(?:[a-z]+|[0-9]+))+$/i.test(value)) {
+    if (/^(?:[a-z]+|[0-9]+)(?:-(?:[a-z]+|[0-9]+))+$/i.test(scanned)) {
         return false;
     }
     // 10. Common build IDs and version numbers (e.g. build-20261029-abc, v1.4.13)
-    if (/^(v?[0-9]+\.[0-9]+(\.[0-9]+)?(-[a-z0-9.]+)?|build-[0-9a-z.-]+|rel-[0-9a-z.-]+)$/i.test(value)) {
+    if (/^(v?[0-9]+\.[0-9]+(\.[0-9]+)?(-[a-z0-9.]+)?|build-[0-9a-z.-]+|rel-[0-9a-z.-]+)$/i.test(scanned)) {
         return false;
     }
     // 11. If variable name indicates build/commit/version/hash, allow hex/hash values
@@ -219,7 +228,9 @@ export function isSecretLookingValue(rawValue, varName) {
     // 12. Sensitive variable name with a token-shaped value: 12+ characters with no whitespace.
     // Prose (e.g. "Enter your password to continue") is not flagged.
     if (varName && SENSITIVE_VAR_NAME_PATTERN.test(varName)) {
-        if (value.length >= 12 && !/\s/.test(value) && !BUILD_IDENTIFIER_VAR_PATTERN.test(varName)) {
+        if (scanned.length >= 12 &&
+            !/\s/.test(scanned) &&
+            !BUILD_IDENTIFIER_VAR_PATTERN.test(varName)) {
             return true;
         }
     }
