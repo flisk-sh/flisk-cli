@@ -9,10 +9,13 @@ import { createHash } from "node:crypto";
 import {
   accessSync,
   chmodSync,
+  closeSync,
   constants,
   createWriteStream,
   existsSync,
   mkdirSync,
+  openSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -74,10 +77,29 @@ export function managedUpgradeMessage(installInfo: InstallInfo): string | null {
 export function isStandaloneBinary(fliskPath: string): boolean {
   if (isWindows() && fliskPath.toLowerCase().endsWith(".exe")) return true;
   try {
-    const fileInfo = execFileSync("file", ["-b", fliskPath], { encoding: "utf-8" });
-    return /Mach-O|ELF/.test(fileInfo);
+    // Read the first eight bytes instead of spawning `file`, which is missing on Windows and
+    // costs a process per PATH candidate.
+    const header = Buffer.alloc(8);
+    const fd = openSync(fliskPath, "r");
+    let bytesRead: number;
+    try {
+      bytesRead = readSync(fd, header, 0, 8, 0);
+    } finally {
+      closeSync(fd);
+    }
+    if (bytesRead < 4) return false;
+    const magic = header.subarray(0, 4).toString("hex");
+    // ELF, and Mach-O thin in both endiannesses at 32 and 64 bits.
+    if (["7f454c46", "feedface", "feedfacf", "cefaedfe", "cffaedfe"].includes(magic)) return true;
+    // PE (Windows executables) start with "MZ".
+    if (header.subarray(0, 2).toString("latin1") === "MZ") return true;
+    // 0xcafebabe is both the Mach-O fat/universal magic and the Java class magic. A fat header
+    // stores a small architecture count in the next word; a class file stores its version there,
+    // and the major version is at least 45.
+    if (magic === "cafebabe") return bytesRead === 8 && header.readUInt32BE(4) < 45;
+    return false;
   } catch (err: unknown) {
-    logVerbose("Binary detection (file command) error", err);
+    logVerbose("Binary detection (magic number read) error", err);
     return false;
   }
 }
@@ -197,7 +219,18 @@ export function detectInstallationForPath(fliskPath: string): InstallInfo {
 
 /** @internal Exported for unit tests only; not part of the package API. */
 export function detectAllInstallations(): InstallInfo[] {
-  const candidates = findAllOnPath(executableName()).map(detectInstallationForPath);
+  // Collapse PATH aliases that resolve to the same file before classifying, so each binary is read once.
+  const seenRealPaths = new Set<string>();
+  const pathCandidates = findAllOnPath(executableName()).filter((candidate) => {
+    let key = candidate;
+    try {
+      key = realpathSync(candidate);
+    } catch {}
+    if (seenRealPaths.has(key)) return false;
+    seenRealPaths.add(key);
+    return true;
+  });
+  const candidates = pathCandidates.map(detectInstallationForPath);
   const current = detectInstallation();
   if (current.method !== "unknown") candidates.unshift(current);
   const unique = new Map<string, InstallInfo>();
