@@ -11,7 +11,8 @@ name: 🐍 RATTLE | Toolchain | Bootstrap and publish
 #   2. stage-0 … stage-5: the bootstrap, one stage a job (rattle-toolchain-stage.yml), so each fits a hosted runner.
 #   3. package:  packs the toolchain (scripts/rattle/package.sh) and checks it by building and calling the backend that
 #                Flisk scaffolds (scripts/rattle/smoke.sh).
-#   4. publish:  uploads the archive as a release, never marked latest, and opens a pull request that pins it.
+#   4. publish:  uploads the archive as a release, never marked latest, and opens a pull request that pins it, set to merge
+#                itself once the required checks pass.
 # A pull request builds and checks only.
 on:
   schedule:
@@ -232,8 +233,10 @@ jobs:
             exit 0
           fi
           title="chore(rattle): pin $TAG"
-          if gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number' | grep -q .; then
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
             echo "the pin pull request for $TAG is already open"
+            gh pr merge "$open" --repo "$GITHUB_REPOSITORY" --auto --merge
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -248,6 +251,8 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
             --title "$title" \
             --body "Pins [$TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG) (anthropics/rattle@$COMMIT, sha256 \`$sha\`) in \`rattle_toolchain.star\`, so \`--language rattle\` images build with it. The package job built the backend Flisk scaffolds with it and called its routes. Opened by rattle-toolchain.yml."
+          # GitHub merges it once the required checks pass, so nobody has to.
+          gh pr merge "$branch" --repo "$GITHUB_REPOSITORY" --auto --merge
 
   report:
     name: Report the toolchain build's outcome
