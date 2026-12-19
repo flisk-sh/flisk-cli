@@ -5,7 +5,8 @@
 // node scripts/rattle/pin-toolchain.mjs COMMIT URL SHA256
 //
 // Rewrites runtime/engine/.../rattle_toolchain.star to pin the Rattle toolchain archive that
-// .github/workflows/rattle-toolchain.yml just published. Prints "unchanged" when the file already pins it.
+// .github/workflows/rattle-toolchain.yml just published, and records COMMIT in scripts/rattle/rattle-commit, so later
+// runs build the same one. Prints "unchanged" when the pin file already pins it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +36,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log("unchanged");
   } else {
     writeFileSync(PIN_FILE, after);
+    writeFileSync(join(dirname(fileURLToPath(import.meta.url)), "rattle-commit"), `${commit}\n`);
     console.log(`pinned ${url}`);
   }
 }
