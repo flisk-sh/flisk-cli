@@ -19,8 +19,9 @@ Nobody should have to build or upload the toolchain by hand.
    - the compiler artifact exists (kept 90 days, saved before packaging can fail): pack it again (minutes);
    - otherwise: bootstrap (hours).
 3. The upstream commit is checked in (`scripts/rattle/rattle-commit`). It moves only on the monthly run or a manual one, and the pin pull request records it.
-4. A newer push waits for a running bootstrap instead of cancelling it.
-5. Compiler artifacts are reused only from runs of this repository's own branches, never from a fork's.
+4. A pull request bootstraps only when it changes the compiler recipe or the upstream commit.
+5. A newer push waits for a running bootstrap instead of cancelling it.
+6. Compiler artifacts are reused only from runs of this repository's own branches, never from a fork's.
 
 ## Consequences
 
