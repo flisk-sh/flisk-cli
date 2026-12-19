@@ -189,3 +189,36 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
             --title "$title" \
             --body "Pins [$TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG) (anthropics/rattle@$COMMIT, sha256 \`$sha\`) in \`rattle_toolchain.star\`, so \`--language rattle\` images build with it. The package job built the backend Flisk scaffolds with it and called its routes. Opened by rattle-toolchain.yml."
+
+  report:
+    name: Report the toolchain build's outcome
+    # Outside pull requests (which show their own checks), a failure opens one issue labelled rattle-toolchain, or comments on
+    # the open one; the next green run closes it. The scheduled fixer on the maintainer's machine works from that issue.
+    needs: [resolve, stage-0, stage-1, stage-2, stage-3, stage-4, stage-5, package, publish]
+    if: always() && github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          title="Rattle toolchain build failed"
+          run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label rattle-toolchain --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = true ]; then
+            gh label create rattle-toolchain --repo "$GITHUB_REPOSITORY" --color 5319e7 \
+              --description "The Rattle toolchain build (rattle-toolchain.yml)" --force >/dev/null
+            body="[This run]($run_url) of rattle-toolchain.yml failed for anthropics/rattle@${COMMIT:-unknown}. The failing job's log says which bootstrap stage or check broke."
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label rattle-toolchain --body "$body"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "[This run]($run_url) built, checked and published the toolchain."
+          fi

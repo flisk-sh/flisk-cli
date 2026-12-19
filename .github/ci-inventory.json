@@ -1228,6 +1228,14 @@
 			"required": false,
 			"reason": "One stage of the Rattle bootstrap; called only by rattle-toolchain.yml",
 			"owner": "maintainers"
+		},
+		{
+			"workflow": "rattle-toolchain.yml",
+			"job": "report",
+			"tier": "release",
+			"required": false,
+			"reason": "Opens or closes the rattle-toolchain issue after a scheduled or manual toolchain build",
+			"owner": "maintainers"
 		}
 	]
 }
