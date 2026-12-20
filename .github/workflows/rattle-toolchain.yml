@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   release-gate:
-    name: release-gate
+    name: release-gate-toolchain
     needs: [resolve, package]
     if: always() && needs.package.result == 'success'
     uses: flisk-sh/.github/.github/workflows/release-gate.yml@main
