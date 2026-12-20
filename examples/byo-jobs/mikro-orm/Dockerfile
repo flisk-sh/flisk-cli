@@ -4,7 +4,7 @@ RUN mkdir -p /job && chown node:node /job
 USER node
 WORKDIR /job
 COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node mikro-orm.config.js ./
 COPY --chown=node:node migrations ./migrations
 ENV MIKRO_ORM_CLI_CONFIG=./mikro-orm.config.js
