@@ -66,6 +66,5 @@ EXPOSE 10350
 # `flisk --version` only proves the binary starts, which is all this image can promise without a stack mounted.
 HEALTHCHECK --interval=60s --timeout=10s --retries=3 CMD ["flisk", "--version"]
 USER 0
-USER bun
 ENTRYPOINT ["/usr/bin/tini", "--", "flisk"]
 CMD ["--help"]
