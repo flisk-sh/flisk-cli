@@ -8,5 +8,5 @@ RUN npm create mastra@latest app -- --empty --no-git --no-skills --no-install
 WORKDIR /work/app
 # The scaffolder writes no lockfile, so there is nothing for `npm ci` to install from.
 RUN npm install --ignore-scripts && grep -A8 '"scripts"' package.json
-HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 CMD nc -z 127.0.0.1 4111 || exit 1
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 CMD nc -z 127.0.0.1 ${PORT:-4111} || exit 1
 CMD ["npm", "run", "dev"]
