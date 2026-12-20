@@ -36,7 +36,7 @@ export function proseWords(markdown) {
 		.replace(/<!--[\s\S]*?-->/g, " ")
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
 		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-		.replace(/<[^>]+>/g, " ")
+		.split("<").map((part, i) => (i ? part.slice(part.indexOf(">") + 1) : part)).join(" ")
 		.replace(/&#?\w+;/g, " ")
 		.split(/\s+/)
 		.filter((w) => /[\p{L}\p{N}]/u.test(w)).length;

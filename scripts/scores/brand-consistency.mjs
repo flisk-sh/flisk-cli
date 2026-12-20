@@ -38,7 +38,7 @@ export function websiteFile(gh, path, repo = WEBSITE_REPO) {
 export function htmlText(html) {
 	return String(html)
 		.replace(/\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/g, " ")
-		.replace(/<[^>]+>/g, " ")
+		.split("<").map((part, i) => (i ? part.slice(part.indexOf(">") + 1) : part)).join(" ")
 		.replace(/&lt;/g, "<")
 		.replace(/&gt;/g, ">")
 		.replace(/&quot;/g, '"')
