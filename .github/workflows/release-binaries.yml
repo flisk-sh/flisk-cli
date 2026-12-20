@@ -22,7 +22,7 @@ jobs:
     name: release-gate
     needs: [build, windows-binary]
     if: github.event_name != 'pull_request'
-    uses: flisk-sh/.github/.github/workflows/release-gate.yml@main
+    uses: flisk-sh/.github/.github/workflows/release-gate.yml@72b0d873614fe6a918f9e5b9025a7320661fd190 # v1.5.0 (+72b0d87)
     permissions:
       contents: read
       checks: read
@@ -30,7 +30,7 @@ jobs:
   release-gate-tag:
     name: release-gate-tag
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '(automatic version bump)')
-    uses: flisk-sh/.github/.github/workflows/release-gate.yml@main
+    uses: flisk-sh/.github/.github/workflows/release-gate.yml@72b0d873614fe6a918f9e5b9025a7320661fd190 # v1.5.0 (+72b0d87)
     permissions:
       contents: read
       checks: read
