@@ -23,8 +23,8 @@ export interface UpDeps {
     nativeSnapshot?: (projectDir: string, since: number) => NativeUpSnapshot | null;
     sleep: (ms: number) => Promise<void>;
     now: () => number;
-    /** A new log path for a start in this project directory. */
-    logFile: (projectDir: string) => string;
+    /** A new log path for one start. Each start gets its own file, so overlapping starts never share or delete each other's log. */
+    logFile: () => string;
 }
 export declare const defaultUpDeps: UpDeps;
 /** The `up` tool's arguments, bound to the `flisk up` spec. */

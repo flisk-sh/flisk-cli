@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { closeSync, fstatSync, openSync, readdirSync, readSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, fstatSync, openSync, readSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { ServiceRuntimeState } from "../../../types/index.js";
 import { cliInvocation } from "../../../utils/cli-invocation.js";
 import { createMachineEnvelope } from "../../../utils/machine-output.js";
@@ -82,16 +82,11 @@ export interface UpDeps {
   nativeSnapshot?: (projectDir: string, since: number) => NativeUpSnapshot | null;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
-  /** A new log path for a start in this project directory. */
-  logFile: (projectDir: string) => string;
+  /** A new log path for one start. Each start gets its own file, so overlapping starts never share or delete each other's log. */
+  logFile: () => string;
 }
 
-/** One log per project: the name starts with a hash of the project directory. */
-function upLogPrefix(projectDir: string): string {
-  const hash = createHash("sha256").update(resolve(projectDir)).digest("hex").slice(0, 12);
-  return `flisk-mcp-up-${hash}-`;
-}
-
+/** Removes a start's log once its result is in hand. A cleanup that fails does not change the result. */
 function removeLog(logFile: string): void {
   try {
     rmSync(logFile, { force: true });
@@ -131,19 +126,7 @@ export const defaultUpDeps: UpDeps = {
   nativeSnapshot: readNativeUpSnapshot,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now: () => Date.now(),
-  logFile(projectDir) {
-    // A new start replaces the project's earlier log, so repeated starts do not pile up logs in the temp dir.
-    const dir = tmpdir();
-    const prefix = upLogPrefix(projectDir);
-    try {
-      for (const name of readdirSync(dir)) {
-        if (name.startsWith(prefix) && name.endsWith(".log")) removeLog(join(dir, name));
-      }
-    } catch {
-      // An unreadable temp dir only means an old log stays behind.
-    }
-    return join(dir, `${prefix}${Date.now()}.log`);
-  },
+  logFile: () => join(tmpdir(), `flisk-mcp-up-${Date.now()}-${randomUUID().slice(0, 8)}.log`),
 };
 
 /** The `up` tool's arguments, bound to the `flisk up` spec. */
@@ -203,7 +186,7 @@ export async function startUp(
   if (signal?.aborted) return cancelled();
   const argv = buildUpArgs(args);
   const cwd = projectPath(args.projectPath);
-  const logFile = deps.logFile(cwd ?? process.cwd());
+  const logFile = deps.logFile();
   const child = deps.spawnUp(argv, logFile, cwd);
   let exited: number | null | undefined;
   child.once("exit", (code) => {
@@ -308,6 +291,9 @@ export async function startUp(
     await deps.sleep(250);
   }
   child.unref();
+  // The start keeps running and appending to the log after this call returns; the log goes once the start exits.
+  if (exited !== undefined) removeLog(logFile);
+  else child.once("exit", () => removeLog(logFile));
   const snapshot = deps.nativeSnapshot?.(
     projectPath(args.projectPath) ?? process.cwd(),
     launchedAt,

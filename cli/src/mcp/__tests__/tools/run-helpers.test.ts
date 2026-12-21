@@ -70,7 +70,7 @@ describe("runFliskCli", () => {
 describe("defaultUpDeps", () => {
   it("reads missing logs as empty and names a temp log", async () => {
     expect(defaultUpDeps.readLog(join(tmpdir(), `flisk-missing-${Date.now()}.log`))).toBe("");
-    expect(defaultUpDeps.logFile(fixture.projectDir)).toContain("flisk-mcp-up-");
+    expect(defaultUpDeps.logFile()).toContain("flisk-mcp-up-");
     expect(defaultUpDeps.now()).toBeGreaterThan(0);
     await expect(defaultUpDeps.sleep(0)).resolves.toBeUndefined();
   });
@@ -111,17 +111,22 @@ describe("defaultUpDeps log handling", () => {
     }
   });
 
-  it("keeps one log per project: a new start replaces the project's earlier log", () => {
-    const first = defaultUpDeps.logFile(fixture.projectDir);
-    writeFileSync(first, "old run\n");
+  it("gives each start its own log, so overlapping starts never share or delete one another's log", async () => {
+    const first = defaultUpDeps.logFile();
+    const second = defaultUpDeps.logFile();
+    expect(first).not.toBe(second);
+    expect(dirname(first)).toBe(tmpdir());
+    writeFileSync(first, "live start\n");
+    writeFileSync(second, "failed start\n");
     try {
-      const second = defaultUpDeps.logFile(fixture.projectDir);
-      expect(existsSync(first)).toBe(false);
-      expect(dirname(second)).toBe(tmpdir());
-      const other = defaultUpDeps.logFile(join(fixture.projectDir, "..", "other-project"));
-      expect(basename(other).slice(0, 26)).not.toBe(basename(second).slice(0, 26));
+      const { deps } = fakeUp({ logs: ["", "", "failed start\n"], exitAfter: { atRead: 3, code: 1 } });
+      deps.logFile = () => second;
+      await startUp({}, deps);
+      expect(existsSync(second)).toBe(false);
+      expect(readFileSync(first, "utf-8")).toBe("live start\n");
     } finally {
       rmSync(first, { force: true });
+      rmSync(second, { force: true });
     }
   });
 });
@@ -315,6 +320,38 @@ describe("startUp", () => {
       const r = await startUp({ waitSeconds: 2 }, running.deps);
       expect(r.data).toMatchObject({ data: { started: true, logFile: running.logFile } });
       expect(existsSync(running.logFile)).toBe(true);
+    } finally {
+      rmSync(dirname(running.logFile), { recursive: true, force: true });
+    }
+  });
+
+  it("removes the log when the child cannot start in its working directory", async () => {
+    const { deps, child, logFile } = fakeUp({ logs: [""] });
+    mkdirSync(dirname(logFile), { recursive: true });
+    writeFileSync(logFile, "spawn output\n");
+    try {
+      deps.spawnUp = vi.fn(() => {
+        queueMicrotask(() => child.emit("error", new Error("spawn /nosuch ENOENT")));
+        return child as never;
+      });
+      const outcome = await startUp({ waitSeconds: 0 }, deps);
+      expect(outcome.isError).toBe(true);
+      expect(existsSync(logFile)).toBe(false);
+    } finally {
+      rmSync(dirname(logFile), { recursive: true, force: true });
+    }
+  });
+
+  it("removes the log once a start that outlived its wait window exits", async () => {
+    const running = fakeUp({ logs: [""] });
+    mkdirSync(dirname(running.logFile), { recursive: true });
+    writeFileSync(running.logFile, "still starting\n");
+    try {
+      const outcome = await startUp({ waitSeconds: 2 }, running.deps);
+      expect(outcome.isError).toBe(false);
+      expect(existsSync(running.logFile)).toBe(true);
+      running.child.emit("exit", 0);
+      expect(existsSync(running.logFile)).toBe(false);
     } finally {
       rmSync(dirname(running.logFile), { recursive: true, force: true });
     }

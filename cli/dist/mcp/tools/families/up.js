@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { closeSync, fstatSync, openSync, readdirSync, readSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, fstatSync, openSync, readSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { cliInvocation } from "../../../utils/cli-invocation.js";
 import { createMachineEnvelope } from "../../../utils/machine-output.js";
 import { isProcessAlive, nativeServiceStates, readNativeRunState, } from "../../../utils/native-runtime.js";
@@ -48,11 +48,7 @@ function withUpState(result, state) {
     }
     return { ...result, data: { ...envelope, data } };
 }
-/** One log per project: the name starts with a hash of the project directory. */
-function upLogPrefix(projectDir) {
-    const hash = createHash("sha256").update(resolve(projectDir)).digest("hex").slice(0, 12);
-    return `flisk-mcp-up-${hash}-`;
-}
+/** Removes a start's log once its result is in hand. A cleanup that fails does not change the result. */
 function removeLog(logFile) {
     try {
         rmSync(logFile, { force: true });
@@ -96,21 +92,7 @@ export const defaultUpDeps = {
     nativeSnapshot: readNativeUpSnapshot,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
-    logFile(projectDir) {
-        // A new start replaces the project's earlier log, so repeated starts do not pile up logs in the temp dir.
-        const dir = tmpdir();
-        const prefix = upLogPrefix(projectDir);
-        try {
-            for (const name of readdirSync(dir)) {
-                if (name.startsWith(prefix) && name.endsWith(".log"))
-                    removeLog(join(dir, name));
-            }
-        }
-        catch {
-            // An unreadable temp dir only means an old log stays behind.
-        }
-        return join(dir, `${prefix}${Date.now()}.log`);
-    },
+    logFile: () => join(tmpdir(), `flisk-mcp-up-${Date.now()}-${randomUUID().slice(0, 8)}.log`),
 };
 /** The `up` tool's arguments, bound to the `flisk up` spec. */
 export const upArgs = argSpec(["up"], [
@@ -153,7 +135,7 @@ export async function startUp(args, deps = defaultUpDeps, signal) {
         return cancelled();
     const argv = buildUpArgs(args);
     const cwd = projectPath(args.projectPath);
-    const logFile = deps.logFile(cwd ?? process.cwd());
+    const logFile = deps.logFile();
     const child = deps.spawnUp(argv, logFile, cwd);
     let exited;
     child.once("exit", (code) => {
@@ -257,6 +239,11 @@ export async function startUp(args, deps = defaultUpDeps, signal) {
         await deps.sleep(250);
     }
     child.unref();
+    // The start keeps running and appending to the log after this call returns; the log goes once the start exits.
+    if (exited !== undefined)
+        removeLog(logFile);
+    else
+        child.once("exit", () => removeLog(logFile));
     const snapshot = deps.nativeSnapshot?.(projectPath(args.projectPath) ?? process.cwd(), launchedAt);
     const progress = snapshot ? { services: snapshot.services, logs: snapshot.logs } : {};
     if (waitForReady) {
