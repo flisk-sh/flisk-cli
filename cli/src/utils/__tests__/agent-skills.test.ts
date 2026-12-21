@@ -30,8 +30,8 @@ import {
   PROJECT_CLAUDE_SETTINGS,
   rewriteSkillLinks,
 } from "../agent-skills.js";
-import { getPackageVersion } from "../paths.js";
 import { isFliskGeneratedPath } from "../generated-paths.js";
+import { getPackageVersion } from "../paths.js";
 
 const repoRoot = resolve(__dirname, "../../../..");
 const templatesDir = join(repoRoot, "cli", "templates", "agent-skills");

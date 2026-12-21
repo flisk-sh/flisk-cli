@@ -235,7 +235,10 @@ export function installAgentSkills(
     [CLAUDE_SETTINGS, PROJECT_CLAUDE_SETTINGS],
     [
       CI_WORKFLOW,
-      loadTemplate("agent-workflows/flisk.yml").replaceAll("__FLISK_VERSION__", getPackageVersion()),
+      loadTemplate("agent-workflows/flisk.yml").replaceAll(
+        "__FLISK_VERSION__",
+        getPackageVersion(),
+      ),
     ],
     ["CLAUDE.md", PROJECT_CLAUDE_MD],
   );
