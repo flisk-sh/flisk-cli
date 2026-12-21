@@ -19,6 +19,8 @@ export interface RunningService {
   gaveUp: boolean;
   /** Exit code of the process that ran most recently (null when a signal ended it), so a failure can name the cause (#4678). */
   lastExitCode: number | null;
+  /** Epoch ms of each exit the supervisor answered with a restart this run (newest last, capped), for crash-loop detection (#999). */
+  restartTimes?: number[];
   /** How the current process ended (cleared when it starts), so a startup failure can name the exit status (#3950). */
   lastExit?: { code: number | null; signal: NodeJS.Signals | null };
   /** Exited while these dependencies were down; it starts again once they are all ready. */

@@ -176,6 +176,31 @@ describe("nativeServiceStates", () => {
     expect(states.gone).toEqual({ status: "stopped", reason: "not running" });
   });
 
+  it("reports a service that keeps restarting as unhealthy even while it answers its probe (#999)", () => {
+    const root = createTempDir();
+    const now = Date.now();
+    writeNativeRunState(
+      root,
+      runState({
+        services: {
+          loop: {
+            pid: process.pid,
+            ready: true,
+            lastExitCode: 1,
+            restartTimes: [now - 30_000, now - 20_000, now - 10_000],
+          },
+          calm: { pid: process.pid, ready: true, restartTimes: [now - 600_000, now - 10_000] },
+        },
+      }),
+    );
+    const states = nativeServiceStates(root, ["loop", "calm"]);
+    expect(states.loop?.status).toBe("unhealthy");
+    expect(states.loop?.reason).toContain("crash-looping: restarted 3 times");
+    expect(states.loop?.reason).toContain("last exit code 1");
+    // Old restarts fall out of the window, so a service that settled is ready again.
+    expect(states.calm).toEqual({ status: "ready" });
+  });
+
   it("reports stopped when no supervisor is on record", () => {
     const root = createTempDir();
     writeNativeRunState(root, runState({ pid: 4_000_000_000 }));

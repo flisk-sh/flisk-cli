@@ -53,6 +53,8 @@ export interface NativeRunState {
       failed?: boolean;
       /** Last exit code of the service's process, null when a signal ended it; absent while it has not exited. */
       lastExitCode?: number | null;
+      /** Epoch ms of the restarts since `flisk up` (newest last, the latest few); a service restarting often is crash-looping (#999). */
+      restartTimes?: number[];
     }
   >;
 }
@@ -139,6 +141,7 @@ export function runServicesRecord(
       waitingFor?: string[];
       unhealthyReason?: string;
       lastExitCode?: number | null;
+      restartTimes?: number[];
     }
   >,
 ): NativeRunState["services"] {
@@ -158,9 +161,28 @@ export function runServicesRecord(
       ...(service.unhealthyReason ? { unhealthy: service.unhealthyReason } : {}),
       ...(service.gaveUp ? { failed: true } : {}),
       ...(service.lastExitCode !== undefined ? { lastExitCode: service.lastExitCode } : {}),
+      ...(service.restartTimes?.length ? { restartTimes: service.restartTimes } : {}),
     };
   }
   return record;
+}
+
+/** How many restarts the run state keeps per service. */
+export const MAX_RECORDED_RESTARTS = 10;
+/** A service restarted this many times within CRASH_LOOP_WINDOW_MS is crash-looping (#999). */
+export const CRASH_LOOP_RESTARTS = 3;
+export const CRASH_LOOP_WINDOW_MS = 120_000;
+
+/** The reason a service is crash-looping, or undefined when it restarted less than CRASH_LOOP_RESTARTS times lately. */
+export function crashLoopReason(
+  service: { restartTimes?: readonly number[]; lastExitCode?: number | null },
+  now: number = Date.now(),
+): string | undefined {
+  const recent = (service.restartTimes ?? []).filter((at) => now - at <= CRASH_LOOP_WINDOW_MS);
+  if (recent.length < CRASH_LOOP_RESTARTS) return undefined;
+  const code = service.lastExitCode;
+  const last = code === undefined || code === null ? "" : `, last exit code ${code}`;
+  return `crash-looping: restarted ${recent.length} times in the last ${CRASH_LOOP_WINDOW_MS / 60_000} minutes${last}; see flisk logs --run previous`;
 }
 
 /** Writes `.flisk/native/run.json`, creating the run directory and its keep-out-of-git marker. */
@@ -241,6 +263,9 @@ export function nativeServiceStates(
       if (service.unhealthy) {
         return [name, { status: "unhealthy", reason: service.unhealthy }];
       }
+      // A process that answers its probe between crashes is still not healthy when it keeps restarting (#999).
+      const crashLoop = crashLoopReason(service);
+      if (crashLoop) return [name, withExitCode({ status: "unhealthy", reason: crashLoop })];
       return service.ready
         ? [name, { status: "ready" }]
         : [name, withExitCode({ status: "pending", reason: NATIVE_STARTING_REASON })];

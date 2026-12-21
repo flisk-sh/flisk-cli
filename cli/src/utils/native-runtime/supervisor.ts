@@ -47,6 +47,7 @@ import {
   STARTUP_ERROR_REASON,
 } from "./startup-error.js";
 import {
+  MAX_RECORDED_RESTARTS,
   nativeControlDir,
   nativeLogPath,
   nativeRunStatePath,
@@ -663,6 +664,8 @@ export class NativeSupervisor {
       );
       return;
     }
+    service.restartTimes = [...(service.restartTimes ?? []), Date.now()].slice(-MAX_RECORDED_RESTARTS);
+    this.saveState();
     const delay = restartDelayForCrash(service.quickCrashes, this.options.restartDelayMs);
     this.events.onNote?.(service.plan.name, `${how}${missing}; restarting in ${delay / 1000}s`);
     service.restartTimer = setTimeout(() => this.respawn(service), delay);
