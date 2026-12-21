@@ -4,12 +4,16 @@
 // The menu is read from ../data/menu.json on every request, so an edit to that file shows on the page at once.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, relative } from "node:path";
+import { homedir } from "node:os";
+import { dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const menuFile =
   process.env.MENU_FILE ?? fileURLToPath(new URL("../data/menu.json", import.meta.url));
 const folder = dirname(dirname(menuFile));
+// The page shows the folder with the home directory as ~, so a screenshot of it does not carry the user's name.
+const home = homedir();
+const shownFolder = folder.startsWith(home + sep) ? `~${folder.slice(home.length)}` : folder;
 const MAX_ORDERS = 50;
 const MAX_BODY = 1024;
 
@@ -67,13 +71,19 @@ const server = createServer(async (request, response) => {
   if (pathname === "/api/menu" && method === "GET") {
     const file = relative(folder, menuFile);
     try {
-      send(response, 200, { menu: readMenu(), servedBy: "api", pid: process.pid, folder, file });
+      send(response, 200, {
+        menu: readMenu(),
+        servedBy: "api",
+        pid: process.pid,
+        folder: shownFolder,
+        file,
+      });
     } catch (error) {
       send(response, 500, {
         error: `${file} could not be read`,
         code: "menu_invalid",
         hint: `${error instanceof Error ? error.message : String(error)}. Fix ${file} and the page reloads the menu by itself.`,
-        folder,
+        folder: shownFolder,
         file,
       });
     }

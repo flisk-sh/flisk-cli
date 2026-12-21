@@ -108,17 +108,31 @@ describe("demo orders", () => {
     const port = await freePort();
     const api = `http://127.0.0.1:${port}`;
     const file = menuCopy();
-    await start(template("api/server.mjs"), { PORT: String(port), MENU_FILE: file }, "listening");
+    // The folder is shown with the home directory as ~.
+    const home = mkdtempSync(join(tmpdir(), "flisk-demo-home-"));
+    mkdirSync(join(home, "home-demo", "data"), { recursive: true });
+    const moved = join(home, "home-demo", "data", "menu.json");
+    copyFileSync(file, moved);
+    await start(
+      template("api/server.mjs"),
+      { PORT: String(port), MENU_FILE: moved, HOME: home, USERPROFILE: home },
+      "listening",
+    );
 
-    writeFileSync(file, '{"menu":[{"name":"My dish","course":"Mains","price":3,"status":"chef"}]}');
+    writeFileSync(
+      moved,
+      '{"menu":[{"name":"My dish","course":"Mains","price":3,"status":"chef"}]}',
+    );
     const edited = (await (await fetch(`${api}/api/menu`)).json()) as {
       menu: { name: string }[];
       file: string;
+      folder: string;
     };
     expect(edited.menu.map((dish) => dish.name)).toEqual(["My dish"]);
     expect(edited.file).toBe(join("data", "menu.json"));
+    expect(edited.folder).toBe(join("~", "home-demo"));
 
-    writeFileSync(file, "{ not json");
+    writeFileSync(moved, "{ not json");
     const broken = await fetch(`${api}/api/menu`);
     expect(broken.status).toBe(500);
     expect(await broken.json()).toMatchObject({ code: "menu_invalid" });
