@@ -285,7 +285,7 @@ export async function startUp(
     if (deps.now() >= deadline) {
       // A zero window would otherwise return before a failed spawn has emitted its "error" event.
       await new Promise<void>((done) => setImmediate(done));
-      if (spawnError) continue;
+      if (spawnError || exited !== undefined) continue;
       break;
     }
     await deps.sleep(250);

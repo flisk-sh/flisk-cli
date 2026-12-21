@@ -232,7 +232,7 @@ export async function startUp(args, deps = defaultUpDeps, signal) {
         if (deps.now() >= deadline) {
             // A zero window would otherwise return before a failed spawn has emitted its "error" event.
             await new Promise((done) => setImmediate(done));
-            if (spawnError)
+            if (spawnError || exited !== undefined)
                 continue;
             break;
         }
