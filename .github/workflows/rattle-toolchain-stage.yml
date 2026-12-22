@@ -21,6 +21,7 @@ permissions:
 jobs:
   stage:
     name: Stage ${{ inputs.stage }}
+    if: ${{ github.event_name != 'workflow_dispatch' && inputs.commit == github.sha }}
     # A bigger runner (RATTLE_RUNNER, a repository variable) shortens every stage; the free one is the default.
     runs-on: ${{ vars.RATTLE_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 355
