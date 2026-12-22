@@ -15,7 +15,7 @@ import {
 
 import { tmpdir } from "node:os";
 
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -354,6 +354,21 @@ describe("startUp", () => {
       });
       const outcome = await startUp({ waitSeconds: 0 }, deps);
       expect(outcome.isError).toBe(true);
+      expect(existsSync(logFile)).toBe(false);
+    } finally {
+      rmSync(dirname(logFile), { recursive: true, force: true });
+    }
+  });
+
+  it("removes the log when spawn throws before any child exists", async () => {
+    const { deps, logFile } = fakeUp({ logs: [""] });
+    mkdirSync(dirname(logFile), { recursive: true });
+    writeFileSync(logFile, "spawn output\n");
+    try {
+      deps.spawnUp = vi.fn(() => {
+        throw new TypeError("argument contains a NUL byte");
+      });
+      await expect(startUp({ waitSeconds: 0 }, deps)).rejects.toThrow(TypeError);
       expect(existsSync(logFile)).toBe(false);
     } finally {
       rmSync(dirname(logFile), { recursive: true, force: true });

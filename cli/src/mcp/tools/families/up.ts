@@ -190,7 +190,14 @@ export async function startUp(
   const argv = buildUpArgs(args);
   const cwd = projectPath(args.projectPath);
   const logFile = deps.logFile();
-  const child = deps.spawnUp(argv, logFile, cwd);
+  let child: ChildProcess;
+  try {
+    child = deps.spawnUp(argv, logFile, cwd);
+  } catch (error) {
+    // spawn can throw before any child exists (for example a NUL in an argument); the log has no start to serve, so it goes.
+    removeLog(logFile);
+    throw error;
+  }
   let exited: number | null | undefined;
   child.once("exit", (code) => {
     exited = code;
