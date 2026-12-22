@@ -142,20 +142,44 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.tar.gz' --dir "$RUNNER_TEMP/dist"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate trusted upstream commit
         if: env.BUILD != 'none'
+        id: validate_commit
+        env:
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "trusted=false" >> "$GITHUB_OUTPUT"
+            echo "Commit is not a full SHA-1: $COMMIT"
+            exit 1
+          fi
+          workdir="$(mktemp -d)"
+          git -C "$workdir" init -q
+          git -C "$workdir" remote add origin https://github.com/anthropics/rattle.git
+          git -C "$workdir" fetch --no-tags --depth=1 origin main
+          git -C "$workdir" fetch --no-tags --depth=1 origin "$COMMIT"
+          if git -C "$workdir" merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "trusted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "trusted=false" >> "$GITHUB_OUTPUT"
+            echo "Commit $COMMIT is not reachable from origin/main"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.BUILD != 'none' && steps.validate_commit.outputs.trusted == 'true'
         with:
           repository: anthropics/rattle
           ref: ${{ needs.resolve.outputs.commit }}
           persist-credentials: false
           path: rattle-src
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: env.BUILD == 'full'
+        if: env.BUILD == 'full' && steps.validate_commit.outputs.trusted == 'true'
         with:
           name: rattle-build-5
           path: ${{ runner.temp }}/previous
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: env.BUILD == 'reuse'
+        if: env.BUILD == 'reuse' && steps.validate_commit.outputs.trusted == 'true'
         with:
           name: ${{ needs.resolve.outputs.compiler }}
           path: ${{ runner.temp }}/previous
@@ -163,7 +187,7 @@ jobs:
           github-token: ${{ github.token }}
       # Kept before anything else can fail, so a broken package or smoke test never costs a second bootstrap.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: env.BUILD == 'full'
+        if: env.BUILD == 'full' && steps.validate_commit.outputs.trusted == 'true'
         with:
           name: ${{ needs.resolve.outputs.compiler }}
           path: ${{ runner.temp }}/previous/build.tar.zst
@@ -171,7 +195,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Build the standard library and pack the toolchain
-        if: env.BUILD != 'none'
+        if: env.BUILD != 'none' && steps.validate_commit.outputs.trusted == 'true'
         run: |
           zstd -d --stdout "$RUNNER_TEMP/previous/build.tar.zst" | tar -x -C rattle-src
           rm -rf "$RUNNER_TEMP/previous"
@@ -179,7 +203,7 @@ jobs:
       - name: Build and call the backend Flisk scaffolds
         run: bash scripts/rattle/smoke.sh "$RUNNER_TEMP"/dist/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: env.BUILD != 'none'
+        if: env.BUILD != 'none' && steps.validate_commit.outputs.trusted == 'true'
         with:
           name: rattle-toolchain
           path: ${{ runner.temp }}/dist
