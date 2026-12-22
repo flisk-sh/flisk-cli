@@ -119,7 +119,10 @@ describe("defaultUpDeps log handling", () => {
     writeFileSync(first, "live start\n");
     writeFileSync(second, "failed start\n");
     try {
-      const { deps } = fakeUp({ logs: ["", "", "failed start\n"], exitAfter: { atRead: 3, code: 1 } });
+      const { deps } = fakeUp({
+        logs: ["", "", "failed start\n"],
+        exitAfter: { atRead: 3, code: 1 },
+      });
       deps.logFile = () => second;
       await startUp({}, deps);
       expect(existsSync(second)).toBe(false);
