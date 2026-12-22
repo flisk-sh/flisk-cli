@@ -1,3 +1,4 @@
+import logging
 import os
 import socket
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -6,6 +7,7 @@ from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="api-backend")
+logger = logging.getLogger(__name__)
 
 # The frontend runs on its own *.localhost origin (app.<project>.localhost), so the browser needs CORS to call this API.
 app.add_middleware(
@@ -45,8 +47,9 @@ def check_database() -> str | None:
             connection.cursor().execute("SELECT 1")
         finally:
             connection.close()
-    except Exception as error:  # any failure means "not ready"; the reason goes into the response
-        return f"database is not reachable: {error}".strip()
+    except Exception:  # any failure means "not ready"; details are logged server-side
+        logger.exception("Database readiness check failed")
+        return "database is not reachable"
     return None
 
 
