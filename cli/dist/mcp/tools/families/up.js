@@ -60,15 +60,19 @@ function removeLog(logFile) {
 export const defaultUpDeps = {
     spawnUp(args, logFile, cwd) {
         const fd = openSync(logFile, "a", 0o600);
-        const [command, ...prefix] = cliInvocation();
-        const child = spawn(command, [...prefix, ...args], {
-            cwd,
-            detached: true,
-            stdio: ["ignore", fd, fd],
-            env: { ...process.env, NO_COLOR: "1" },
-        });
-        closeSync(fd);
-        return child;
+        try {
+            const [command, ...prefix] = cliInvocation();
+            return spawn(command, [...prefix, ...args], {
+                cwd,
+                detached: true,
+                stdio: ["ignore", fd, fd],
+                env: { ...process.env, NO_COLOR: "1" },
+            });
+        }
+        finally {
+            // Close even when spawn throws synchronously (for example a NUL in an argument).
+            closeSync(fd);
+        }
     },
     readLog(logFile, fromByte = 0) {
         let fd;

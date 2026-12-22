@@ -91,6 +91,21 @@ describe("defaultUpDeps", () => {
       rmSync(log, { force: true });
     }
   });
+
+  it("still closes the log descriptor when spawn throws synchronously", () => {
+    spawnMock.mockImplementation(() => {
+      throw new TypeError("argument contains a NUL byte");
+    });
+    const log = join(tmpdir(), `flisk-mcp-up-sync-${Date.now()}.log`);
+    try {
+      expect(() => defaultUpDeps.spawnUp(["up", "--json"], log, "/work")).toThrow(TypeError);
+      // A leaked descriptor keeps the file open, which fails removal on Windows.
+      expect(() => rmSync(log, { force: true })).not.toThrow();
+    } finally {
+      spawnMock.mockReset();
+      rmSync(log, { force: true });
+    }
+  });
 });
 
 describe("defaultUpDeps log handling", () => {
