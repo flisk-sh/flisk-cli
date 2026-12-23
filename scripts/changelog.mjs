@@ -138,7 +138,8 @@ export function move(root, base) {
   const known = new Set(linesOf(target));
   const mine = addedLines(git(root, "show", `${point}:${FILE}`), git(root, "show", `HEAD:${FILE}`)).filter((line) => !line.startsWith("#") && !known.has(line));
   if (mine.length === 0) return null;
-  const branch = tryGit(root, "rev-parse", "--abbrev-ref", "HEAD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "entry";
+  const onBranch = tryGit(root, "symbolic-ref", "-q", "--short", "HEAD") || `entry-${git(root, "rev-parse", "--short", "HEAD").trim()}`;
+  const branch = onBranch.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
   let name = `${branch}.md`;
   for (let n = 2; existsSync(path.join(root, DIR, name)); n++) name = `${branch}-${n}.md`;
   const problems = entryProblems({ name, text: mine.join("\n") });
