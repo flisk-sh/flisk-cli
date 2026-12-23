@@ -244,7 +244,7 @@ EOF
   # GitHub's built-in notes or contributor attribution. Build the preview from
   # the source changelog and merged PRs since the previous binary release.
   changelog_body="$(node "${ROOT_DIR}/scripts/changelog.mjs" notes)"
-  # Entries leave changelog.d/ only when the post-release bump reaches main. Until then they
+  # Entries leave docs/changelog.d/ only when the post-release bump reaches main. Until then they
   # are still there, so leave out any line the previous release already published.
   # Compare against several recent releases, not just the last one: a line dropped from one
   # release's notes must not look new again in the next.

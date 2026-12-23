@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 /** Files the version bump is allowed to change (see "Commit the version bump" in release-binaries.yml). */
 export const BUMP_FILES = ["package.json", "cli/package.json", "bun.lock", "docs/CHANGELOG.md"];
 /** The bump also deletes the changelog files it released. A file added after the publish is not part of the release. */
-const CHANGELOG_DIR = "changelog.d";
+const CHANGELOG_DIR = "docs/changelog.d";
 
 function git(args, options = {}) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options }).trim();

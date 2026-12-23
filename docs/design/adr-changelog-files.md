@@ -13,7 +13,7 @@ The conflict bot of the organisation works only on branches of this repository, 
 
 ## Decision
 
-1. A pull request adds its entry as a file of its own in `changelog.d/`. Two pull requests then never touch the same lines.
+1. A pull request adds its entry as a file of its own in `docs/changelog.d/`. Two pull requests then never touch the same lines. The folder sits next to `docs/CHANGELOG.md`, because this repository adds no new folders to its root.
 2. The release moves these files into `docs/CHANGELOG.md` under the new version and deletes them (`scripts/changelog.mjs release`). The release notes, the npm package and the tag read the same files.
 3. CI fails a pull request that adds lines to `docs/CHANGELOG.md` and prints the command that moves them: `node scripts/changelog.mjs move`. The command also resolves a merge that already conflicts there.
 4. A branch that started before this rule is not checked until it takes in `main`, so no open pull request turns red by itself.

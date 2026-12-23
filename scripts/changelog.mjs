@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-// The changelog is written as one small file per pull request in changelog.d/, so two pull requests never edit the same
+// The changelog is written as one small file per pull request in docs/changelog.d/, so two pull requests never edit the same
 // lines. A release puts the files into docs/CHANGELOG.md and deletes them (docs/design/adr-changelog-files.md).
 //
 //   node scripts/changelog.mjs check [--base <rev>] [--head <rev>] fails on a bad file, or on lines added to docs/CHANGELOG.md
@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FILE = "docs/CHANGELOG.md";
-export const DIR = "changelog.d";
+export const DIR = "docs/changelog.d";
 const README = "README.md";
 const UNRELEASED = "## Unreleased";
 const COMMAND = "node scripts/changelog.mjs move";
@@ -129,7 +129,7 @@ export function check(root, base, head = "HEAD") {
   return problems;
 }
 
-/** Moves the branch's own lines to changelog.d/<branch>.md. Works in the middle of a conflicting merge too. */
+/** Moves the branch's own lines to docs/changelog.d/<branch>.md. Works in the middle of a conflicting merge too. */
 export function move(root, base) {
   const merging = tryGit(root, "rev-parse", "-q", "--verify", "MERGE_HEAD");
   const point = merging ? git(root, "merge-base", "HEAD", merging).trim() : forkPoint(root, base);

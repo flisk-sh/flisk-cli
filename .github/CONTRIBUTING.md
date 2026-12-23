@@ -167,7 +167,7 @@ Do not bump the version in `package.json` or `cli/package.json`. CI opens a `Rel
 
 ### Changelog entry
 
-If your change matters to someone who uses Flisk, add one small file to [`changelog.d/`](../changelog.d/README.md) with a line that starts with `- `. Do not edit `docs/CHANGELOG.md`: every open pull request would conflict with yours there. If you already did, `node scripts/changelog.mjs move` fixes it.
+If your change matters to someone who uses Flisk, add one small file to [`docs/changelog.d/`](../docs/changelog.d/README.md) with a line that starts with `- `. Do not edit `docs/CHANGELOG.md`: every open pull request would conflict with yours there. If you already did, `node scripts/changelog.mjs move` fixes it.
 
 ### A first pull request, end to end
 

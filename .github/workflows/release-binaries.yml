@@ -573,7 +573,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          # Everything in changelog.d/ goes under the new version in docs/CHANGELOG.md, and the files are deleted.
+          # Everything in docs/changelog.d/ goes under the new version in docs/CHANGELOG.md, and the files are deleted.
           node scripts/changelog.mjs release "$VERSION" "$(date -u +%F)"
           # Every plugin manifest carries package.json's version, so a bump that leaves them behind fails the
           # "plugin files are out of date" checks on its own PR (1.4.84 and 1.4.85 were fixed by hand). Regenerate
@@ -582,7 +582,7 @@ jobs:
           node scripts/agent-plugin.mjs --check
           git add package.json cli/package.json bun.lock
           git add -u -- plugins gemini-extension.json .claude-plugin .agents
-          git add -A -- docs/CHANGELOG.md changelog.d
+          git add -A -- docs/CHANGELOG.md docs/changelog.d
           git commit -m "Release ${VERSION} (automatic version bump)"
           # main requires checks that a direct push from github.token never reports, so the bump goes
           # through a pull request that runs them. The commit only changes version fields and the
