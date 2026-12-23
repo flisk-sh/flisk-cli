@@ -1,0 +1,91 @@
+# Deploys the hourly timer (workers/discord-bot-trigger) to Cloudflare. It starts the Discord badge bot, Cilytics and the
+# build of badges.flisk.si. Until now somebody had to run `npx wrangler@4 deploy` by hand after a merge.
+#
+# It works like deploy-app-builder-mcp.yml: a push to main that touches the folder, and only for a commit whose pull
+# request passed CI. It uses the same two secrets. A deploy keeps the Worker's own secret, GITHUB_DISPATCH_TOKEN.
+# The Worker has no public address, so there is no page to check: the proof is the next run it starts, at minute 17.
+name: 🚀 RELEASE | Deploy | Hourly timer worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/discord-bot-trigger/**"
+  workflow_dispatch:
+  # flisk-sh/secrets starts this after it stores a new token (ADR-0028)
+  repository_dispatch:
+    types: [deploy-token-rotated]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-discord-bot-trigger-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 🚀 Deploy the hourly timer worker
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # reads the merged pull request behind the pushed commit
+      checks: read # reads that pull request's check runs
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Fail, never skip: a green run that deployed nothing reads as "the timer is live".
+      - name: Check the Cloudflare secrets are set
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be repository secrets; the same two that deploy-app-builder-mcp.yml uses."
+            exit 1
+          fi
+
+      # ci.yml does not run on push, so the proof that this commit passed CI is its pull request's check runs. Fail closed:
+      # a commit with no merged pull request (a bypass push) deploys only when a person dispatches the workflow by hand.
+      - name: Prove the merged pull request passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pr="$(gh api "repos/${REPO}/commits/${SHA}/pulls" --jq 'map(select(.merged_at != null)) | last | .number // empty')"
+          if [[ -z "$pr" ]]; then
+            if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+              echo "::warning::No merged pull request names ${SHA}; this manual run deploys it anyway."
+              exit 0
+            fi
+            echo "::error::No merged pull request names ${SHA}, so its CI result cannot be checked. Dispatch this workflow by hand to deploy it."
+            exit 1
+          fi
+          head="$(gh api "repos/${REPO}/pulls/${pr}" --jq .head.sha)"
+          runs="$(gh api --paginate "repos/${REPO}/commits/${head}/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name == "📋 Summary" or .name == "🧐 PR summary review") | {name, conclusion}]')"
+          echo "Pull request #${pr}, head ${head}: ${runs}"
+          passed="$(printf '%s' "$runs" | jq -r 'if (map(select(.conclusion == "success")) | map(.name) | unique | length) == 2 then "yes" else "no" end')"
+          if [[ "$passed" != "yes" ]]; then
+            echo "::error::Pull request #${pr} has no successful 📋 Summary and 🧐 PR summary review on ${head}; not deploying."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+
+      - name: Test the worker
+        working-directory: workers/discord-bot-trigger
+        run: node --test
+
+      - name: Deploy
+        working-directory: workers/discord-bot-trigger
+        run: npx --yes wrangler@4.171.1 deploy
