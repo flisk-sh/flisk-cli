@@ -123,7 +123,7 @@ test("two branches with a file each merge without a conflict", (t) => {
 test("move resolves a conflicting merge: main's changelog, and the branch's lines in its own file", (t) => {
   const r = repo(t);
   r.run("switch", "-q", "-c", "fix/b");
-  addEntry(r, "- Mine.");
+  addEntry(r, "- Theirs.\n- Mine.\n- First."); // two lines that main has too
   r.commit("mine");
   r.run("switch", "-q", "main");
   addEntry(r, "- Theirs.");

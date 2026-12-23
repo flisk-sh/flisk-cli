@@ -133,7 +133,10 @@ export function check(root, base, head = "HEAD") {
 export function move(root, base) {
   const merging = tryGit(root, "rev-parse", "-q", "--verify", "MERGE_HEAD");
   const point = merging ? git(root, "merge-base", "HEAD", merging).trim() : forkPoint(root, base);
-  const mine = addedLines(git(root, "show", `${point}:${FILE}`), git(root, "show", `HEAD:${FILE}`)).filter((line) => !line.startsWith("#"));
+  // Earlier merges can have copied released entries around: a line that main already has is not this branch's.
+  const target = git(root, "show", `${merging || point}:${FILE}`);
+  const known = new Set(linesOf(target));
+  const mine = addedLines(git(root, "show", `${point}:${FILE}`), git(root, "show", `HEAD:${FILE}`)).filter((line) => !line.startsWith("#") && !known.has(line));
   if (mine.length === 0) return null;
   const branch = tryGit(root, "rev-parse", "--abbrev-ref", "HEAD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "entry";
   let name = `${branch}.md`;
@@ -142,7 +145,7 @@ export function move(root, base) {
   if (problems.length) throw new Error(`these lines cannot be moved as they are:\n${problems.join("\n")}`);
   mkdirSync(path.join(root, DIR), { recursive: true });
   writeFileSync(path.join(root, DIR, name), `${mine.join("\n")}\n`);
-  writeFileSync(path.join(root, FILE), git(root, "show", `${merging || point}:${FILE}`));
+  writeFileSync(path.join(root, FILE), target);
   git(root, "add", "--", FILE, `${DIR}/${name}`);
   return `${DIR}/${name}`;
 }
