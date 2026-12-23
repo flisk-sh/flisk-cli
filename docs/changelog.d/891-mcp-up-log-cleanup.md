@@ -1,0 +1,1 @@
+- The MCP `up` tool removes its `flisk-mcp-up-*.log` after a failed start, after a `flisk up` that exits without a result, and when a start that outlived its wait window exits. A start that is still running keeps its log, because the response returns that path. A log is also removed when the spawn fails before any child exists, and the error still reaches the caller (#891).
