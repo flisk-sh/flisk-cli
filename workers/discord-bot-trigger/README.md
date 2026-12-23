@@ -1,6 +1,6 @@
 # Discord bot trigger
 
-A Cloudflare Worker (`flisk-discord-bot-trigger`, maintained by the repository maintainers) that dispatches the [Discord badge bot](../../.github/workflows/discord-founding-role.yml) every **5 hours**, at minute 17 of UTC hours 00, 05, 10, 15 and 20. The timer itself fires once an hour (`crons = ["17 * * * *"]` in `wrangler.toml`), because it also starts Cilytics and the badges build hourly.
+A Cloudflare Worker (`flisk-discord-bot-trigger`, maintained by the repository maintainers) that dispatches the [Discord badge bot](../../.github/workflows/discord-founding-role.yml) every **5 hours**, at minute 17 of UTC hours 00, 05, 10, 15 and 20. The timer itself fires once an hour (`crons = ["17 * * * *"]` in `wrangler.toml`), because it also starts Cilytics hourly and the badges build every 6 hours (UTC hours 00, 06, 12, 18).
 
 **Active in production:** this Worker is the sole automated trigger for `discord-founding-role.yml` (5 `workflow_dispatch` runs/day, 5 billed GitHub Actions minutes/day because each job is rounded up to a minute). The workflow's own GitHub `schedule` trigger was removed because GitHub's cron did not fire reliably.
 

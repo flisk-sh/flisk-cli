@@ -53,15 +53,25 @@ test("Cilytics starts on its main branch", async () => {
 
 test("the badges build starts on its main branch", async () => {
   const { calls, fetchImpl } = recorder();
-  await startBadges("tok", fetchImpl);
+  assert.equal(await startBadges(at(6), "tok", fetchImpl), true);
   assert.match(calls[0].url, /repos\/flisk-sh\/badges\/actions\/workflows\/badges\.yml\/dispatches$/);
   assert.equal(calls[0].init.method, "POST");
   assert.deepEqual(calls[0].body, { ref: "main" });
 });
 
+test("the badges build starts once every 6 hours, at UTC hours 0, 6, 12 and 18", async () => {
+  const hours = [];
+  for (let hour = 0; hour < 24; hour++) {
+    const { calls, fetchImpl } = recorder();
+    if (await startBadges(at(hour), "tok", fetchImpl)) hours.push(hour);
+    else assert.equal(calls.length, 0);
+  }
+  assert.deepEqual(hours, [0, 6, 12, 18]);
+});
+
 test("a badges error fails its own promise with the status", async () => {
   const { fetchImpl } = recorder(403, "no access");
-  await assert.rejects(startBadges("tok", fetchImpl), /GitHub answered 403: no access/);
+  await assert.rejects(startBadges(at(6), "tok", fetchImpl), /GitHub answered 403: no access/);
 });
 
 test("a Cilytics error fails its own promise with the status", async () => {
@@ -69,7 +79,7 @@ test("a Cilytics error fails its own promise with the status", async () => {
   await assert.rejects(startCilytics("tok", fetchImpl), /GitHub answered 404: Not Found/);
 });
 
-for (const [hour, expected] of [[11, 2], [15, 3]]) {
+for (const [hour, expected] of [[11, 1], [15, 2], [0, 3]]) {
   test(`the scheduled handler waits for every start at hour ${hour}`, async () => {
     const waited = [];
     const urls = [];
