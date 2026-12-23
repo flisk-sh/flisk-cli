@@ -1,0 +1,1 @@
+- An MCP tool call that times out now stops the whole `flisk` process tree, including the `docker` and `tilt` processes it started, instead of only the `flisk` process. A child that ignores SIGTERM is sent SIGKILL after 5 seconds, so the call always returns (#889).
