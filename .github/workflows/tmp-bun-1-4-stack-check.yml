@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: prisma-main, dir: orm/prisma, language: "", ref: main }
-          - { name: prisma, dir: orm/prisma, language: "", ref: "" }
+          - { name: prisma-before-1299, dir: orm/prisma, language: "", framework: "", ref: dd3ec4496124b0a7b59a7d3c10c76071664180b5 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
