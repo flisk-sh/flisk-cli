@@ -55,3 +55,18 @@ test("the workflow in docs/ci.md is the file it says it is", () => {
   const shown = page.match(/^```yaml\n([\s\S]*?\n)```$/m)?.[1];
   assert.equal(shown, readFileSync(path.join(root, "docs/examples/ci/flisk-ci.yml"), "utf8"));
 });
+
+test("a page that names a switched-off workflow says that it is switched off", () => {
+  const active = new Set(readdirSync(path.join(root, ".github/workflows")));
+  const parked = readdirSync(path.join(root, ".github/workflows-disabled")).filter((name) => /\.ya?ml$/.test(name) && !active.has(name));
+  // Records of a past state and pages kept by translators are not claims about today.
+  const history = /(?:^|\/)(?:CHANGELOG\.md|changelog\.d|design|reports|results|translations)(?:\/|$)|-(?:de|fr|ko|pt)\.md$/;
+  const pages = [".github/CONTRIBUTING.md", ...["docs", "scripts", "tests", "runtime/engine/docs"].flatMap((directory) => [...filesIn(directory)])];
+  const silent = [];
+  for (const file of pages.filter((name) => name.endsWith(".md") && !history.test(name))) {
+    const text = readFileSync(path.join(root, file), "utf8");
+    const named = parked.filter((name) => text.includes(name));
+    if (named.length > 0 && !/switched off|\bparked\b/i.test(text)) silent.push(`${file}: ${named.join(", ")}`);
+  }
+  assert.deepEqual(silent, []);
+});
