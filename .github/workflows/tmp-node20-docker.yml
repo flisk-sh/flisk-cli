@@ -13,8 +13,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [quickstart, demo]
-        node: [20.9.0, 24.22.3]
+        include:
+          - { suite: quickstart, node: 20.9.0 }
+          - { suite: fallback, node: 20.9.0 }
+          - { suite: demo, node: 20.19.5 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -42,9 +44,12 @@ jobs:
         run: |
           echo "node $(node --version), flisk $(flisk --version), $(command -v flisk)"
           docker version --format 'docker {{.Server.Version}}'
-          tests/e2e/journeys/"$SUITE"/run.sh all
+          if [ "$SUITE" != fallback ]; then tests/e2e/journeys/"$SUITE"/run.sh all; exit; fi
+          flisk demo | tee demo.log
+          grep -q 'needs Node.js 20.19+' demo.log
+          curl -fsS -o /dev/null -w 'demo answered %{http_code}\n' http://localhost:3000
       - name: Diagnostics
-        if: failure()
+        if: failure() && matrix.suite != 'fallback'
         env:
           SUITE: ${{ matrix.suite }}
         run: tests/e2e/journeys/"$SUITE"/run.sh diagnostics
