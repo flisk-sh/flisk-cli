@@ -1,6 +1,6 @@
 # ADR: The CLI runs on Node 20
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-24
 
 ## Context
@@ -15,7 +15,8 @@ We packed 1.4.91, removed only the two version checks and ran it on Linux with N
 | `demo` without Docker | Services start, the website answers 200 |
 | `project --yes`, `resource api --type backend`, `config verify --json` | Work, the project is valid |
 | `mcp` (first message) | Works |
-| `up` with Docker and Tilt, `ui`, macOS, Windows | Not tried |
+| `ui` (tried with the finished change) | Opens and closes |
+| `up` with Docker and Tilt, macOS, Windows | Not tried |
 
 What stands in the way:
 
@@ -39,12 +40,12 @@ ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgeme
 
 C does not help on E2B, which has 20.9. D downloads and runs a program the user did not ask for.
 
-## Decision (proposed)
+## Decision
 
 Option A.
 
 1. The oldest supported version becomes 20.9.0, in `engines`, in both checks and in the text of the error.
-2. Go back to Commander 14, after checking every `--no-*` option: version 15 changed their default values.
+2. Go back to Commander 14. Version 15 changed the default values of `--no-*` options and names the extra arguments in one error; Flisk keeps both as they are.
 3. Add a small replacement for `Promise.withResolvers` that loads before Ink, and build the bundle for `node20.9`.
 4. CI installs the packed CLI on Node 20.9.0 and runs `--version`, `doctor --json`, `project`, `resource`, `config verify`, a terminal screen and the demo without Docker. The check of the *published* package stays on 22.12 until a release with this change is out.
 5. `flisk doctor` says that Node 20 no longer gets security fixes, as a warning. It does not fail.
@@ -59,4 +60,5 @@ We drop Node 20 when Commander 14 stops getting security fixes (2027-05-29), or 
 - After a release, Learn can remove its Node install step.
 - We support a Node version that its own makers no longer fix. The warning in `flisk doctor` is there for that.
 - Commander stays one major version behind until Node 20 is dropped.
+- [The setup script for Windows](../../scripts/windows/setup-wsl.ps1) still installs Node 22, because a new computer should get a version that is maintained.
 - The starters `langgraph`, `super-agent` and `tool-loop` ask for Node 22 in their own `package.json`. They still do.
