@@ -11,11 +11,11 @@ work="$(mktemp -d)"
 demo=""
 cleanup() {
   # The demo leaves its services running after it ends, so stop them the way a user does.
-  if [ -n "$demo" ]; then (cd "$HOME/.flisk/flisk-demo-native" && flisk down) >/dev/null 2>&1 || true; kill "$demo" 2>/dev/null || true; fi
+  if [[ -n "$demo" ]]; then (cd "$HOME/.flisk/flisk-demo-native" && flisk down) >/dev/null 2>&1 || true; kill "$demo" 2>/dev/null || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
-fail() { echo "FAIL: $1"; [ -z "${2:-}" ] || cat "$2"; exit 1; }
+fail() { echo "FAIL: $1"; [[ -z "${2:-}" ]] || cat "$2"; exit 1; }
 
 export HOME="$work/home" CI=1
 mkdir -p "$HOME" "$work/app" "$work/project"
@@ -24,7 +24,7 @@ echo "Node $(node --version)"
 # engine-strict makes npm refuse a dependency that does not support this Node, instead of only warning.
 cd "$work/app"
 npm init -y >/dev/null
-npm install --engine-strict --no-audit --no-fund "$tarball"
+npm install --ignore-scripts --engine-strict --no-audit --no-fund "$tarball"
 export PATH="$work/app/node_modules/.bin:$PATH"
 
 cd "$work/project"
@@ -36,13 +36,13 @@ flisk config verify
 # Doctor exits 1 (not ready) where no stack can run. Only 2 or more is an error.
 code=0
 flisk doctor --json >"$work/doctor.json" 2>"$work/log" || code=$?
-[ "$code" -lt 2 ] || fail "flisk doctor exited $code" "$work/log"
+[[ "$code" -lt 2 ]] || fail "flisk doctor exited $code" "$work/log"
 grep -q '"name":"Node.js"' "$work/doctor.json" || fail "doctor has no Node.js check" "$work/doctor.json"
 
 # The screen needs a terminal, so `script` gives it one; q closes it.
 code=0
 (sleep 5; printf q; sleep 1) | timeout 20 script -qec "stty cols 120 rows 40; flisk ui" /dev/null >"$work/log" 2>&1 || code=$?
-[ "$code" -eq 0 ] || fail "flisk ui exited $code" "$work/log"
+[[ "$code" -eq 0 ]] || fail "flisk ui exited $code" "$work/log"
 grep -q OVERVIEW "$work/log" || fail "flisk ui drew no screen" "$work/log"
 
 if curl -s --noproxy '*' -o /dev/null http://localhost:3000; then fail "port 3000 is already in use"; fi

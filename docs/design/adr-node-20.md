@@ -31,12 +31,12 @@ Node 20 itself reached its end of life on 2026-04-30 and gets no security fixes.
 
 ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
 
-| Option | Impact | Confidence | Ease | ICE |
-| --- | --- | --- | --- | --- |
-| **A. Support Node 20.9 and newer** | 7 | 8 | 7 | **392** |
-| B. Keep 22.12, and let each platform install a newer Node, as Learn does now | 3 | 9 | 9 | 243 |
-| C. Support Node 20.19 and newer | 2 | 9 | 7 | 126 |
-| D. Keep 22.12, and let the launcher download a newer Node by itself | 6 | 5 | 3 | 90 |
+| Option | Impact | Confidence | Ease | ICE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| **A. Support Node 20.9 and newer** | 7 | 8 | 7 | **392** | The runs on Node 20.9.0 in the table above; [the script](../../scripts/e2e/oldest-node-smoke.sh) repeats them |
+| B. Keep 22.12, and let each platform install a newer Node, as Learn does now | 3 | 9 | 9 | 243 | [learn#197](https://github.com/flisk-sh/learn/pull/197): 36 of 37 commands passed on a real E2B computer |
+| C. Support Node 20.19 and newer | 2 | 9 | 7 | 126 | E2B has 20.9, below this minimum ([learn#197](https://github.com/flisk-sh/learn/pull/197)) |
+| D. Keep 22.12, and let the launcher download a newer Node by itself | 6 | 5 | 3 | 90 | None, a guess |
 
 C does not help on E2B, which has 20.9. D downloads and runs a program the user did not ask for.
 

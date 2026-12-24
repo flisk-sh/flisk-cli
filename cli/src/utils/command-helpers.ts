@@ -75,8 +75,8 @@ function splitDidYouMean(message: string): { message: string; didYouMean?: strin
 /** Names the extra arguments at the end of Commander's message, which Commander 14 only counts. */
 function nameExcessArguments(message: string, args: string[]): string {
   return message.replace(
-    /^(error: too many arguments.* but got \d+)\.(\s*)$/,
-    (_match, start: string, end: string) => `${start}: ${args.join(", ")}.${end}`,
+    /^error: too many arguments[^\n]* but got \d+(?=\.)/,
+    (counted) => `${counted}: ${args.join(", ")}`,
   );
 }
 
