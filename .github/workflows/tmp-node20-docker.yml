@@ -1,0 +1,45 @@
+# Temporary: runs the Docker journeys on the oldest supported Node before a release. This branch is never merged.
+name: Temporary Node 20.9 with Docker
+on:
+  push:
+    branches: [claude/cli-test-node20-docker-9d41c7]
+permissions:
+  contents: read
+jobs:
+  journey:
+    name: ${{ matrix.suite }} on Node ${{ matrix.node }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [quickstart, demo]
+        node: [20.9.0, 24.22.3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+      - name: Pack the CLI
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          mkdir -p "$RUNNER_TEMP/cli-tarball"
+          npm pack --pack-destination "$RUNNER_TEMP/cli-tarball"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: ./.github/actions/setup-tilt
+      - uses: ./.github/actions/free-postgres-port
+      - uses: ./.github/actions/install-flisk
+        with:
+          tarball: ${{ runner.temp }}/cli-tarball/flisk-*.tgz
+      - name: Run the journey
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          echo "node $(node --version), flisk $(flisk --version), $(command -v flisk)"
+          docker version --format 'docker {{.Server.Version}}'
+          tests/e2e/journeys/"$SUITE"/run.sh
