@@ -42,4 +42,9 @@ jobs:
         run: |
           echo "node $(node --version), flisk $(flisk --version), $(command -v flisk)"
           docker version --format 'docker {{.Server.Version}}'
-          tests/e2e/journeys/"$SUITE"/run.sh
+          tests/e2e/journeys/"$SUITE"/run.sh all
+      - name: Diagnostics
+        if: failure()
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: tests/e2e/journeys/"$SUITE"/run.sh diagnostics
