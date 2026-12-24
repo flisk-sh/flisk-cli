@@ -40,7 +40,7 @@ Every third-party image that Flisk generates or ships, with the tag in the sourc
 | `oven/bun` | `1.4.4-alpine` | Golden Bun runtime layer | Exact version plus digest; official |
 | `oven/bun` | the tag in its Dockerfile | `wake-gateway` image | Exact version plus digest, refreshed by Dependabot (the one Dockerfile it covers); official |
 | `oven/bun` | `1.4.4-slim` | Release image (`scripts/release/flisk-image.Dockerfile`) | Exact version plus digest; official |
-| `oven/bun` | `1.3` | Scaffolded `Dockerfile` that `flisk up` does not build | Minor line, no digest (the user owns the file); official |
+| `oven/bun` | `1.4` | Scaffolded `Dockerfile` that `flisk up` does not build | Minor line, no digest (the user owns the file); official |
 | `node` | `22-alpine` | Golden Node backend layer | Major line plus digest; official |
 | `node` | `22-slim` | Generated Node and Next.js `Dockerfile` | Major line plus digest; official |
 | `nginx` | `1.30-alpine` | Golden static frontend layer, non-golden runtime layer, bring-your-own placeholder `Dockerfile` | Stable line plus digest; official |
