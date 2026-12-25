@@ -1,0 +1,58 @@
+# One-off test for 1.4.96 (#993): a project from an older starter builds again. Never merged.
+name: TEST | old starter install-deps
+on:
+  push:
+    branches: [claude/cli-test-old-starter-install-deps-2f6c]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: old starter with ${{ matrix.version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.4.95", "local"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-tilt
+      - uses: ./.github/actions/free-postgres-port
+      - uses: ./.github/actions/install-flisk
+        with:
+          version: ${{ matrix.version }}
+      - name: Make the project with the starter's old script, committed
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w"
+          flisk project saas --yes </dev/null
+          cd flisk-saas-starter
+          f=shared-platform-engineering/docker-templates/install-deps.sh
+          cp "$GITHUB_WORKSPACE/cli/src/generator/__tests__/fixtures/install-deps-starters.sh" "$f"
+          git config user.name test && git config user.email test@example.com
+          git add -A && (git commit -qm "old starter script" || true)
+          sha256sum "$f"
+          grep -n 'concurrent-tasks\|bun install --' "$f"
+      - name: Start it
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/w/flisk-saas-starter"
+          timeout 1200 flisk up --wait </dev/null 2>&1 | tail -150; code=${PIPESTATUS[0]}
+          echo "flisk up exit $code"
+          grep -n 'concurrent-tasks\|bun install --\|bun install \$args' shared-platform-engineering/docker-templates/install-deps.sh || true
+          git status --short | head
+          flisk status || true
+          exit "$code"
+      - name: Diagnostics
+        if: failure()
+        run: |
+          cd "$RUNNER_TEMP/w/flisk-saas-starter"
+          flisk logs --tail 200 2>&1 | tail -200 || true
+          docker ps -a || true
