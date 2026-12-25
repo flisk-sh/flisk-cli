@@ -2058,6 +2058,12 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
         let registrationUnchanged = existingRegistrationConfig !== undefined &&
             updatedServiceJson !== undefined &&
             isDeepStrictEqual(existingRegistrationConfig, updatedServiceJson);
+        const folder = relative(projectRoot, fullPath).split(sep).join("/");
+        const workspacesNote = resourceType === "sdk" &&
+            existsSync(join(fullPath, "package.json")) &&
+            isOutsideWorkspaces(projectRoot, folder)
+            ? `Services cannot import this package yet. Add "${folder}" to "workspaces" in package.json, then install again.`
+            : undefined;
         const report = (action) => {
             const warnings = [
                 ...(localByDefault
@@ -2066,6 +2072,7 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
                     ]
                     : []),
                 ...(stackNote ? [stackNote] : []),
+                ...(workspacesNote ? [workspacesNote] : []),
                 ...(isRenamingExisting && existingManifestName
                     ? [
                         `Existing resource "${existingManifestName}" at ${finalResourcePath} will be renamed to "${resourceName}"`,
@@ -2191,6 +2198,8 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
         };
         // Handle existing resource registration
         if (updatedServiceJson) {
+            if (workspacesNote)
+                console.log(chalk.yellow(`⚠️  ${workspacesNote}`));
             if (registrationUnchanged) {
                 if (options.dryRun)
                     return preview();
@@ -2208,10 +2217,6 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
                 : "\n✅ Existing resource registered successfully!"));
             console.log(chalk.gray(`\nLocation: ${fullPath}`));
             console.log(chalk.gray(`\nNext steps:`));
-            const folder = relative(projectRoot, fullPath).split(sep).join("/");
-            if (resourceType === "sdk" && isOutsideWorkspaces(projectRoot, folder)) {
-                console.log(chalk.gray(`  Add "${folder}" to "workspaces" in package.json, then install again, so services can import it`));
-            }
             console.log(chalk.gray(`  flisk up ${stackName}`));
             return report("registered");
         }

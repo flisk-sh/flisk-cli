@@ -100,7 +100,12 @@ describe("flisk resource --type sdk (#1010)", () => {
     const hint = 'Add "packages/shared" to "workspaces" in package.json';
 
     fs.writeFileSync(rootPackage, '{"workspaces":["services/*/*"]}');
+    // A package in another language has no package.json and cannot be a workspace.
+    expect(register().stdout).not.toContain(hint);
+    fs.writeFileSync(path.join(shared, "package.json"), '{"name":"@x/shared"}');
     expect(register().stdout).toContain(hint);
+    const again = runFlisk(["resource", "shared", "--type", "sdk", "--yes"], { cwd: projectRoot });
+    expect(again.stdout).toContain(hint);
 
     fs.writeFileSync(rootPackage, '{"workspaces":["services/*/*","packages/*"]}');
     const registered = register();
