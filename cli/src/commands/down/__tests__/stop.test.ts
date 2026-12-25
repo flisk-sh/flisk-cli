@@ -547,6 +547,7 @@ describe("purgeOrWarn", () => {
     verify.projectArtifacts.mockReturnValue({
       name: "test-project",
       sharedVolumeProtected,
+      protectedVolumes: sharedVolumeProtected ? [VOLUME] : [],
       artifacts: {
         containers: [],
         volumes: sharedVolumeProtected ? ["cache"] : [VOLUME, "cache"],
@@ -594,6 +595,21 @@ describe("purgeOrWarn", () => {
     expect(result?.problems).toContain(
       `Could not drop this checkout's databases: ${NO_POSTGRES_CONTAINER}`,
     );
+  });
+
+  it("says that the volume stays when another checkout uses it", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    withVolume(true);
+    purge.removeProjectArtifacts.mockReturnValue({
+      removed: { containers: [], volumes: ["cache"], networks: [], images: [] },
+      kept: [],
+    });
+    const result = purgeOrWarn(projectRoot, false, dropped());
+    expect(result?.problems).toEqual([]);
+    expect(result?.kept).toEqual([
+      { kind: "volumes", name: VOLUME, reason: "another checkout of this project uses it" },
+    ]);
+    expect(log.mock.calls.flat().join("\n")).toContain(`Kept volume ${VOLUME}`);
   });
 
   it("warns when the project name cannot be read", () => {

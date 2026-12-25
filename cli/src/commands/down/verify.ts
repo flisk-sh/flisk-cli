@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import chalk from "chalk";
 import {
@@ -93,7 +93,10 @@ function hasOtherCheckout(
 ): boolean {
   if (checkoutDatabaseSuffix(projectRoot, { persist: false })) return true;
   const here = canonicalCheckoutPath(projectRoot);
-  return (recordRoots ?? []).some((root) => canonicalCheckoutPath(root) !== here);
+  // A recorded folder that is gone is no reason to keep the volume. If its databases are still there, Postgres says so.
+  return (recordRoots ?? []).some(
+    (root) => canonicalCheckoutPath(root) !== here && existsSync(root),
+  );
 }
 
 /** The Docker objects a purge of this checkout would remove. */
@@ -102,6 +105,8 @@ export interface PurgeTargets {
   artifacts: ProjectArtifacts;
   /** The Postgres volume exists, and is left out of `artifacts` because another checkout is on record. */
   sharedVolumeProtected: boolean;
+  /** That volume, named so the purge can say it was kept. */
+  protectedVolumes?: string[];
 }
 
 /** This project's Docker objects for `--purge`; undefined when the project name cannot be read. */
@@ -130,6 +135,9 @@ export function projectArtifacts(projectRoot: string): PurgeTargets | undefined 
   return {
     name,
     sharedVolumeProtected,
+    protectedVolumes: sharedVolumeProtected
+      ? artifacts.volumes.filter((volume) => isSharedPostgresVolume(volume, name))
+      : [],
     artifacts: sharedVolumeProtected
       ? {
           ...artifacts,

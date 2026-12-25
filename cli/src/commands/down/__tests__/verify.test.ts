@@ -177,12 +177,16 @@ describe("projectArtifacts", () => {
     ]);
   });
 
-  it("protects the shared Postgres volume when another checkout root exists (#4698)", () => {
+  it.each([
+    ["protects the shared Postgres volume when another checkout root exists (#4698)", true],
+    ["does not count a recorded checkout whose folder is gone (#984)", false],
+  ])("%s", (_name, exists) => {
+    const other = exists ? makeDownTempProject() : join(projectRoot, "deleted-checkout");
     registry.readProjectRecords.mockReturnValue([
       {
         name: "test-project",
         stacks: ["app"],
-        roots: ["/other-checkout", projectRoot],
+        roots: [other, projectRoot],
         updatedAt: "2026-01-01T00:00:00.000Z",
       },
     ]);
@@ -194,8 +198,10 @@ describe("projectArtifacts", () => {
     });
 
     const found = projectArtifacts(projectRoot);
-    expect(found?.sharedVolumeProtected).toBe(true);
-    expect(found?.artifacts.volumes).toEqual([]);
+    const volume = "test-project-database-management_test_project_postgres_data";
+    expect(found?.sharedVolumeProtected).toBe(exists);
+    expect(found?.artifacts.volumes).toEqual(exists ? [] : [volume]);
+    expect(found?.protectedVolumes).toEqual(exists ? [volume] : []);
   });
 });
 

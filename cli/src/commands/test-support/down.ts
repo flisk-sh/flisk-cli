@@ -135,7 +135,7 @@ vi.mock("../../utils/project-owner.js", async (importOriginal) => ({
 vi.mock("../../utils/project-registry.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/project-registry.js")>()),
   readProjectRecords: () => [
-    { name: "test-project", roots: ["/here"], stacks: ["retired"], updatedAt: "" },
+    { name: "test-project", roots: [tmpdir()], stacks: ["retired"], updatedAt: "" },
     { name: "test-project-admin", roots: ["/gone"], stacks: [], updatedAt: "" },
   ],
 }));
