@@ -613,6 +613,8 @@ describe("flisk status", () => {
       expect(output).not.toContain("restart needed");
       expect(output).toMatch(/- orders-web.*stopped \(not part of this run\)/);
       expect(await runStatus(["--unhealthy"])).not.toContain("orders-web");
+      const billing = await runStatus(["--stack", "billing", "--unhealthy"]);
+      expect(billing).toContain("None of these services is part of this run: invoices");
       vi.mocked(readTiltFocus).mockResolvedValue(null);
     });
 

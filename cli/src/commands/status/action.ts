@@ -826,7 +826,12 @@ export async function statusAction(options: StatusActionOptions, command: Comman
             !state?.isLeftOut && !hasNoOwnProcess(resource, state) && state?.status !== "ready"
           );
         });
-        if (notRunning.length === 0) {
+        const leftOut = healthResources.filter((resource) => states[resource.name]?.isLeftOut);
+        if (leftOut.length > 0 && leftOut.length === healthResources.length) {
+          showDetail(
+            `None of these services is part of this run: ${leftOut.map((r) => r.name).join(", ")}.`,
+          );
+        } else if (notRunning.length === 0) {
           showDetail(chalk.green("All services are healthy."));
         } else {
           const names = notRunning.map((resource) => resource.name).join(", ");
