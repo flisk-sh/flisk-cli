@@ -48,6 +48,7 @@ import { localPackageManager } from "../utils/which.js";
 import { localInstallHint } from "./create/recovery.js";
 export { getDockerfileTemplate, getShutdownHandlerTemplate, getTestTemplate, getWorkerIndexTemplate, } from "../generator/resource-templates.js";
 import { enforceFliskVersionGate } from "../utils/flisk-version-gate.js";
+import { isOutsideWorkspaces } from "../utils/workspace-globs.js";
 const RESOURCE_COMMAND_HINTS = {
     list: "flisk resources",
     ls: "flisk resources",
@@ -2207,6 +2208,10 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
                 : "\n✅ Existing resource registered successfully!"));
             console.log(chalk.gray(`\nLocation: ${fullPath}`));
             console.log(chalk.gray(`\nNext steps:`));
+            const folder = relative(projectRoot, fullPath).split(sep).join("/");
+            if (resourceType === "sdk" && isOutsideWorkspaces(projectRoot, folder)) {
+                console.log(chalk.gray(`  Add "${folder}" to "workspaces" in package.json, then install again, so services can import it`));
+            }
             console.log(chalk.gray(`  flisk up ${stackName}`));
             return report("registered");
         }

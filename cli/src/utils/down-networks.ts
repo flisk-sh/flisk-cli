@@ -114,9 +114,8 @@ export interface PruneNetworksPlan {
 }
 
 /**
- * What {@link pruneProjectNetworks} would do, without removing anything: the same exact project network names, each
- * checked with `docker ps --filter network=<name>` for running attached containers (the reason `docker network rm`
- * refuses one). `down` stops before it prunes, so containers of the compose projects in `stoppedByDown` (this project's
+ * What {@link pruneProjectNetworks} would do, without removing anything: the same exact project network names, all
+ * checked with one `docker ps` for running attached containers (the reason `docker network rm` refuses one, #872). `down` stops before it prunes, so containers of the compose projects in `stoppedByDown` (this project's
  * stacks, from {@link projectComposeProjects}) do not count: they will be gone by the time the network is removed.
  */
 export function planProjectNetworkPrune(
@@ -127,28 +126,34 @@ export function planProjectNetworkPrune(
   const existing = new Set(listProjectNetworks(commandRunner));
   const stopped = new Set(stoppedByDown);
   const plan: PruneNetworksPlan = { remove: [], keep: [] };
-  for (const name of projectNetworkNames(projectName)) {
-    if (!existing.has(name)) continue;
-    let composeProjects: string[];
-    try {
-      composeProjects = commandRunner("docker", [
-        "ps",
-        "--filter",
-        `network=${name}`,
-        "--format",
-        // The `c:` prefix keeps a line for a container without a compose label (an empty label is not "no container").
-        'c:{{.Label "com.docker.compose.project"}}',
-      ])
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.startsWith("c:"))
-        .map((line) => line.slice(2));
-    } catch (err) {
-      const stderr = String((err as { stderr?: Buffer | string }).stderr ?? err).trim();
-      plan.keep.push({ name, reason: stderr.split(/\r?\n/)[0] ?? "" });
-      continue;
-    }
-    const remaining = composeProjects.filter((project) => !project || !stopped.has(project)).length;
+  const names = projectNetworkNames(projectName).filter((name) => existing.has(name));
+  if (names.length === 0) return plan;
+  let containers: { networks: string[]; composeProject: string }[];
+  try {
+    containers = commandRunner("docker", [
+      "ps",
+      // Several network filters mean "attached to any of them".
+      ...names.flatMap((name) => ["--filter", `network=${name}`]),
+      "--format",
+      '{{.Networks}}\t{{.Label "com.docker.compose.project"}}',
+    ])
+      .split(/\r?\n/)
+      .filter((line) => line.trim())
+      .map((line) => {
+        const [networks = "", composeProject = ""] = line.split("\t");
+        return { networks: networks.trim().split(","), composeProject: composeProject.trim() };
+      });
+  } catch (err) {
+    const stderr = String((err as { stderr?: Buffer | string }).stderr ?? err).trim();
+    const reason = stderr.split(/\r?\n/)[0] ?? "";
+    return { remove: [], keep: names.map((name) => ({ name, reason })) };
+  }
+  for (const name of names) {
+    // A container without a compose project is never one that `down` stopped.
+    const remaining = containers.filter(
+      ({ networks, composeProject }) =>
+        networks.includes(name) && (!composeProject || !stopped.has(composeProject)),
+    ).length;
     if (remaining > 0) {
       plan.keep.push({
         name,

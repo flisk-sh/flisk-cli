@@ -317,7 +317,7 @@ export async function stopRunningStack(stack, options = {}) {
     }
     const stopCompose = options.stopCompose ?? stopProjectComposeProjects;
     try {
-        const result = stopCompose(stack.folder, runner);
+        const result = await stopCompose(stack.folder, options.commandRunner);
         for (const name of result.stopped)
             stopped.push(`compose ${name}`);
         if (result.failed.length > 0) {

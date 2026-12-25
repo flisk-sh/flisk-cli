@@ -175,7 +175,7 @@ def test_image_prebuild_retries_failures_in_one_serial_gate():
     assert "def image_retry_script():" in windows
     # One build line each for the recorded first attempt and the reuse fallback; neither retries inline.
     assert windows.count("docker build --network host --target $env:FLISK_TARGET") == 2
-    assert "serially (transient BuildKit cache error)" in windows
+    assert "serially, in case the failure was a BuildKit cache error" in windows
     prebuild = windows.split("def prebuild_image_script", 1)[1].split("\ndef image_retry_script", 1)[0]
     # The recorded first attempt marks `.failed` and exits 0, leaving the retry to the gate.
     assert "queued for one serial retry" in prebuild and ".failed" in prebuild

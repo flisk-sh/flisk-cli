@@ -215,13 +215,17 @@ export const configCommand = addProjectOption(new Command("config"), "config")
       )
       .option("--json", "Emit a machine-readable verification report")
       .option(
+        "-q, --quiet",
+        "Print nothing when all files are in sync, and only what is wrong otherwise",
+      )
+      .option(
         "--diff <file>",
         `Include a capped diff for this reported file (repeatable, max ${VERIFY_DIFF_LINE_LIMIT} lines per file)`,
         collectDiffFiles,
       )
       .addHelpText(
         "after",
-        `\nExamples:\n  flisk config verify\n  flisk config verify --json\n  flisk config verify --diff Tiltfile --json`,
+        `\nExamples:\n  flisk config verify\n  flisk config verify --json\n  flisk config verify --quiet\n  flisk config verify --diff Tiltfile --json`,
       )
       .action(async (options) => {
         const action = async (): Promise<void> => {
@@ -353,7 +357,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
             return;
           }
 
-          console.log(chalk.blue("🔍 Verifying configuration...\n"));
+          if (!options.quiet) console.log(chalk.blue("🔍 Verifying configuration...\n"));
 
           for (const warning of result.warnings) {
             console.warn(chalk.yellow(`⚠️  ${warning}`));
@@ -367,7 +371,9 @@ export const configCommand = addProjectOption(new Command("config"), "config")
           }
           if (!prismaOk) showError(prismaConsistency.message);
 
-          if (!isNativeProject(resources) && sharedPostgres.willStart) {
+          // The notes about Postgres are not problems.
+          const hasPostgresNotes = !options.quiet && !isNativeProject(resources);
+          if (hasPostgresNotes && sharedPostgres.willStart) {
             // Project resource set (discoverResourcesFromRoot), not a flisk up --only filter.
             // Feature-on alone is not new behavior — print gray so default projects are not noisy.
             // dependsOn is the reason Postgres starts when the feature is off — green.
@@ -394,10 +400,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
                 ),
               );
             }
-          } else if (
-            !isNativeProject(resources) &&
-            sharedPostgres.focusWouldEnableDatabaseManagement
-          ) {
+          } else if (hasPostgresNotes && sharedPostgres.focusWouldEnableDatabaseManagement) {
             console.log(
               chalk.yellow(
                 "ℹ️  Postgres will not start from project.json/generated Tiltfile, but default focus/CORE_INFRA expansion would enable database-management on a typical flisk up",
@@ -411,7 +414,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
             prismaOk &&
             overrideErrors.length === 0
           ) {
-            console.log(chalk.green("✅ All files are in sync!"));
+            if (!options.quiet) console.log(chalk.green("✅ All files are in sync!"));
             return;
           } else {
             console.log(chalk.yellow("⚠️  Configuration issues found:"));

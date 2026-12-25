@@ -174,7 +174,7 @@ export async function stopTiltStack(projectRoot, options) {
     if (result.exitCode !== 0) {
         let fallback;
         try {
-            fallback = stopProjectComposeProjects(projectRoot);
+            fallback = await stopProjectComposeProjects(projectRoot);
         }
         catch {
             handleTiltFailure("down", result.exitCode);
