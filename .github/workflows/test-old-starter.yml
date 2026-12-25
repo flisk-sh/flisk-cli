@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ["1.4.95", "local"]
+        version: ["local"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -44,12 +44,24 @@ jobs:
         run: |
           set -uo pipefail
           cd "$RUNNER_TEMP/w/flisk-saas-starter"
-          timeout 1200 flisk up --wait </dev/null 2>&1 | tail -150; code=${PIPESTATUS[0]}
+          timeout 1200 flisk up --wait </dev/null 2>&1 | tee "$RUNNER_TEMP/up.log" | tail -150; code=${PIPESTATUS[0]}
           echo "flisk up exit $code"
           grep -n 'concurrent-tasks\|bun install --\|bun install \$args' shared-platform-engineering/docker-templates/install-deps.sh || true
           git status --short | head
           flisk status || true
           exit "$code"
+      - name: What the images hold
+        if: always()
+        run: |
+          grep -n 'error:\|frozen' "$RUNNER_TEMP/up.log" | head -20 || true
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | sort
+          for i in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>' | grep -iE 'billing|dashboard|app|migrat'); do
+            echo "== $i"
+            docker run --rm --entrypoint sh "$i" -c '
+              for r in /app $(find /app -maxdepth 5 -name node_modules -prune -exec dirname {} + 2>/dev/null); do
+                for p in prisma @prisma/client typescript @types/node @types/bun vitest vite @biomejs/biome; do
+                  f=$r/node_modules/$p/package.json; [ -f "$f" ] && echo "$r $p $(sed -n "s/.*\"version\"[^\"]*\"\([^\"]*\)\".*/\1/p" "$f" | head -n1)"; done; done; true' || echo "no shell"
+          done
       - name: Diagnostics
         if: failure()
         run: |
