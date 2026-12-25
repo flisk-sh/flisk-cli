@@ -38,6 +38,15 @@ describe("shipped runtime assets", () => {
     expect(isShippedRuntimeAsset("install-deps.sh", Buffer.from(edited))).toBe(false);
   });
 
+  it("leaves the current script with --ignore-scripts added alone, a guard some projects keep on purpose", () => {
+    const current = readFileSync(resolve(templates, "install-deps.sh"), "utf-8");
+    const guarded = current
+      .replace("bun install $args", "bun install --ignore-scripts $args")
+      .replace(/ # NOSONAR S6505.*/, "");
+    expect(guarded).toContain("bun install --ignore-scripts $args");
+    expect(isShippedRuntimeAsset("install-deps.sh", Buffer.from(guarded))).toBe(false);
+  });
+
   it("does not recognise an edited copy, another script's content or an unknown file", () => {
     const edited = Buffer.concat([oldScript, Buffer.from("echo ours\n")]);
     expect(isShippedRuntimeAsset("install-deps.sh", edited)).toBe(false);
