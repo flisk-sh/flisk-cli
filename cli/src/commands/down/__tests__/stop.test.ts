@@ -114,7 +114,8 @@ const verify = vi.hoisted(() => {
               networks: string[];
               images: string[];
             };
-            sharedVolumeProtected: boolean;
+            sharedVolumeProtected?: boolean;
+            protectedVolumes?: string[];
           }
         | undefined => ({
         name: "test-project",
@@ -417,7 +418,7 @@ describe("stopTiltStack", () => {
   it("stops tilt up first, then runs tilt down", async () => {
     const outcome = await stopTiltStack(projectRoot, { idle: false, json: false, verbose: false });
     expect(cleanup.stopProjectTiltUp).toHaveBeenCalledWith("/project/Tiltfile");
-    expect(cleanup.waitForTiltUpExit).toHaveBeenCalledWith("/project/Tiltfile");
+    expect(cleanup.waitForTiltUpExit).toHaveBeenCalledWith([42]);
     expect(tilt.runTilt).toHaveBeenCalledWith("down", ["-f", "/project/Tiltfile"], {
       verbose: false,
       inheritStdio: true,
