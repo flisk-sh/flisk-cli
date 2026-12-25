@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [purge, only]
+        script: [purge]
     name: ${{ matrix.script }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
