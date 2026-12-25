@@ -7,6 +7,7 @@ import {
   dropCheckoutDatabases,
   isSharedPostgresVolume,
   NO_POSTGRES_CONTAINER,
+  POSTGRES_STOPPED,
   previewCheckoutDatabaseDrop,
   sharedPostgresContainer,
 } from "../checkout-database-purge.js";
@@ -147,7 +148,7 @@ describe("previewCheckoutDatabaseDrop (#984)", () => {
 
   it("does not start a stopped Postgres", () => {
     const { calls, result } = preview(false, true);
-    expect(result.skipped).toBe("my_shop_postgres is stopped");
+    expect(result.skipped).toBe(POSTGRES_STOPPED);
     expect(calls.every(([command]) => command === "ps")).toBe(true);
   });
 

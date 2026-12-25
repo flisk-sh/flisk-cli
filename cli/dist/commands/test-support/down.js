@@ -4,12 +4,13 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-const { runTiltMock, buildTiltDownArgsMock, getContainerRuntimeStatusMock, isTiltAvailableMock, pruneProjectNetworksMock, planProjectNetworkPruneMock, stopProjectTiltUpMock, waitForTiltUpExitMock, createJsonEmitterMock, findRunningFliskProjectsMock, pruneDockerBuildCacheMock, trimColimaAndMeasureMock, stopProjectComposeProjectsMock, lookupProjectTiltUpPidsMock, probeProjectIdleMock, projectComposeProjectsMock, listProjectArtifactsMock, removeProjectArtifactsMock, dropCheckoutDatabasesMock, previewDatabaseDropMock, foreignOwnersMock, findComposeWatchersMock, stopComposeWatchersMock, } = vi.hoisted(() => ({
+const { runTiltMock, buildTiltDownArgsMock, getContainerRuntimeStatusMock, isTiltAvailableMock, pruneProjectNetworksMock, planProjectNetworkPruneMock, stopProjectTiltUpMock, waitForTiltUpExitMock, createJsonEmitterMock, findRunningFliskProjectsMock, pruneDockerBuildCacheMock, trimColimaAndMeasureMock, stopProjectComposeProjectsMock, lookupProjectTiltUpPidsMock, probeProjectIdleMock, projectComposeProjectsMock, listProjectArtifactsMock, removeProjectArtifactsMock, dropCheckoutDatabasesMock, folderHoldsProjectMock, previewDatabaseDropMock, foreignOwnersMock, findComposeWatchersMock, stopComposeWatchersMock, } = vi.hoisted(() => ({
     foreignOwnersMock: vi.fn(() => []),
     findComposeWatchersMock: vi.fn(() => []),
     stopComposeWatchersMock: vi.fn(() => []),
     listProjectArtifactsMock: vi.fn(),
     removeProjectArtifactsMock: vi.fn(),
+    folderHoldsProjectMock: vi.fn(() => true),
     dropCheckoutDatabasesMock: vi.fn(() => ({
         suffix: "",
         dropped: ["test_project_api"],
@@ -93,6 +94,8 @@ vi.mock("../../utils/project-owner.js", async (importOriginal) => ({
 }));
 vi.mock("../../utils/project-registry.js", async (importOriginal) => ({
     ...(await importOriginal()),
+    // "/here" stands for another checkout that is still there.
+    folderHoldsProject: folderHoldsProjectMock,
     readProjectRecords: () => [
         { name: "test-project", roots: ["/here"], stacks: ["retired"], updatedAt: "" },
         { name: "test-project-admin", roots: ["/gone"], stacks: [], updatedAt: "" },
@@ -165,6 +168,7 @@ export function downTestContext() {
                 others: [],
             });
         }
+        folderHoldsProjectMock.mockReset().mockReturnValue(true);
         foreignOwnersMock.mockReset().mockReturnValue([]);
         collectLeftoversMock.mockReset().mockResolvedValue(null);
         promptConfirmMock.mockReset().mockResolvedValue(false);
@@ -280,4 +284,4 @@ export function expectDeprecatedAliasBehavior(warn) {
     expect(buildTiltDownArgsMock).toHaveBeenCalledWith(expect.not.objectContaining({ force: true }));
     expectDownTiltInvocation();
 }
-export { afterEach, beforeEach, buildTiltDownArgs, buildTiltDownArgsMock, collectLeftoversMock, createJsonEmitterMock, describe, downCommand, dropCheckoutDatabasesMock, expect, findComposeWatchersMock, findRunningFliskProjectsMock, foreignOwnersMock, getContainerRuntimeStatusMock, isTiltAvailableMock, it, join, listProjectArtifactsMock, lookupProjectTiltUpPidsMock, mkdirSync, mkdtempSync, originalCwd, planProjectNetworkPruneMock, previewDatabaseDropMock, probeProjectIdleMock, projectComposeProjectsMock, promptConfirmMock, pruneDockerBuildCacheMock, pruneProjectNetworksMock, realpathSync, removeProjectArtifactsMock, rmSync, runTiltMock, setupTestProject, stopComposeWatchersMock, stopProjectComposeProjectsMock, stopProjectTiltUpMock, tmpdir, trimColimaAndMeasureMock, VALID_PROJECT_CONFIG, vi, waitForTiltUpExitMock, writeFileSync, };
+export { afterEach, beforeEach, buildTiltDownArgs, buildTiltDownArgsMock, collectLeftoversMock, createJsonEmitterMock, describe, downCommand, dropCheckoutDatabasesMock, expect, findComposeWatchersMock, findRunningFliskProjectsMock, folderHoldsProjectMock, foreignOwnersMock, getContainerRuntimeStatusMock, isTiltAvailableMock, it, join, listProjectArtifactsMock, lookupProjectTiltUpPidsMock, mkdirSync, mkdtempSync, originalCwd, planProjectNetworkPruneMock, previewDatabaseDropMock, probeProjectIdleMock, projectComposeProjectsMock, promptConfirmMock, pruneDockerBuildCacheMock, pruneProjectNetworksMock, realpathSync, removeProjectArtifactsMock, rmSync, runTiltMock, setupTestProject, stopComposeWatchersMock, stopProjectComposeProjectsMock, stopProjectTiltUpMock, tmpdir, trimColimaAndMeasureMock, VALID_PROJECT_CONFIG, vi, waitForTiltUpExitMock, writeFileSync, };

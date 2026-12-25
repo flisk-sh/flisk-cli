@@ -39,6 +39,8 @@ export function checkoutDatabaseDropPlan(databases, suffix) {
 }
 /** `skipped` when there is no Postgres container: harmless only if no data volume was left behind either. */
 export const NO_POSTGRES_CONTAINER = "The shared Postgres container does not exist";
+/** `skipped` in a preview when the container is stopped. The purge itself starts it to look, so this never means "kept". */
+export const POSTGRES_STOPPED = "The shared Postgres container is stopped";
 function lines(text) {
     return text
         .split(/\r?\n/)
@@ -98,7 +100,7 @@ export function previewCheckoutDatabaseDrop(projectName, suffix, docker = defaul
     if (state === "missing")
         return { ...result, skipped: NO_POSTGRES_CONTAINER };
     if (state === "stopped")
-        return { ...result, skipped: `${container} is stopped` };
+        return { ...result, skipped: POSTGRES_STOPPED };
     try {
         const databases = listDatabases(docker, container, toComposeProjectName(projectName));
         const dropped = checkoutDatabaseDropPlan(databases, suffix);

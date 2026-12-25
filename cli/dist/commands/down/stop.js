@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
-import { dropCheckoutDatabases, NO_POSTGRES_CONTAINER, previewCheckoutDatabaseDrop, } from "../../utils/checkout-database-purge.js";
+import { dropCheckoutDatabases, NO_POSTGRES_CONTAINER, POSTGRES_STOPPED, previewCheckoutDatabaseDrop, } from "../../utils/checkout-database-purge.js";
 import { exportCheckoutEnv } from "../../utils/checkout-id.js";
 import { formatBytes, trimColimaAndMeasure } from "../../utils/colima-disk.js";
 import { checkoutDatabaseSuffix } from "../../utils/database-name.js";
@@ -330,9 +330,18 @@ export function previewPurge(projectRoot) {
     if (!found)
         return undefined;
     const databases = previewCheckoutDatabaseDrop(found.name, checkoutDatabaseSuffix(projectRoot, { persist: false }));
-    const { artifacts, kept } = withholdSharedVolume(found, databases);
+    // The purge starts a stopped Postgres to look inside, and may then delete the volume, so never promise it stays.
+    const isStopped = databases.skipped === POSTGRES_STOPPED;
+    const { artifacts, kept } = isStopped
+        ? { artifacts: found.artifacts, kept: [] }
+        : withholdSharedVolume(found, databases);
     const lines = [
         ...(databases.dropped.length > 0 ? [`databases: ${databases.dropped.join(", ")}`] : []),
+        ...(isStopped
+            ? [
+                "databases: all of this checkout's (Postgres is stopped, so they cannot be listed yet; its volume stays only if another checkout has databases in it)",
+            ]
+            : []),
         ...describeArtifacts(artifacts),
     ];
     return {

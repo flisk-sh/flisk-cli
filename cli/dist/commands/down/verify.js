@@ -10,7 +10,7 @@ import { dockerProjectName } from "../../utils/docker-project-name.js";
 import { lookupProjectTiltUpPids, probeProjectIdle, projectComposeProjects, } from "../../utils/down-cleanup.js";
 import { collectLeftovers, formatLeftovers } from "../../utils/down-leftovers.js";
 import { listProjectArtifacts, } from "../../utils/project-purge.js";
-import { readProjectRecords } from "../../utils/project-registry.js";
+import { folderHoldsProject, readProjectRecords } from "../../utils/project-registry.js";
 import { getTiltfilePath } from "../../utils/tilt.js";
 import { allStackNames } from "./find.js";
 /**
@@ -67,12 +67,12 @@ function canonicalCheckoutPath(dir) {
         return resolve(dir);
     }
 }
-function hasOtherCheckout(projectRoot, recordRoots) {
+function hasOtherCheckout(projectRoot, name, recordRoots) {
     if (checkoutDatabaseSuffix(projectRoot, { persist: false }))
         return true;
     const here = canonicalCheckoutPath(projectRoot);
-    // A recorded folder that is gone is no reason to keep the volume. If its databases are still there, Postgres says so.
-    return (recordRoots ?? []).some((root) => canonicalCheckoutPath(root) !== here && existsSync(root));
+    // A recorded folder that is gone, or holds another project now, is no reason to keep the volume. If its databases are still there, Postgres says so.
+    return (recordRoots ?? []).some((root) => canonicalCheckoutPath(root) !== here && folderHoldsProject(root, name));
 }
 /** This project's Docker objects for `--purge`; undefined when the project name cannot be read. */
 export function projectArtifacts(projectRoot) {
@@ -96,7 +96,7 @@ export function projectArtifacts(projectRoot) {
     // Only protect the shared Postgres volume when another checkout or linked worktree shares it (#4698).
     // A sole checkout's `flisk down --purge` must remove the Postgres data volume too (#984).
     const sharedVolumeProtected = artifacts.volumes.some((volume) => isSharedPostgresVolume(volume, name)) &&
-        hasOtherCheckout(projectRoot, record?.roots);
+        hasOtherCheckout(projectRoot, name, record?.roots);
     return {
         name,
         sharedVolumeProtected,

@@ -25,7 +25,7 @@ import {
   type ProjectArtifacts,
   type PurgeResult,
 } from "../../utils/project-purge.js";
-import { readProjectRecords } from "../../utils/project-registry.js";
+import { folderHoldsProject, readProjectRecords } from "../../utils/project-registry.js";
 import { getTiltfilePath } from "../../utils/tilt.js";
 import { allStackNames } from "./find.js";
 
@@ -89,13 +89,14 @@ function canonicalCheckoutPath(dir: string): string {
 
 function hasOtherCheckout(
   projectRoot: string,
+  name: string,
   recordRoots: readonly string[] | undefined,
 ): boolean {
   if (checkoutDatabaseSuffix(projectRoot, { persist: false })) return true;
   const here = canonicalCheckoutPath(projectRoot);
-  // A recorded folder that is gone is no reason to keep the volume. If its databases are still there, Postgres says so.
+  // A recorded folder that is gone, or holds another project now, is no reason to keep the volume. If its databases are still there, Postgres says so.
   return (recordRoots ?? []).some(
-    (root) => canonicalCheckoutPath(root) !== here && existsSync(root),
+    (root) => canonicalCheckoutPath(root) !== here && folderHoldsProject(root, name),
   );
 }
 
@@ -131,7 +132,7 @@ export function projectArtifacts(projectRoot: string): PurgeTargets | undefined 
   // A sole checkout's `flisk down --purge` must remove the Postgres data volume too (#984).
   const sharedVolumeProtected =
     artifacts.volumes.some((volume) => isSharedPostgresVolume(volume, name)) &&
-    hasOtherCheckout(projectRoot, record?.roots);
+    hasOtherCheckout(projectRoot, name, record?.roots);
   return {
     name,
     sharedVolumeProtected,
