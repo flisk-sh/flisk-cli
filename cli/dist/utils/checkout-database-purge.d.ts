@@ -15,9 +15,13 @@ export interface CheckoutDatabaseDrop {
         name: string;
         reason: string;
     }[];
+    /** Databases left alone because they belong to another checkout. Empty, and meaningless, when `skipped` is set. */
+    others: string[];
     /** Why no database was dropped, when the Postgres container could not be queried. */
     skipped?: string;
 }
+/** `skipped` when there is no Postgres container: harmless only if no data volume was left behind either. */
+export declare const NO_POSTGRES_CONTAINER = "The shared Postgres container does not exist";
 /**
  * Drops only the current checkout's logical databases from the project's shared Postgres (#4698).
  *
@@ -26,3 +30,5 @@ export interface CheckoutDatabaseDrop {
  * checkout's databases before the container is stopped. A missing or stopped container is a no-op, not a failure.
  */
 export declare function dropCheckoutDatabases(projectName: string, suffix: string, docker?: DockerRun): CheckoutDatabaseDrop;
+/** What {@link dropCheckoutDatabases} would drop, for a preview: it asks a running Postgres and changes nothing. */
+export declare function previewCheckoutDatabaseDrop(projectName: string, suffix: string, docker?: DockerRun): CheckoutDatabaseDrop;
