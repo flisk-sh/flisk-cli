@@ -1,46 +1,20 @@
-# Temporary: `flisk up` on macOS and Windows with the oldest supported Node. This branch is never merged.
-name: Temporary Node 20.9 on macOS and Windows
+# Temporary: `flisk up` with local processes on an Apple silicon Mac with the oldest supported Node. This branch is never merged.
+name: Temporary Node 20.9 on Apple silicon
 on:
   push:
     branches: [claude/cli-test-mac-windows-node20-4c8e21]
 permissions:
   contents: read
-concurrency:
-  group: tmp-mac-windows-node20
-  cancel-in-progress: true
+  actions: read
 jobs:
-  pack:
-    runs-on: ubuntu-26.04
+  native:
+    name: local processes on macos-latest
+    runs-on: macos-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-bun
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.22.3
-      - run: |
-          bun install --frozen-lockfile --ignore-scripts
-          mkdir out && npm pack --pack-destination out
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: tarball
-          path: out/*.tgz
-          retention-days: 2
-  native:
-    name: local processes on ${{ matrix.os }}
-    needs: pack
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel, windows-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20.9.0
@@ -48,79 +22,8 @@ jobs:
         with:
           name: tarball
           path: out
-      - shell: bash
-        run: |
+          run-id: 51779581926
+          github-token: ${{ github.token }}
+      - run: |
           npm install -g --engine-strict --no-audit --no-fund ./out/*.tgz
           node tests/tmp-node20/native.mjs tests/fixtures/unopinionated
-  mac-docker:
-    name: Docker and Tilt on macos-15-intel
-    needs: pack
-    runs-on: macos-15-intel
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-bun
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 20.9.0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: tarball
-          path: out
-      - name: Start Docker in Colima
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
-        run: |
-          brew install colima docker docker-compose docker-buildx tilt
-          mkdir -p ~/.docker/cli-plugins
-          ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
-          ln -sfn "$(brew --prefix)/opt/docker-buildx/bin/docker-buildx" ~/.docker/cli-plugins/docker-buildx
-          colima start --cpu 4 --memory 9 --disk 40 --vm-type vz --mount-type virtiofs || { tail -50 ~/.colima/_lima/colima/*.log; exit 1; }
-          docker info | head -30
-      - run: |
-          npm install -g --engine-strict --no-audit --no-fund ./out/*.tgz
-          bash tests/tmp-node20/docker.sh
-  windows-wsl2:
-    name: Docker and Tilt in WSL2 on windows-latest
-    needs: pack
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: tarball
-          path: out
-      - name: Install WSL2 Ubuntu and keep it alive
-        shell: powershell
-        run: |
-          wsl --install Ubuntu --no-launch
-          wsl --set-default-version 2
-          wsl -d Ubuntu -u root -- bash -c "printf '[boot]\nsystemd=true\n' > /etc/wsl.conf"
-          wsl --terminate Ubuntu
-          wsl -d Ubuntu --exec dbus-launch true
-          wsl -d Ubuntu --exec uname -a
-          wsl -l -v
-      - name: Install the tools in Ubuntu
-        shell: powershell
-        run: |
-          wsl -d Ubuntu -u root -- bash ./tests/tmp-node20/wsl-setup.sh
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Local processes in WSL2
-        if: ${{ !cancelled() }}
-        shell: powershell
-        run: |
-          wsl -d Ubuntu -u root -- env PATH=/opt/n20/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=/root node tests/tmp-node20/native.mjs tests/fixtures/unopinionated
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Docker and Tilt in WSL2
-        if: ${{ !cancelled() }}
-        shell: powershell
-        run: |
-          wsl -d Ubuntu -u root -- env PATH=/opt/n20/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=/root bash ./tests/tmp-node20/docker.sh
-          if ($LASTEXITCODE -ne 0) { exit 1 }
