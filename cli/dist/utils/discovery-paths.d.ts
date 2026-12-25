@@ -5,6 +5,8 @@
 export declare function readDiscoveryPaths(projectRoot: string, { quiet }?: {
     quiet?: boolean | undefined;
 }): string[];
+/** The folders `repos` in .flisk/project.json clones into. `flisk config verify` reports a malformed entry; here it names nothing. */
+export declare function readRepoDirs(projectRoot: string): string[];
 /**
  * Whether a `discovery.paths` pattern names the directory at `dirSegments` (relative to the
  * project root, last segment included) with a literal segment, on the pattern itself or on the
