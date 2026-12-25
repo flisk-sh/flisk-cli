@@ -12,7 +12,15 @@ import { arrowSelect } from "../../utils/arrow-prompt.js";
 import { isWindows } from "../../utils/platform.js";
 import { clearFindOnPathCache, findOnPath } from "../../utils/which.js";
 
-export const BUN_NPM_COMMAND = "npm install -g bun";
+/** npm 12 skips a package's install script unless it is allowed by name, and without its script Bun does not run. Older npm ignores the flag. */
+export const BUN_NPM_COMMAND = "npm install -g --allow-scripts=bun bun";
+
+// On Windows npm is npm.cmd, which only a shell can start. Both commands are constants, so nothing needs quoting.
+function run(command: string, stdio: "inherit" | "ignore"): boolean {
+  const [program, ...args] = command.split(" ");
+  const result = spawnSync(program, args, { stdio, shell: isWindows() });
+  return !result.error && result.status === 0;
+}
 
 /**
  * Asks to install Bun when it is the only thing missing and npm can do it. Returns true when Bun is ready to use. Nothing is
@@ -36,20 +44,29 @@ export async function offerBunInstall(
   if (answer !== "install") return false;
 
   console.log(chalk.dim(`\nRunning ${BUN_NPM_COMMAND} ...`));
-  const [command, ...args] = BUN_NPM_COMMAND.split(" ");
-  // On Windows npm is npm.cmd, which only a shell can start. The command is a constant, so nothing needs quoting.
-  const result = spawnSync(command, args, { stdio: "inherit", shell: isWindows() });
+  const isInstalled = run(BUN_NPM_COMMAND, "inherit");
   clearFindOnPathCache();
-  if (!result.error && result.status === 0 && onPath("bun")) {
-    console.log(`${chalk.green("✔")} Bun is installed\n`);
-    return true;
+  if (!isInstalled) {
+    console.log(chalk.yellow("npm could not install Bun. Its message is above."));
+    return false;
   }
-  console.log(
-    chalk.yellow(
-      result.status === 0
-        ? "npm finished, but this terminal cannot find bun yet. Open a new terminal and try again."
-        : "npm could not install Bun. Its message is above.",
-    ),
-  );
-  return false;
+  if (!onPath("bun")) {
+    console.log(
+      chalk.yellow(
+        "npm finished, but this terminal cannot find bun yet. Open a new terminal and try again.",
+      ),
+    );
+    return false;
+  }
+  // npm also succeeds when `ignore-scripts` is set; the bun it leaves behind only prints an error.
+  if (!run("bun --version", "ignore")) {
+    console.log(
+      chalk.yellow(
+        `npm installed Bun without its install script, so it does not run. Repair it: ${BUN_NPM_COMMAND} --ignore-scripts=false`,
+      ),
+    );
+    return false;
+  }
+  console.log(`${chalk.green("✔")} Bun is installed\n`);
+  return true;
 }

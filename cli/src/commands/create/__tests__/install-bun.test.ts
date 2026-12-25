@@ -33,9 +33,10 @@ describe("the offer to install Bun", () => {
 
   it("installs it with npm after a yes", async () => {
     expect(await offerBunInstall(["bun"], true, onPath)).toBe(true);
-    expect(mocks.spawnSync).toHaveBeenCalledExactlyOnceWith(
+    expect(mocks.spawnSync).toHaveBeenNthCalledWith(
+      1,
       "npm",
-      ["install", "-g", "bun"],
+      ["install", "-g", "--allow-scripts=bun", "bun"],
       expect.objectContaining({ stdio: "inherit" }),
     );
   });
@@ -68,5 +69,16 @@ describe("the offer to install Bun", () => {
     mocks.spawnSync.mockReturnValue({ status: 0 });
     expect(await offerBunInstall(["bun"], true, onPath)).toBe(false);
     expect(log.mock.calls.flat().join("\n")).toContain("Open a new terminal");
+  });
+
+  it("does not call it installed when npm skipped Bun's install script", async () => {
+    mocks.spawnSync.mockImplementation((program: string) => {
+      programs.add("bun");
+      return { status: program === "npm" ? 0 : 1 };
+    });
+    expect(await offerBunInstall(["bun"], true, onPath)).toBe(false);
+    const text = log.mock.calls.flat().join("\n");
+    expect(text).toContain("--ignore-scripts=false");
+    expect(text).not.toContain("Bun is installed");
   });
 });
