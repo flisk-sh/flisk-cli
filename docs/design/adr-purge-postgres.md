@@ -18,13 +18,13 @@ This was read in the code and in the review. It was not run: this needs Docker a
 
 ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
 
-| Option | Impact | Confidence | Ease | ICE |
-| --- | --- | --- | --- | --- |
-| **A. Finish PR 1282 on our branch, and ask Postgres which checkouts it holds** | 9 | 7 | 5 | **315** |
-| B. Wait for the author | 9 | 4 | 8 | 288 |
-| C. Never delete the volume, exit 1 and print the command that does | 5 | 9 | 7 | 315 |
+| Option | Impact | Confidence | Ease | ICE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| **A. Finish PR 1282 on our branch, and ask Postgres which checkouts it holds** | 9 | 7 | 5 | **315** | [PR 1282](https://github.com/flisk-sh/flisk-cli/pull/1282): its 131 tests pass, and the review lists what is missing |
+| B. Wait for the author | 9 | 4 | 8 | 288 | None, a guess |
+| C. Never delete the volume, exit 1 and print the command that does | 5 | 6 | 7 | 210 | None, a guess |
 
-A and C score the same. A does what the command promises. C is what A falls back to when it cannot be sure.
+A does what the command promises. C is what A falls back to when it cannot be sure.
 
 ## Decision
 

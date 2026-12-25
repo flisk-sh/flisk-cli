@@ -13,11 +13,11 @@ The first part was reproduced on `main` at 6e2475a. The second was read in `cli/
 
 ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
 
-| Option | Impact | Confidence | Ease | ICE |
-| --- | --- | --- | --- | --- |
-| **A. `port` is the computer's port; the container's port comes from the tool catalog** | 6 | 8 | 6 | **288** |
-| B. A new `containerPort` field in `service.json` | 6 | 7 | 4 | 168 |
-| C. Refuse a second tool of the same kind | 2 | 9 | 9 | 162 |
+| Option | Impact | Confidence | Ease | ICE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| **A. `port` is the computer's port; the container's port comes from the tool catalog** | 6 | 8 | 6 | **288** | [#526](https://github.com/flisk-sh/flisk-cli/issues/526), run again. The author of the proposal [has a working fix](https://github.com/flisk-sh/flisk-cli/issues/527) |
+| B. A new `containerPort` field in `service.json` | 6 | 6 | 4 | 144 | None, a guess |
+| C. Refuse a second tool of the same kind | 2 | 6 | 9 | 108 | None, a guess |
 
 B can be added later if someone needs an image that is not in the catalog.
 

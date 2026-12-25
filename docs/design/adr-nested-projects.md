@@ -13,11 +13,11 @@ The same issue says that services outside `discovery.paths` are listed too. That
 
 ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
 
-| Option | Impact | Confidence | Ease | ICE |
-| --- | --- | --- | --- | --- |
-| **A. Skip a folder that has its own `.flisk/project.json`** | 5 | 8 | 7 | **280** |
-| B. List only what `discovery.paths` names | 6 | 4 | 4 | 96 |
-| C. Refuse to create a project inside a project | 3 | 8 | 8 | 192 |
+| Option | Impact | Confidence | Ease | ICE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| **A. Skip a folder that has its own `.flisk/project.json`** | 5 | 8 | 7 | **280** | [#118](https://github.com/flisk-sh/flisk-cli/issues/118), run again: the outer project lists all four inner services |
+| B. List only what `discovery.paths` names | 6 | 4 | 4 | 96 | None, a guess |
+| C. Refuse to create a project inside a project | 3 | 6 | 8 | 144 | None, a guess |
 
 B would hide services that people run today.
 

@@ -22,19 +22,19 @@ The repository has 153 open issues and 4 open pull requests. Most of the issues 
 
 ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
 
-| Work | Impact | Confidence | Ease | ICE |
-| --- | --- | --- | --- | --- |
-| [Registering a folder never changes its code](adr-adopt-existing-folder.md) (#320) | 10 | 9 | 8 | **720** |
-| Close the 93 fixed issues, each with a comment that says how it was checked | 7 | 9 | 9 | **567** |
-| The hook that stops AI agents from editing generated files also follows symlinks (#1214) | 6 | 9 | 9 | **486** |
-| [What `--purge` deletes](adr-purge-postgres.md) (#984, PR 1282) | 9 | 7 | 5 | **315** |
-| [Two databases of the same kind](adr-tool-host-ports.md) (#526, #527) | 6 | 8 | 6 | **288** |
-| [A project inside a project](adr-nested-projects.md) (#118) | 5 | 8 | 7 | **280** |
-| `flisk stack --move` says so when nothing changed (#802) | 3 | 9 | 9 | **243** |
-| One shape for `--json` errors: `data` is `null`, and stderr gets one line (#177, #541) | 4 | 8 | 7 | **224** |
-| `flisk up` asks Docker once per container, not every 2 seconds (#869) | 3 | 8 | 7 | **168** |
-| The MCP tools declare what they return (#302) | 4 | 8 | 5 | **160** |
-| After `flisk up --only`, the services left out are not reported as broken (#982). Reproduce it with Docker first | 5 | 5 | 4 | **100** |
+| Work | Impact | Confidence | Ease | ICE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| [Registering a folder never changes its code](adr-adopt-existing-folder.md) (#320) | 10 | 9 | 8 | **720** | [The ADR](adr-adopt-existing-folder.md) |
+| Close the 93 fixed issues, each with a comment that says how it was checked | 7 | 8 | 9 | **504** | [The lists below](#the-fixed-issues) |
+| The hook that stops AI agents from editing generated files also follows symlinks (#1214) | 6 | 9 | 9 | **486** | [A contributor saw it in a live session](https://github.com/flisk-sh/flisk-cli/issues/1214); run again here: an edit through a link is not stopped |
+| [What `--purge` deletes](adr-purge-postgres.md) (#984, PR 1282) | 9 | 7 | 5 | **315** | [The ADR](adr-purge-postgres.md) |
+| [Two databases of the same kind](adr-tool-host-ports.md) (#526, #527) | 6 | 8 | 6 | **288** | [The ADR](adr-tool-host-ports.md) |
+| [A project inside a project](adr-nested-projects.md) (#118) | 5 | 8 | 7 | **280** | [The ADR](adr-nested-projects.md) |
+| `flisk stack --move` says so when nothing changed (#802) | 3 | 9 | 9 | **243** | [#802](https://github.com/flisk-sh/flisk-cli/issues/802), run again: it says "Updated 1 resource" |
+| One shape for `--json` errors: `data` is `null`, and stderr gets one line (#177, #541) | 4 | 8 | 7 | **224** | [#177](https://github.com/flisk-sh/flisk-cli/issues/177), run again |
+| The MCP tools declare what they return (#302) | 4 | 8 | 5 | **160** | [#302](https://github.com/flisk-sh/flisk-cli/issues/302), run again: 0 of 25 tools do |
+| `flisk up` asks Docker once per container, not every 2 seconds (#869) | 3 | 6 | 7 | **126** | None, read in the code only |
+| After `flisk up --only`, the services left out are not reported as broken (#982). Reproduce it with Docker first | 5 | 5 | 4 | **100** | None, not reproduced here |
 
 They are done in this order, one pull request each. The small ones need no ADR of their own.
 

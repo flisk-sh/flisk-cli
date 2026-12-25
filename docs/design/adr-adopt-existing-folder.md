@@ -22,11 +22,11 @@ The command exits 0 and says "Resource created successfully". A folder that alre
 
 ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
 
-| Option | Impact | Confidence | Ease | ICE |
-| --- | --- | --- | --- | --- |
-| **A. Write only `service.json`, and read the start command from `package.json`** | 10 | 9 | 8 | **720** |
-| B. Refuse a folder without a `service.json` | 7 | 9 | 9 | 567 |
-| C. Write the template, but skip files that exist | 5 | 7 | 7 | 245 |
+| Option | Impact | Confidence | Ease | ICE | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| **A. Write only `service.json`, and read the start command from `package.json`** | 10 | 9 | 8 | **720** | [#320](https://github.com/flisk-sh/flisk-cli/issues/320), run again: the table above. [`flisk up`](../../cli/src/utils/inferred-node-project.ts) already reads the command this way |
+| B. Refuse a folder without a `service.json` | 7 | 6 | 9 | 378 | None, a guess |
+| C. Write the template, but skip files that exist | 5 | 6 | 7 | 210 | None, a guess |
 
 B is safe but makes the option useless for its main purpose. C mixes template files into a working app.
 
