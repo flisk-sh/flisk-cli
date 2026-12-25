@@ -15,6 +15,11 @@ export declare function readRepoDirs(projectRoot: string): string[];
  * not count, so a pattern such as `services/*` does not open every skipped folder at that level.
  */
 export declare function namesDirectoryLiterally(projectRoot: string, dirSegments: string[], patterns: string[]): boolean;
+/**
+ * Whether the folder is another Flisk project: it has its own .flisk/project.json, and neither
+ * `discovery.paths` nor `repos` names it (#118). `../shared` is not inside this project.
+ */
+export declare function isNestedProject(projectRoot: string, dirSegments: string[], patterns: string[]): boolean;
 /** Whether Tilt's discovery would find a service.json in `resourceDir` given `patterns`. */
 export declare function isPathDiscovered(projectRoot: string, resourceDir: string, patterns: string[]): boolean;
 export interface ChosenResourcePath {

@@ -230,7 +230,7 @@ def repo_dirs() -> List[str]:
     try:
         with open(find_project_root() / ".flisk" / "project.json", "r") as f:
             repos = json.load(f).get("repos", [])
-        return [repo["dir"] for repo in repos if isinstance(repo, dict) and isinstance(repo.get("dir"), str)]
+        return [repo["dir"].strip() for repo in repos if isinstance(repo, dict) and isinstance(repo.get("dir"), str)]
     except (IOError, OSError, ValueError, AttributeError, TypeError):
         return []
 

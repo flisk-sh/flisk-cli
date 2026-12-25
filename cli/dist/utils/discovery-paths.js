@@ -78,7 +78,10 @@ export function readRepoDirs(projectRoot) {
         const repos = JSON.parse(readFileSync(configPath, "utf-8"))?.repos;
         if (!Array.isArray(repos))
             return [];
-        return repos.map((repo) => repo?.dir).filter((dir) => typeof dir === "string");
+        return repos
+            .map((repo) => repo?.dir)
+            .filter((dir) => typeof dir === "string")
+            .map((dir) => dir.trim());
     }
     catch {
         return [];
@@ -104,9 +107,22 @@ export function namesDirectoryLiterally(projectRoot, dirSegments, patterns) {
                 .every((segment, index) => segmentMatches(patternSegments[index], segment)));
     });
 }
+/**
+ * Whether the folder is another Flisk project: it has its own .flisk/project.json, and neither
+ * `discovery.paths` nor `repos` names it (#118). `../shared` is not inside this project.
+ */
+export function isNestedProject(projectRoot, dirSegments, patterns) {
+    if (dirSegments.length === 0 || dirSegments[0] === "..")
+        return false;
+    return (existsSync(join(projectRoot, ...dirSegments, ".flisk", PROJECT_JSON)) &&
+        !namesDirectoryLiterally(projectRoot, dirSegments, [...patterns, ...readRepoDirs(projectRoot)]));
+}
 /** Whether Tilt's discovery would find a service.json in `resourceDir` given `patterns`. */
 export function isPathDiscovered(projectRoot, resourceDir, patterns) {
     const resourceSegments = segments(relative(projectRoot, resolve(projectRoot, resourceDir)));
+    if (resourceSegments.some((_, index) => isNestedProject(projectRoot, resourceSegments.slice(0, index + 1), patterns))) {
+        return false;
+    }
     return patterns.some((pattern) => {
         const patternSegments = segments(relative(projectRoot, resolve(projectRoot, pattern)));
         for (let levels = 0; levels <= MAX_LEVELS_BELOW_MATCH; levels++) {

@@ -4,13 +4,13 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
 import type { DiscoveredResource, DiscoveryProblem, ResourceConfig } from "../../types/index.js";
-import { PROJECT_JSON, SERVICE_JSON, SKIP_DIRECTORIES } from "../constants.js";
+import { SERVICE_JSON, SKIP_DIRECTORIES } from "../constants.js";
 import { declaredDependsOn } from "../dependency-graph.js";
 import {
+  isNestedProject,
   isPathDiscovered,
   namesDirectoryLiterally,
   readDiscoveryPaths,
-  readRepoDirs,
 } from "../discovery-paths.js";
 import { errorFactories, FliskError } from "../errors.js";
 import { declaresCommand, validateNativeServiceFields } from "../native-service.js";
@@ -92,16 +92,7 @@ function walkServiceJsonFiles(
         }
         continue;
       }
-      // A folder with its own .flisk/project.json is another project, unless discovery.paths or `repos` names it (#118).
-      if (
-        fs.existsSync(join(fullPath, ".flisk", PROJECT_JSON)) &&
-        !namesDirectoryLiterally(projectRoot, childSegments, [
-          ...discoveryPaths,
-          ...readRepoDirs(projectRoot),
-        ])
-      ) {
-        continue;
-      }
+      if (isNestedProject(projectRoot, childSegments, discoveryPaths)) continue;
       const child = walkServiceJsonFiles(
         projectRoot,
         fullPath,

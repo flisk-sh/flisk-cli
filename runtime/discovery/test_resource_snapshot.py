@@ -195,7 +195,7 @@ class TestGetCurrentServices:
 
         assert get_current_services("services") == []
 
-        repos = [{"url": "git@example.com:acme/orders.git", "dir": "services/shop/orders"}]
+        repos = [{"url": "git@example.com:acme/orders.git", "dir": "services/shop/orders "}]
         Path(".flisk/project.json").write_text(json.dumps({"repos": repos}))
         assert get_current_services("services") == ["services/shop/orders/service.json"]
 

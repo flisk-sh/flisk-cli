@@ -63,7 +63,7 @@ def _repo_dirs():
     result = []
     for repo in repos:
         if type(repo) == "dict" and type(repo.get("dir")) == "string":
-            result.append(repo.get("dir"))
+            result.append(repo.get("dir").strip())
     return result
 
 def _project_json_patterns():
