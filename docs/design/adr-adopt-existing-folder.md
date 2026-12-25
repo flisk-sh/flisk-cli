@@ -36,7 +36,7 @@ Option A.
 
 1. The command writes `service.json` and no other file in that folder.
 2. The start command comes from the `dev` script, or `start` if there is no `dev`, with the package manager of the lockfile. `flisk up` in a plain Node folder already does this.
-3. If there is no such script and no `Dockerfile`, the command stops, writes nothing, and says what is missing.
+3. If there is no such script, the command stops and writes nothing. It says what is missing. If the folder has a `Dockerfile`, or the project's services run in Docker, it prints the `--type bring-your-own --dockerfile` command that registers the folder as a container.
 4. `--dry-run` lists the same single file.
 
 ## Consequences
