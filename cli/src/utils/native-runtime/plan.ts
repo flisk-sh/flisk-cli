@@ -45,9 +45,14 @@ import { leadingProgram, pathHasRelativeEntry } from "./preflight.js";
  * nothing in this module spawns, signals or probes a process.
  */
 
-/** Defaults for the periodic re-probe of a ready local process (#4692). */
-export const DEFAULT_REPROBE_INTERVAL_MS = 5_000;
+/**
+ * Defaults for the periodic re-probe of a ready local process (#4692). A dead service shows as unhealthy after about six
+ * seconds (#1314), which still leaves a watcher time to rebuild and restart the server after a save.
+ */
+export const DEFAULT_REPROBE_INTERVAL_MS = 2_000;
 export const DEFAULT_REPROBE_RETRIES = 3;
+/** Slower when a failure kills the process (`onFailure: "restart"`), so a rebuild is not mistaken for a dead service. */
+const RESTART_REPROBE_INTERVAL_MS = 5_000;
 
 /** Everything the supervisor needs to start one service. */
 export interface NativeServicePlan {
@@ -174,7 +179,11 @@ export function planNativeRun(
   vars: Readonly<Record<string, string | undefined>> = process.env,
   projectRoot?: string,
   projectName?: string,
-  options: { includeDisabled?: boolean; persistCheckout?: boolean } = {},
+  options: {
+    includeDisabled?: boolean;
+    persistCheckout?: boolean;
+    skippedResources?: ReadonlyArray<{ name: string; profiles?: readonly string[] }>;
+  } = {},
 ): NativeRunPlan {
   const detectedRoot = projectRoot ?? findProjectRoot(selected[0]?.path ?? process.cwd());
   const root = detectedRoot ?? process.cwd();
@@ -197,6 +206,9 @@ export function planNativeRun(
     selected
       .filter((resource) => resource.config?.enabled === false)
       .map((resource) => resource.name),
+  );
+  const skippedByProfile = new Map(
+    (options.skippedResources ?? []).map((resource) => [resource.name, resource]),
   );
   const names = new Set(active.map((resource) => resource.name));
   const byStack = new Map<string, string[]>();
@@ -229,6 +241,15 @@ export function planNativeRun(
         // Explicit policy: a dependent refuses to start while its dependency is disabled locally.
         errors.push(
           `service "${resource.name}" dependsOn "${dep}", which is disabled locally (enabled: false in ${where}). Enable it or remove the dependency before starting "${resource.name}".`,
+        );
+      } else if (skippedByProfile.has(dep)) {
+        const profiles = skippedByProfile.get(dep)?.profiles;
+        const profileHint =
+          Array.isArray(profiles) && profiles.length > 0
+            ? profiles.map((p) => `--profile ${p}`).join(" or ")
+            : "--profile <name>";
+        errors.push(
+          `service "${resource.name}" dependsOn "${dep}", which was skipped because of its profile. Pass ${profileHint} to start it, or remove "${dep}" from dependsOn.`,
         );
       } else {
         errors.push(
@@ -264,7 +285,12 @@ export function planNativeRun(
         healthCheck.retries !== undefined ||
         healthCheck.onFailure !== undefined)
         ? {
-            intervalMs: (healthCheck.interval ?? DEFAULT_REPROBE_INTERVAL_MS / 1000) * 1000,
+            intervalMs:
+              healthCheck.interval !== undefined
+                ? healthCheck.interval * 1000
+                : healthCheck.onFailure === "restart"
+                  ? RESTART_REPROBE_INTERVAL_MS
+                  : DEFAULT_REPROBE_INTERVAL_MS,
             retries: healthCheck.retries ?? DEFAULT_REPROBE_RETRIES,
             onFailure: healthCheck.onFailure ?? "report",
           }

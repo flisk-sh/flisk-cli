@@ -5,8 +5,11 @@ import { type ReadinessProbe } from "../service-manifest.js";
  * dependency order it starts in, and the program-availability preflight. Everything here is pure planning —
  * nothing in this module spawns, signals or probes a process.
  */
-/** Defaults for the periodic re-probe of a ready local process (#4692). */
-export declare const DEFAULT_REPROBE_INTERVAL_MS = 5000;
+/**
+ * Defaults for the periodic re-probe of a ready local process (#4692). A dead service shows as unhealthy after about six
+ * seconds (#1314), which still leaves a watcher time to rebuild and restart the server after a save.
+ */
+export declare const DEFAULT_REPROBE_INTERVAL_MS = 2000;
 export declare const DEFAULT_REPROBE_RETRIES = 3;
 /** Everything the supervisor needs to start one service. */
 export interface NativeServicePlan {
@@ -91,6 +94,10 @@ export interface NativeRunPlan {
 export declare function planNativeRun(selected: readonly DiscoveredResource[], vars?: Readonly<Record<string, string | undefined>>, projectRoot?: string, projectName?: string, options?: {
     includeDisabled?: boolean;
     persistCheckout?: boolean;
+    skippedResources?: ReadonlyArray<{
+        name: string;
+        profiles?: readonly string[];
+    }>;
 }): NativeRunPlan;
 /**
  * Binds the planning-time placeholders that `${migrator:KEY}` references left in a plan: the raw env entries re-expand

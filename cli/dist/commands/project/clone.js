@@ -149,7 +149,7 @@ export async function cloneProjectTemplate(templateName, targetDir, runtimeNextS
         else if (template.composed === "next-postgres") {
             const lock = writeNextPostgresProject(destination);
             if (!lock.ok) {
-                console.log(chalk.yellow(`⚠️  No package-lock.json for the web resource (${lock.reason}). The image build needs one: run \`${LOCKFILE_COMMAND}\` in ${join(destination, "services/app/web")}.`));
+                console.log(chalk.yellow(`⚠️  No package-lock.json yet for the web resource (${lock.reason}). The image build needs one. \`flisk up\` tries again, or run \`${LOCKFILE_COMMAND}\` in ${join(destination, "services/app/web")}.`));
             }
         }
         else if (template.bundledPath) {
@@ -276,12 +276,12 @@ export async function cloneProjectTemplate(templateName, targetDir, runtimeNextS
         showDetail("\nNext steps:", 0);
         printCdStep();
         if (masterFilesGenerated) {
-            showDetail("2. flisk up       # Postgres, the migrator, the API and the website (needs Docker)");
+            showDetail("2. flisk up       # Postgres, the migrator, the API and the website (needs Docker and Tilt)");
             showDetail("3. cat README.md  # what each part does");
         }
         else {
             showDetail("2. flisk config regenerate  # create the generated files");
-            showDetail("3. flisk up                 # Postgres, the migrator, the API and the website (needs Docker)");
+            showDetail("3. flisk up                 # Postgres, the migrator, the API and the website (needs Docker and Tilt)");
             showDetail("4. cat README.md            # what each part does");
         }
         return destination;

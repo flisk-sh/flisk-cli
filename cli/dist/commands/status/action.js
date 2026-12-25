@@ -3,7 +3,6 @@
 import chalk from "chalk";
 import { describePlatformServices, isGatewayEnabled, reportedCapabilities, } from "../../utils/capabilities.js";
 import { getCheckoutIdentity } from "../../utils/checkout-id.js";
-import { dependsOnOf } from "../../utils/dependency-graph.js";
 import { createDiscoveryContext } from "../../utils/discovery-context.js";
 import { findStaleDisabledResources, getDeferredResourceNames, } from "../../utils/doctor-runtime.js";
 import { errorFactories, runCommand } from "../../utils/errors.js";
@@ -15,6 +14,7 @@ import { createMachineEnvelope, writeMachineError } from "../../utils/machine-ou
 import { isNativeRunSupervisorAlive, isProcessAlive, NATIVE_UNSUPERVISED_REASON, nativeRuntimePorts, nativeRuntimeUrls, nativeServiceStates, readNativeRunState, verifyUnsupervisedServices, } from "../../utils/native-runtime.js";
 import { isNativeProject, isNativeService } from "../../utils/native-service.js";
 import { findProjectRoot } from "../../utils/paths.js";
+import { runtimeDependencies } from "../../utils/platform-services.js";
 import { readProjectJson } from "../../utils/project-reader.js";
 import { resolveCommandProject } from "../../utils/project-resolution.js";
 import { relativeResourceFolder } from "../../utils/resource-relative-path.js";
@@ -193,10 +193,31 @@ export async function statusAction(options, command) {
         });
         // Reject a damaged project manifest before displaying status based on fallback settings.
         readProjectJson(projectRoot, { rejectInvalid: true });
-        const all = createDiscoveryContext();
-        if (all.problems.length > 0)
+        const rawAll = createDiscoveryContext();
+        if (rawAll.problems.length > 0)
             process.exitCode = 1;
         const stack = options.stack;
+        // Include live local-process services even if their service.json was deleted or renamed while running (#1321).
+        const liveNativeRun = projectRoot ? readNativeRunState(projectRoot) : null;
+        const liveMissing = !stack && projectRoot && liveNativeRun && (await isNativeRunSupervisorAlive(liveNativeRun))
+            ? Object.keys(liveNativeRun.services)
+                .filter((name) => !liveNativeRun.services[name]?.container &&
+                !rawAll.resources.some((resource) => resource.name === name))
+                .map((name) => ({
+                name,
+                type: "worker",
+                path: projectRoot,
+                configPath: `${projectRoot}/services/${name}/service.json`,
+                config: { appName: name, appType: "worker", command: "<removed>" },
+            }))
+            : [];
+        const all = liveMissing.length > 0
+            ? {
+                ...rawAll,
+                resources: [...rawAll.resources, ...liveMissing],
+                unassignedResources: [...rawAll.unassignedResources, ...liveMissing],
+            }
+            : rawAll;
         const stacks = stack ? all.stacks.filter((entry) => entry.name === stack) : all.stacks;
         if (stack && !stacks.length) {
             throw errorFactories.stackNotFound(stack, all.stackNames);
@@ -211,7 +232,7 @@ export async function statusAction(options, command) {
         const projectName = projectRoot ? readProjectName(projectRoot) : null;
         // A project of `command` services runs as local processes: its state comes from the run on record, not from Tilt.
         // No Traefik runs then, so every service answers on localhost instead of an ingress route.
-        const nativeProject = isNativeProject(all.resources);
+        const nativeProject = isNativeProject(discovery.resources);
         // The shared Postgres is a Tilt-managed container a local-process run never starts (native `flisk up` refuses a
         // dependsOn on it), so it is not reported even when a service.json names it (#3405).
         const sharedInfraGroup = projectName && !nativeProject
@@ -418,7 +439,7 @@ export async function statusAction(options, command) {
                     readiness = null;
                 }
                 try {
-                    serviceStates = deriveServiceStates(text, Object.fromEntries(discovery.resources.map((r) => [r.name, dependsOnOf(r.config)])), deferred);
+                    serviceStates = deriveServiceStates(text, runtimeDependencies(discovery.resources), deferred);
                 }
                 catch {
                     serviceStates = null;

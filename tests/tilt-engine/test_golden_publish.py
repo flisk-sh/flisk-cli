@@ -72,7 +72,7 @@ class TestPushToEveryRegistry:
         return [args[i + 1] for i, arg in enumerate(args[:-1]) if arg == flag]
 
     def test_each_layer_is_built_once_and_tagged_in_both_registries(self, tmp_path):
-        result, made, full_hash = self._run(tmp_path, "ghcr.io/flisk-sh", "docker.io/alexdykyi")
+        result, made, full_hash = self._run(tmp_path, "ghcr.io/flisk-sh/flisk-cli", "docker.io/alexdykyi")
 
         assert result.returncode == 0, result.stderr
         assert len(made) == len(LAYERS)
@@ -80,7 +80,7 @@ class TestPushToEveryRegistry:
         for layer, args in zip(LAYERS, made):
             assert args[:3] == ["buildx", "build", "--push"]
             assert self._values(args, "-t") == [
-                f"ghcr.io/flisk-sh/golden-{layer}:{tag12}",
+                f"ghcr.io/flisk-sh/flisk-cli/golden-{layer}:{tag12}",
                 f"docker.io/alexdykyi/golden-{layer}:{tag12}",
             ]
             labels = self._values(args, "--label")
@@ -89,11 +89,11 @@ class TestPushToEveryRegistry:
             assert f"index:{SOURCE}" in self._values(args, "--annotation")
 
     def test_one_registry_still_works(self, tmp_path):
-        result, made, full_hash = self._run(tmp_path, "ghcr.io/flisk-sh")
+        result, made, full_hash = self._run(tmp_path, "ghcr.io/flisk-sh/flisk-cli")
 
         assert result.returncode == 0, result.stderr
         assert [self._values(args, "-t") for args in made] == [
-            [f"ghcr.io/flisk-sh/golden-{layer}:{full_hash[:12]}"] for layer in LAYERS
+            [f"ghcr.io/flisk-sh/flisk-cli/golden-{layer}:{full_hash[:12]}"] for layer in LAYERS
         ]
 
     def test_no_registry_fails_before_building(self, tmp_path):
@@ -110,9 +110,10 @@ class TestDocsNameAPublishedRegistry:
     @staticmethod
     def _workflow_registries() -> list[str]:
         text = WORKFLOW.read_text(encoding="utf-8")
-        push = re.search(r"push-golden-images\.sh \"\$RUNNER_TEMP/golden\"((?: \"\$\w+\")+)", text)
-        assert push, "the workflow should call push-golden-images.sh with its registries"
-        names = re.findall(r"\$(\w+)", push.group(1))
+        full = re.search(r'echo "list=((?:\$\w+ ?){2,})" >> "\$GITHUB_OUTPUT"', text)
+        assert full, "the workflow should list the registries it pushes to"
+        assert re.search(r'push-golden-images\.sh "\$RUNNER_TEMP/golden" \$REGISTRIES', text)
+        names = re.findall(r"\$(\w+)", full.group(1))
         values = {name: re.search(rf"^\s+{name}: (\S+)$", text, re.M) for name in names}
         assert all(values.values()), f"every registry passed to the script needs a value in env: {names}"
         return [match.group(1) for match in values.values()]
@@ -120,8 +121,18 @@ class TestDocsNameAPublishedRegistry:
     def test_workflow_pushes_ghcr_and_docker_hub(self):
         registries = self._workflow_registries()
 
-        assert registries[0] == "ghcr.io/flisk-sh"
+        assert registries[0] == "ghcr.io/flisk-sh/flisk-cli"
         assert any(registry.startswith("docker.io/") for registry in registries)
+
+    def test_missing_docker_hub_secrets_still_publish_to_ghcr(self, tmp_path):
+        """Regression: without the Docker Hub secrets the run stopped, so GHCR, where flisk up pulls, got nothing."""
+        script = re.search(r"- name: Choose the registries\n(?:        .*\n)*?        run: \|\n((?:          .*\n)+)", WORKFLOW.read_text(encoding="utf-8"))
+        assert script
+        for secret, expected in (("", "list=G\ndockerhub=false\n"), ("x", "list=G D\ndockerhub=true\n")):
+            output = tmp_path / f"output{secret}"
+            env = {**os.environ, "DOCKERHUB_USERNAME": secret, "DOCKERHUB_TOKEN": secret, "GHCR_REGISTRY": "G", "DOCKERHUB_REGISTRY": "D", "GITHUB_OUTPUT": str(output)}
+            subprocess.run(["bash", "-e", "-c", script.group(1)], env=env, check=True, capture_output=True)
+            assert output.read_text(encoding="utf-8") == expected
 
     def test_ghcr_push_has_package_write_permission(self):
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -197,7 +208,7 @@ class TestWorkflowPublishesEveryHash:
         # Signing pushes signatures, so the logins and cosign cannot wait for a build.
         for step in steps:
             if "docker/login-action" in step or "cosign-installer" in step:
-                assert "if:" not in step
+                assert "steps.published" not in step
 
 
 @pytest.mark.skipif(os.name == "nt", reason="runs a POSIX shell script")
@@ -205,14 +216,14 @@ class TestGoldenPublished:
     """golden-published.sh tells the workflow whether every layer for this hash is already in the registry."""
 
     @staticmethod
-    def _run(tmp_path: Path, missing: list[str]) -> tuple[subprocess.CompletedProcess, str]:
+    def _run(tmp_path: Path, missing: list[str], registries: tuple[str, ...] = ("ghcr.io/flisk-sh/flisk-cli",)) -> tuple[subprocess.CompletedProcess, str]:
         bin_dir = tmp_path / "bin"
         bin_dir.mkdir()
         docker = bin_dir / "docker"
         docker.write_text(
             "#!/bin/sh\n"
             '[ "$1 $2" = "manifest inspect" ] || exit 2\n'
-            'for m in $FAKE_MISSING; do case "$3" in */golden-$m:*) exit 1 ;; esac; done\n'
+            'for m in $FAKE_MISSING; do case "/$3" in */golden-$m:*|*$m*) exit 1 ;; esac; done\n'
             "exit 0\n",
             encoding="utf-8",
         )
@@ -223,7 +234,7 @@ class TestGoldenPublished:
         dockerfile.write_text("FROM scratch AS l1_golden\n", encoding="utf-8")
         env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_MISSING": " ".join(missing)}
         result = subprocess.run(
-            ["bash", str(PUBLISHED), str(golden), "ghcr.io/flisk-sh"], capture_output=True, text=True, env=env, check=False
+            ["bash", str(PUBLISHED), str(golden), *registries], capture_output=True, text=True, env=env, check=False
         )
         return result, hashlib.sha256(dockerfile.read_bytes()).hexdigest()[:12]
 
@@ -233,11 +244,19 @@ class TestGoldenPublished:
         assert result.returncode == 0, result.stdout + result.stderr
         assert f"all nine golden images for {tag12}" in result.stdout
 
+    def test_a_hash_missing_from_the_mirror_means_publish(self, tmp_path):
+        """Docker Hub secrets added after a GHCR-only publish: the mirror still needs this hash."""
+        result, tag12 = self._run(tmp_path, ["docker.io/me"], ("ghcr.io/flisk-sh/flisk-cli", "docker.io/me"))
+
+        assert result.returncode == 1
+        assert f"missing: docker.io/me/golden-l1:{tag12}" in result.stdout
+        assert "missing: ghcr.io" not in result.stdout
+
     def test_one_missing_layer_means_publish(self, tmp_path):
         result, tag12 = self._run(tmp_path, ["l4-migrator"])
 
         assert result.returncode == 1
-        assert result.stdout.strip() == f"missing: ghcr.io/flisk-sh/golden-l4-migrator:{tag12}"
+        assert result.stdout.strip() == f"missing: ghcr.io/flisk-sh/flisk-cli/golden-l4-migrator:{tag12}"
 
 
 def _load_verifier():
@@ -253,7 +272,7 @@ class TestVerifyPublishedImages:
     """verify-golden-images.py check(): what the workflow asserts after the push."""
 
     HASH = "e5f25839a578" + "0" * 52
-    REGISTRIES = ["ghcr.io/flisk-sh", "docker.io/alexdykyi"]
+    REGISTRIES = ["ghcr.io/flisk-sh/flisk-cli", "docker.io/alexdykyi"]
 
     def _observed(self):
         measured = json.loads((REPO_ROOT / "scripts" / "golden" / "size-budgets.json").read_text())["measured_bytes"]
@@ -265,7 +284,7 @@ class TestVerifyPublishedImages:
 
     def test_an_almost_empty_image_fails(self):
         observed = self._observed()
-        observed["ghcr.io/flisk-sh"]["l1"]["sizes"]["arm64"] = 2_000_000
+        observed["ghcr.io/flisk-sh/flisk-cli"]["l1"]["sizes"]["arm64"] = 2_000_000
 
         problems = _load_verifier().check(observed, self.HASH)
 
@@ -282,7 +301,7 @@ class TestVerifyPublishedImages:
         budgets = json.loads((REPO_ROOT / "scripts" / "golden" / "size-budgets.json").read_text())
         observed = self._observed()
         grown = int(budgets["measured_bytes"]["l4-migrator"] * 1.15)
-        observed["ghcr.io/flisk-sh"]["l4-migrator"]["sizes"]["arm64"] = grown
+        observed["ghcr.io/flisk-sh/flisk-cli"]["l4-migrator"]["sizes"]["arm64"] = grown
 
         problems = _load_verifier().check(observed, self.HASH)
 
@@ -297,21 +316,21 @@ class TestVerifyPublishedImages:
 
     def test_a_missing_platform_fails(self):
         observed = self._observed()
-        del observed["ghcr.io/flisk-sh"]["l2"]["sizes"]["arm64"]
+        del observed["ghcr.io/flisk-sh/flisk-cli"]["l2"]["sizes"]["arm64"]
 
-        assert _load_verifier().check(observed, self.HASH) == ["ghcr.io/flisk-sh/golden-l2:e5f25839a578: no linux/arm64 image"]
+        assert _load_verifier().check(observed, self.HASH) == ["ghcr.io/flisk-sh/flisk-cli/golden-l2:e5f25839a578: no linux/arm64 image"]
 
     def test_a_private_or_missing_package_fails(self):
         observed = self._observed()
-        observed["ghcr.io/flisk-sh"]["l3-backend"] = {"error": "HTTP Error 403: Forbidden"}
+        observed["ghcr.io/flisk-sh/flisk-cli"]["l3-backend"] = {"error": "HTTP Error 403: Forbidden"}
 
         problems = _load_verifier().check(observed, self.HASH)
 
-        assert problems == ["ghcr.io/flisk-sh/golden-l3-backend:e5f25839a578: cannot pull without a login (HTTP Error 403: Forbidden)"]
+        assert problems == ["ghcr.io/flisk-sh/flisk-cli/golden-l3-backend:e5f25839a578: cannot pull without a login (HTTP Error 403: Forbidden)"]
 
     def test_a_wrong_hash_label_fails(self):
         observed = self._observed()
-        observed["ghcr.io/flisk-sh"]["l4-frontend"]["hash_label"] = None
+        observed["ghcr.io/flisk-sh/flisk-cli"]["l4-frontend"]["hash_label"] = None
 
         assert any("flisk.golden.hash label is None" in p for p in _load_verifier().check(observed, self.HASH))
 
@@ -321,13 +340,13 @@ class TestVerifyPublishedImages:
 
         assert any(p.startswith("golden-l1: registries hold different images") for p in _load_verifier().check(observed, self.HASH))
 
-    def test_workflow_verifies_both_registries_after_the_push(self):
+    def test_workflow_verifies_every_registry_after_the_push(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         push = text.index("push-golden-images.sh")
         verify = text.index("verify-golden-images.py")
 
         assert push < verify
-        assert '"$GHCR_REGISTRY" "$DOCKERHUB_REGISTRY"' in text[verify:]
+        assert "$REGISTRIES" in text[verify:].splitlines()[0]
 
 
 SIGN = REPO_ROOT / "scripts" / "golden" / "sign-golden-images.sh"
@@ -421,7 +440,7 @@ class TestPullVerifiesSignature:
             "#!/bin/bash\n"
             f'echo "docker $*" >> "{log}"\n'
             'case "$1 $2" in\n'
-            '  "image inspect") case "$*" in *RepoDigests*) echo "ghcr.io/flisk-sh/golden-l1@sha256:abc" ;; esac; exit 0 ;;\n'
+            '  "image inspect") case "$*" in *RepoDigests*) echo "ghcr.io/flisk-sh/flisk-cli/golden-l1@sha256:abc" ;; esac; exit 0 ;;\n'
             '  "buildx version") exit 1 ;;\n'
             '  "build "*|"build -"*) exit 1 ;;\n'
             "esac\n"
@@ -446,27 +465,27 @@ class TestPullVerifiesSignature:
         out, calls, code = self._run(tmp_path, script, cosign="0")
 
         assert code == 0, out
-        assert "Golden images pulled from ghcr.io/flisk-sh" in out
+        assert "Golden images pulled from ghcr.io/flisk-sh/flisk-cli" in out
         verifies = [c for c in calls if c.startswith("cosign verify")]
         assert len(verifies) == len(LAYERS)
         assert f"--certificate-identity-regexp {IDENTITY} --certificate-oidc-issuer {ISSUER}" in verifies[0]
-        assert verifies[0].endswith("ghcr.io/flisk-sh/golden-l1@sha256:abc")  # by digest, not by the movable tag
+        assert verifies[0].endswith("ghcr.io/flisk-sh/flisk-cli/golden-l1@sha256:abc")  # by digest, not by the movable tag
 
     def test_cosign_present_and_verify_fails_discards_the_image_and_builds_locally(self, tmp_path, script):
         out, calls, _ = self._run(tmp_path, script, cosign="1")
 
-        assert "Signature check failed for ghcr.io/flisk-sh/golden-l1:" in out
+        assert "Signature check failed for ghcr.io/flisk-sh/flisk-cli/golden-l1:" in out
         assert self.FALLBACK in out
         assert "Golden images pulled" not in out
         assert sum(c.startswith("cosign verify") for c in calls) == 1  # the remaining layers are not tried
-        assert any(c.startswith("docker image rm ghcr.io/flisk-sh/golden-l1:") for c in calls)
+        assert any(c.startswith("docker image rm ghcr.io/flisk-sh/flisk-cli/golden-l1:") for c in calls)
         assert not any(c.startswith("docker tag ") for c in calls)  # nothing was tagged as the project's image
 
     def test_no_cosign_behaves_as_before(self, tmp_path, script):
         out, calls, code = self._run(tmp_path, script, cosign=None)
 
         assert code == 0, out
-        assert "Golden images pulled from ghcr.io/flisk-sh" in out
+        assert "Golden images pulled from ghcr.io/flisk-sh/flisk-cli" in out
         assert not any(c.startswith("cosign") for c in calls)
 
     def test_no_cosign_with_require_builds_locally(self, tmp_path, script):
@@ -480,7 +499,7 @@ class TestPullVerifiesSignature:
         out, _, code = self._run(tmp_path, script, cosign="0", FLISK_GOLDEN_VERIFY="require")
 
         assert code == 0, out
-        assert "Golden images pulled from ghcr.io/flisk-sh" in out
+        assert "Golden images pulled from ghcr.io/flisk-sh/flisk-cli" in out
 
     def test_windows_script_carries_the_same_check(self):
         windows = (REPO_ROOT / "runtime" / "engine" / "topologies" / "tilt" / "common" / "windows_scripts.star").read_text(encoding="utf-8")

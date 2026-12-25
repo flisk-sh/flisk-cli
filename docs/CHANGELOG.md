@@ -4,6 +4,30 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.94 (2026-12-25)
+
+- `flisk create` offers to install Bun with npm when the project needs it and it is missing. It asks first; without a terminal, or after a no, it prints the command to run.
+- When Bun is too old, `flisk doctor` suggests an npm command that also works with npm 12, which skips the install script of Bun by default.
+- A short network drop while a Next.js app is created no longer leaves an app that cannot build: Flisk tries npm again, and `flisk up` writes a `package-lock.json` that is still missing. Without a connection, `flisk up` now stops at once and says so.
+- `flisk create --starter` prints the web address that `flisk up` really serves for starters that run in containers, such as `next-postgres` (before, it printed the port of the API), and says that they need Tilt as well as Docker.
+
+## 1.4.93 (2026-12-25)
+
+- `flisk demo` runs without Docker on a Node.js that Prisma 7 does not support (older than 20.19), and says why. Before, installing its dependencies failed.
+- Generated Docker images install the package versions in your `bun.lock` (next to the service, or at the workspace root). Before, the build ignored it and took the newest version each range allows.
+- Generated Docker images run Bun 1.4.4 on Alpine 3.24 (before: Bun 1.3.11 on Alpine 3.22), so a `bun.lock` written by Bun 1.4 (`"lockfileVersion": 2`) now counts. The Dockerfile that `flisk resource` writes starts from `oven/bun:1.4`. `flisk up` pulls the prebuilt base images from `ghcr.io/flisk-sh/flisk-cli`; versions released before this keep using `ghcr.io/flisk-sh`.
+- The `langgraph`, `tool-loop` and `super-agent` starters come with a `package-lock.json`, so `npm install` gives every project the same package versions.
+
+## 1.4.92 (2026-12-25)
+
+- `flisk upgrade` now safely quotes paths in manual recovery commands, including paths containing spaces or shell characters.
+- A backend that is the only one using its `traefik.host` answers on every path of that host again. Since 1.4.79, in a stack with two or more backends, such a host only matched `/api/<name>`, so `/` and `/health` returned 404. A host that two backends share is still split by path (#1203).
+- The `npm install` command that `flisk upgrade` suggests now quotes a folder with a backslash in its name correctly.
+- `flisk up` and `flisk status` plan host ports faster on Windows, where a free port no longer waits out a connect-probe timeout, and native services are noticed ready sooner after their port opens (#873).
+- `flisk status` no longer marks a ready service with no database dependency, such as a healthy NATS queue, as `error (postgres failed)` when the shared Postgres stops. Services that really depend on Postgres still show it as the cause (#980).
+- Flisk runs on Node.js 20.9 and newer; before, it needed 22.12. `flisk doctor` warns on Node 20, which no longer gets security fixes.
+- `flisk down --purge`, the network cleanup after `flisk down` and `flisk doctor --fix` now use the name this checkout runs as (`FLISK_PROJECT_NAME` or `.flisk/project.local.json`). They used the name in `project.json`, so in a second checkout with its own name they could delete the Docker volumes, networks and images of the first.
+
 ## 1.4.91 (2026-12-24)
 
 - `flisk networks` and `flisk down` now fail on a corrupt `.flisk/project.json` with the parse error and exit 1, instead of falling back to a folder-derived project name or reporting "Nothing is running". With `--json` both return `data: null` and a `CONFIG_INVALID` error, matching `status`, `stacks` and `resources` (#978).

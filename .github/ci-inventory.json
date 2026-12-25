@@ -286,7 +286,7 @@
 			"job": "deploy",
 			"tier": "release",
 			"required": false,
-			"reason": "Deploys workers/app-builder-mcp to Cloudflare when a push to main touches the folder; the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets it needs are documented in the workflow",
+			"reason": "Deploys workers/app-builder-mcp to Cloudflare when a push to main touches the folder, through the shared deploy-worker.yml of flisk-sh/.github",
 			"owner": "maintainers"
 		},
 		{
@@ -527,7 +527,7 @@
 			"job": "publish",
 			"tier": "release",
 			"required": false,
-			"reason": "Manual push of the golden base images to a registry (#2827, #2828)",
+			"reason": "Pushes and signs the golden base images on a push to main that changes the engine, or by hand (#2827, #2828)",
 			"owner": "maintainers",
 			"exempt": {
 				"check-name": "#1279"
@@ -1159,10 +1159,18 @@
 		},
 		{
 			"workflow": "main-autofix.yml",
-			"job": "rebuild-dist",
+			"job": "build",
 			"tier": "bot",
 			"required": false,
-			"reason": "After each push to main, rebuilds the CLI and opens or updates one auto-merge pull request when cli/dist is stale; runs main's own code only",
+			"reason": "After each push to main, rebuilds the CLI and hands over the files when cli/dist is stale; runs main's own code only, without secrets",
+			"owner": "maintainers"
+		},
+		{
+			"workflow": "main-autofix.yml",
+			"job": "propose",
+			"tier": "bot",
+			"required": false,
+			"reason": "Commits the files of the build job to bot/rebuild-cli-dist and opens or updates one auto-merge pull request; holds the flisk-gel App token and runs nothing from the build",
 			"owner": "maintainers"
 		},
 		{

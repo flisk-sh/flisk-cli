@@ -145,7 +145,7 @@ export async function checkBun(exec = execAsync) {
                 name: "Bun",
                 didPass: false,
                 message: `Bun ${rawVersion || "version unknown"} is below the required ${MIN_BUN_VERSION.join(".")} floor`,
-                fix: `Upgrade Bun to ${MIN_BUN_VERSION.join(".")} or newer: https://bun.sh/install\n  Verify: bun --version\n  If using npm: npm install -g bun@latest`,
+                fix: `Upgrade Bun to ${MIN_BUN_VERSION.join(".")} or newer: https://bun.sh/install\n  Verify: bun --version\n  If using npm: npm install -g --allow-scripts=bun bun@latest`,
             };
         }
         return {
@@ -191,7 +191,7 @@ export function checkPackageRunner(options = {}) {
         name: "Package Runner",
         didPass: false,
         message: "Neither npx nor bunx is on PATH - flisk import and flisk export cannot run",
-        fix: "Install Node.js 22.12 or later, which provides npx: https://nodejs.org/\n  Or install Bun, which provides bunx: " +
+        fix: "Install Node.js 20.9 or later, which provides npx: https://nodejs.org/\n  Or install Bun, which provides bunx: " +
             bunInstallCommand +
             "\n  Verify: npx --version or bunx --version",
     };

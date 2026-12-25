@@ -7,11 +7,11 @@ import { isTiltfileOrchestration } from "../generator/project-config.js";
 import type { DiscoveredResource } from "../types/index.js";
 import { attachNoPositionalHint } from "../utils/command-helpers.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
-import { dependsOnOf } from "../utils/dependency-graph.js";
 import { getDeferredResourceNames } from "../utils/doctor-runtime.js";
 import { errorFactories, FliskError, runCommand, showErrorAndExit } from "../utils/errors.js";
 import { resolveRuntimeTiltPort } from "../utils/host-port-config.js";
-import { applyLogCursor, isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
+import { isOutOfRangeCursor, isValidCursor } from "../utils/log-cursors.js";
+import { pageLogLines } from "../utils/log-page.js";
 import { createMachineEnvelope, toMachineError } from "../utils/machine-output.js";
 import { isValidNativeRun } from "../utils/native-log.js";
 import {
@@ -24,6 +24,7 @@ import {
   recordedNativeServiceNames,
 } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
+import { runtimeDependencies } from "../utils/platform-services.js";
 import { addProjectOption, resolveCommandProject } from "../utils/project-resolution.js";
 import {
   EnvUnreadableError,
@@ -44,7 +45,6 @@ import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import {
   compileLogGrep,
   DEFAULT_LOG_TAIL,
-  filterLogContent,
   filterLogLinesSince,
   filterLogSource,
   isTiltConnectionFailure,
@@ -107,7 +107,7 @@ async function tiltUnhealthyServices(
   try {
     const states = deriveServiceStates(
       text,
-      Object.fromEntries(resources.map((r) => [r.name, dependsOnOf(r.config)])),
+      runtimeDependencies(resources),
       getDeferredResourceNames(resources),
     );
     return unhealthyServiceNames(
@@ -261,6 +261,12 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
     const tail = Number(options.tail);
     const after: number | undefined =
       options.after === undefined ? undefined : Number(options.after);
+    // --source, --grep and --after pick lines before --tail counts them, so they need the whole window. A plain read
+    // takes one extra line, which tells whether --tail left older ones out (#1315, #1316, #1317).
+    const readLimit =
+      source || options.grep !== undefined || after !== undefined
+        ? MAX_LOG_TAIL
+        : Math.min(tail + 1, MAX_LOG_TAIL);
     const services: string[] = parseServiceNames(options.service as string[] | undefined) ?? [];
 
     const reportAllHealthy = (stopped: string[] = []): void => {
@@ -318,15 +324,18 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
       // An imported Tiltfile is the orchestration even when every service.json declares `command`: `up`
       // runs Tilt for it, so the native log files are not where its output lives.
       const importsTiltfile = isTiltfileOrchestration(projectRoot);
-      // When the only service.json that declared `command` was skipped, discovery finds nothing native,
-      // but a live native run still records its services. Log files alone outlive a shutdown, so only a
-      // supervisor that is still running counts as a current run. Complete discovery stays authoritative.
+      const liveRunState = readNativeRunState(projectRoot);
+      const liveSupervisor = await isNativeRunSupervisorAlive(liveRunState);
+      const liveRunNames = liveSupervisor && liveRunState ? Object.keys(liveRunState.services) : [];
+      // When the only service.json that declared `command` was skipped or removed while running,
+      // discovery finds nothing native, but a live native run still records its services (#1321).
       const recordedOnly =
-        partialDiscovery &&
         projectResources !== null &&
         projectResources.length === 0 &&
-        recordedNativeServiceNames(projectRoot).length > 0 &&
-        (await isNativeRunSupervisorAlive(readNativeRunState(projectRoot)));
+        ((partialDiscovery &&
+          recordedNativeServiceNames(projectRoot).length > 0 &&
+          liveSupervisor) ||
+          liveRunNames.length > 0);
       const resources =
         !importsTiltfile && projectResources !== null
           ? isNativeProject(projectResources) || recordedOnly
@@ -335,11 +344,11 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
           : null;
       if (resources) {
         const known = resources.map((resource) => resource.name);
-        // A skipped service.json hides a real service from `known`, but the recorded run and its log
-        // files still name it, so a partial discovery defers a name to what the run on disk recorded.
+        // A skipped or removed service.json hides a live service from `known`, so defer to the
+        // live supervisor's recorded services (and recorded logs when discovery was partial).
         const available = partialDiscovery
-          ? [...new Set([...known, ...recordedNativeServiceNames(projectRoot)])]
-          : known;
+          ? [...new Set([...known, ...recordedNativeServiceNames(projectRoot), ...liveRunNames])]
+          : [...new Set([...known, ...liveRunNames])];
         const unknown = services.filter((name) => !available.includes(name));
         if (unknown.length > 0) {
           const error = errorFactories.unknownServices(unknown, available);
@@ -362,22 +371,31 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             2,
           );
         }
-        // A local-process project has no Tilt to reach, so an idle run is not a "Tilt not running" error.
-        // Report the actual state instead, with a runtime-neutral code and command to start the stack.
-        const states = nativeServiceStates(projectRoot, available);
-        const reported = states ? Object.values(states) : [];
-        const notRunning = (status: string) => status === "stopped" || status === "unknown";
-        if (reported.length > 0 && reported.every((state) => notRunning(state.status))) {
-          fail(
-            "SERVICES_NOT_RUNNING",
-            "No services of this project are running. Start them with: flisk up",
-          );
-        }
         let selected = services.length > 0 ? services : available;
         const runSelector = options.run ?? "current";
         const runState =
           runSelector === "current" || options.unhealthy ? readNativeRunState(projectRoot) : null;
         const startedAt = Date.parse(runState?.startedAt ?? "");
+        const states = nativeServiceStates(projectRoot, available);
+        const reported = states ? Object.values(states) : [];
+        const notRunning = (status: string) => status === "stopped" || status === "unknown";
+        const allStopped =
+          reported.length > 0 && reported.every((state) => notRunning(state.status));
+        // Allow reading saved logs when the user asks for an explicit run (--run previous / <id>) or when
+        // a crashed/stopped run already recorded log runs on disk (#1313).
+        if (allStopped && options.run === undefined) {
+          const hasSavedRuns =
+            !options.unhealthy &&
+            [...nativeRunIdsByService(projectRoot, selected).values()].some(
+              (ids) => ids.length > 0,
+            );
+          if (!hasSavedRuns) {
+            fail(
+              "SERVICES_NOT_RUNNING",
+              "No services of this project are running. Start them with: flisk up",
+            );
+          }
+        }
         let unhealthy: UnhealthyService[] | undefined;
         let sinceMs = options.since === undefined ? undefined : sinceMilliseconds(options.since);
         if (options.unhealthy) {
@@ -443,7 +461,7 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
         // Lines were masked when written; masking again covers a log from before a secret was added, and the guard masks a
         // private key that spans lines.
         const read = readNativeLogLines(projectRoot, selected, {
-          tail: source ? MAX_LOG_TAIL : tail,
+          tail: readLimit,
           sinceMs,
           run: runSelector,
           ...(runSelector === "current" && Number.isFinite(startedAt)
@@ -451,12 +469,14 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
             : {}),
         });
         // Number before redaction: a secret added later must not move a line's seq.
-        const page = applyLogCursor(
-          (source ? filterLogSource(read, source) : read).slice(-tail),
+        const page = pageLogLines(source ? filterLogSource(read, source) : read, {
+          tail,
           after,
-        );
-        const redacted = redactLogLines(page.lines, secrets);
-        const lines = grep ? filterLogContent(redacted, grep, context) : redacted;
+          grep,
+          context,
+          redact: (window) => redactLogLines(window, secrets),
+        });
+        const lines = page.lines;
         const now = Date.now();
         const restarts =
           runSelector === "current"
@@ -647,12 +667,10 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
               )
             : parsed;
         const dated = filterLogLinesSince(scoped, sinceMilliseconds(options.since));
-        windowLines = redactLogLines(
-          (source ? filterLogSource(dated, source) : dated).slice(-tail),
-          secrets,
-        );
+        windowLines = redactLogLines(source ? filterLogSource(dated, source) : dated, secrets);
       } else {
-        const args = ["--port", activePortText, "--tail", String(source ? MAX_LOG_TAIL : tail)];
+        const fetchTail = structured ? readLimit : tail;
+        const args = ["--port", activePortText, "--tail", String(fetchTail)];
         if (structured) args.push("--json");
         // `--` so a service name that starts with "-" is never read as a Tilt flag.
         if (selectedServices.length > 0) args.push("--", ...selectedServices);
@@ -670,15 +688,11 @@ export const logsCommand = addProjectOption(attachNoPositionalHint(new Command("
           process.stdout.write(redactSecrets(result.stdout, secrets));
           return;
         }
-        const parsed = parseTiltLogLines(result.stdout, source ? MAX_LOG_TAIL : tail);
-        windowLines = redactLogLines(
-          (source ? filterLogSource(parsed, source) : parsed).slice(-tail),
-          secrets,
-        );
+        const parsed = parseTiltLogLines(result.stdout, fetchTail);
+        windowLines = redactLogLines(source ? filterLogSource(parsed, source) : parsed, secrets);
       }
-      const page = applyLogCursor(windowLines, after);
-      const redacted = page.lines;
-      const lines = grep ? filterLogContent(redacted, grep, context) : redacted;
+      const page = pageLogLines(windowLines, { tail, after, grep, context });
+      const lines = page.lines;
       if (!options.json) {
         const width = Math.max(0, ...lines.map((line) => line.resource?.length ?? 0));
         for (const line of lines) {

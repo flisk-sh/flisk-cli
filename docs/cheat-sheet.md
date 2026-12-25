@@ -179,7 +179,7 @@ flisk project --check                  # do master configs exist and match?
 flisk project --config-file cfg.json   # load project config from JSON
 flisk project saas                     # clone a starter example
 flisk project saas --path my-app       # clone into my-app/
-flisk project next-postgres --path myapp  # Next.js + Express + Postgres with a migrator (needs Docker)
+flisk project next-postgres --path myapp  # Next.js + Express + Postgres with a migrator (needs Docker and Tilt)
 ```
 
 | Flag | Effect |
@@ -329,7 +329,7 @@ flisk resource old-api --path services/old-api --register-existing
 | `--base-path <path>` | Frontend routing base path (e.g. `/storefront`). Defaults to the resource name: `web` in stack `app` uses `/web` |
 | `-s`, `--stack <stack>` | Stack to assign the resource to |
 | `-p`, `--path <path>` | Custom resource directory. `--resource-path` is an older alias |
-| `--register-existing` | Register an existing resource without creating templates |
+| `--register-existing` | Register an existing folder: adds or updates its service.json and changes no other file |
 | `--local` | Scaffold a frontend, backend, worker, mcp or agent as a host process without Docker or Tilt. This is the default in a local-process project (for example one made by `flisk create`), so no flag is needed there |
 | `--docker` | Scaffold a frontend, backend, worker, mcp or agent for Docker and Tilt with a Dockerfile. This is the default outside a local-process project; inside one it is refused before anything is written, because `flisk up` cannot mix the two runtimes |
 | `--durability <kind>` | Agent session checkpoint storage. Choose `files` (default, named volume) or `postgres`. Applies to `--type agent` |
@@ -487,7 +487,7 @@ Open the first ready frontend or the one you name. Use `--print` to print its UR
 ### `flisk logs`
 
 A bounded snapshot of recent logs. Use `flisk ui` or the Tilt UI for interactive logs.
-In scripts, pass the previous JSON response's `data.nextCursor` to `--after` to read new lines.
+In scripts, pass the previous JSON response's `data.nextCursor` to `--after` to read new lines. `--tail` is then the page size: you get the oldest unread lines first, so repeat until no lines come back.
 
 ```bash
 flisk logs
