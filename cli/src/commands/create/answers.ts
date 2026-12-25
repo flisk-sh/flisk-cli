@@ -69,7 +69,7 @@ const SHAPE_CHOICES: ArrowChoice<AppShape>[] = [
 const INSTALL_HELP: Record<string, string> = {
   node: "Node.js (also gives you npm): https://nodejs.org",
   npm: "npm comes with Node.js: https://nodejs.org",
-  bun: `Bun: ${bunInstallCommand}`,
+  bun: `Bun: npm install -g bun (or: ${bunInstallCommand})`,
   go: "Go: https://go.dev/dl",
   cargo: "Rust: https://rustup.rs",
   python3: "Python: https://www.python.org/downloads",
