@@ -1,0 +1,45 @@
+# ADR: Registering an existing folder never changes its code
+
+**Status:** Proposed
+**Date:** 2026-12-25
+
+## Context
+
+`flisk resource <name> --register-existing` says it registers a folder "without creating templates". If the folder has no `service.json`, it writes the whole template over the user's files ([#320](https://github.com/flisk-sh/flisk-cli/issues/320)).
+
+Checked on `main` at 6e2475a, in a folder with the user's own files:
+
+| File | After the command |
+| --- | --- |
+| `package.json` | Replaced. The user's name, scripts and dependencies are gone |
+| `src/index.ts`, `tsconfig.json` | Replaced |
+| `Dockerfile`, `server.js` | Kept |
+| `biome.json`, `tests/`, `tsconfig.test.json` | Added |
+
+The command exits 0 and says "Resource created successfully". A folder that already has a `service.json` is safe.
+
+## Options
+
+ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgement, not a measurement.
+
+| Option | Impact | Confidence | Ease | ICE |
+| --- | --- | --- | --- | --- |
+| **A. Write only `service.json`, and read the start command from `package.json`** | 10 | 9 | 8 | **720** |
+| B. Refuse a folder without a `service.json` | 7 | 9 | 9 | 567 |
+| C. Write the template, but skip files that exist | 5 | 7 | 7 | 245 |
+
+B is safe but makes the option useless for its main purpose. C mixes template files into a working app.
+
+## Decision
+
+Option A.
+
+1. The command writes `service.json` and no other file in that folder.
+2. The start command comes from the `dev` script, or `start` if there is no `dev`, with the package manager of the lockfile. `flisk up` in a plain Node folder already does this.
+3. If there is no such script and no `Dockerfile`, the command stops, writes nothing, and says what is missing.
+4. `--dry-run` lists the same single file.
+
+## Consequences
+
+- A test compares every file in the folder before and after.
+- Anyone who used the option to add a template to an existing folder has to create a new resource instead.
