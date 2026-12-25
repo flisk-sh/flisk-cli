@@ -1,0 +1,33 @@
+name: Scratch | Docker checks
+on:
+  push:
+    branches: ["claude/cli-test-docker-984-982-7c1e"]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [purge, only]
+    name: ${{ matrix.script }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-tilt
+      - uses: ./.github/actions/free-postgres-port
+      - uses: ./.github/actions/install-flisk
+        with:
+          version: local
+      - run: scratch/${{ matrix.script }}.sh
