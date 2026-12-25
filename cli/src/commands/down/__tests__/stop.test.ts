@@ -114,7 +114,8 @@ const verify = vi.hoisted(() => {
               networks: string[];
               images: string[];
             };
-            sharedVolumeProtected: boolean;
+            sharedVolumeProtected?: boolean;
+            protectedVolumes?: string[];
           }
         | undefined => ({
         name: "test-project",
