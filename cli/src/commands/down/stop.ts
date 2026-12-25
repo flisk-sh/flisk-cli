@@ -5,6 +5,7 @@ import {
   type CheckoutDatabaseDrop,
   dropCheckoutDatabases,
   NO_POSTGRES_CONTAINER,
+  POSTGRES_STOPPED,
   previewCheckoutDatabaseDrop,
 } from "../../utils/checkout-database-purge.js";
 import { exportCheckoutEnv } from "../../utils/checkout-id.js";
@@ -41,7 +42,12 @@ import { promptConfirm } from "../../utils/prompt.js";
 import { buildTiltDownArgs, getTiltfilePath, runTilt } from "../../utils/tilt.js";
 import { pruneSupersededTiltImages } from "../../utils/tilt-images.js";
 import { allStackNames } from "./find.js";
-import { describeArtifacts, projectArtifacts, withholdSharedVolume } from "./verify.js";
+import {
+  describeArtifacts,
+  type PurgeTargets,
+  projectArtifacts,
+  withholdSharedVolume,
+} from "./verify.js";
 
 /**
  * The failure `down` reports when a `flisk up` supervisor survived SIGKILL: the run is not stopped, so the JSON result
@@ -367,6 +373,7 @@ export function purgeOrWarn(
     return undefined;
   }
   const { artifacts, kept: withheld } = withholdSharedVolume(found, databases);
+  const shared = keptForOtherCheckouts(found);
   const result = removeProjectArtifacts(artifacts);
   const describe = (kept: PurgeResult["kept"][number]) =>
     `Kept ${kept.kind.slice(0, -1)} ${kept.name}: ${kept.reason}`;
@@ -397,12 +404,12 @@ export function purgeOrWarn(
         ? chalk.gray(
             `Removed ${countArtifacts(result.removed)} Docker objects of ${found.name}:\n  ${removed.join("\n  ")}`,
           )
-        : withheld.length + result.kept.length > 0
+        : withheld.length + shared.length + result.kept.length > 0
           ? chalk.gray(`No Docker objects of ${found.name} were removed.`)
           : chalk.gray(`No volumes, networks or images of ${found.name} are left.`),
     );
     if (!databases.skipped) {
-      for (const kept of withheld) console.log(chalk.yellow(describe(kept)));
+      for (const kept of [...withheld, ...shared]) console.log(chalk.yellow(describe(kept)));
     }
     if (problems.length > 0) {
       console.log(chalk.red(`Purge failed:\n  ${problems.join("\n  ")}`));
@@ -411,11 +418,19 @@ export function purgeOrWarn(
   }
   return {
     removed: result.removed,
-    kept: [...withheld, ...result.kept],
+    kept: [...withheld, ...shared, ...result.kept],
     databases,
     problems,
     suggestions,
   };
+}
+
+function keptForOtherCheckouts(found: PurgeTargets): PurgeResult["kept"] {
+  return (found.protectedVolumes ?? []).map((name) => ({
+    kind: "volumes" as const,
+    name,
+    reason: "another checkout of this project uses it",
+  }));
 }
 
 /** What a purge would delete, asked without changing anything: for `--dry-run` and for the question before the first deletion. */
@@ -426,12 +441,27 @@ export function previewPurge(projectRoot: string) {
     found.name,
     checkoutDatabaseSuffix(projectRoot, { persist: false }),
   );
-  const { artifacts, kept } = withholdSharedVolume(found, databases);
+  // The purge starts a stopped Postgres to look inside, and may then delete the volume, so never promise it stays.
+  const isStopped = databases.skipped === POSTGRES_STOPPED;
+  const { artifacts, kept } = isStopped
+    ? { artifacts: found.artifacts, kept: [] }
+    : withholdSharedVolume(found, databases);
   const lines = [
     ...(databases.dropped.length > 0 ? [`databases: ${databases.dropped.join(", ")}`] : []),
+    ...(isStopped
+      ? [
+          "databases: all of this checkout's (Postgres is stopped, so they cannot be listed yet; its volume stays only if another checkout has databases in it)",
+        ]
+      : []),
     ...describeArtifacts(artifacts),
   ];
-  return { name: found.name, databases: databases.dropped, artifacts, kept, lines };
+  return {
+    name: found.name,
+    databases: databases.dropped,
+    artifacts,
+    kept: [...keptForOtherCheckouts(found), ...kept],
+    lines,
+  };
 }
 
 /**

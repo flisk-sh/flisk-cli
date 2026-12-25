@@ -22,6 +22,8 @@ export interface CheckoutDatabaseDrop {
 }
 /** `skipped` when there is no Postgres container: harmless only if no data volume was left behind either. */
 export declare const NO_POSTGRES_CONTAINER = "The shared Postgres container does not exist";
+/** `skipped` in a preview when the container is stopped. The purge itself starts it to look, so this never means "kept". */
+export declare const POSTGRES_STOPPED = "The shared Postgres container is stopped";
 /**
  * Drops only the current checkout's logical databases from the project's shared Postgres (#4698).
  *

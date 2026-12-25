@@ -25,6 +25,7 @@ const {
   listProjectArtifactsMock,
   removeProjectArtifactsMock,
   dropCheckoutDatabasesMock,
+  folderHoldsProjectMock,
   previewDatabaseDropMock,
   foreignOwnersMock,
   findComposeWatchersMock,
@@ -37,6 +38,7 @@ const {
   stopComposeWatchersMock: vi.fn((): number[] => []) as Mock,
   listProjectArtifactsMock: vi.fn() as Mock,
   removeProjectArtifactsMock: vi.fn() as Mock,
+  folderHoldsProjectMock: vi.fn(() => true) as Mock,
   dropCheckoutDatabasesMock: vi.fn(() => ({
     suffix: "",
     dropped: ["test_project_api"],
@@ -134,6 +136,8 @@ vi.mock("../../utils/project-owner.js", async (importOriginal) => ({
 
 vi.mock("../../utils/project-registry.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/project-registry.js")>()),
+  // "/here" stands for another checkout that is still there.
+  folderHoldsProject: folderHoldsProjectMock,
   readProjectRecords: () => [
     { name: "test-project", roots: ["/here"], stacks: ["retired"], updatedAt: "" },
     { name: "test-project-admin", roots: ["/gone"], stacks: [], updatedAt: "" },
@@ -218,6 +222,7 @@ export function downTestContext() {
         others: [],
       });
     }
+    folderHoldsProjectMock.mockReset().mockReturnValue(true);
     foreignOwnersMock.mockReset().mockReturnValue([]);
     collectLeftoversMock.mockReset().mockResolvedValue(null);
     promptConfirmMock.mockReset().mockResolvedValue(false);
@@ -363,6 +368,7 @@ export {
   expect,
   findComposeWatchersMock,
   findRunningFliskProjectsMock,
+  folderHoldsProjectMock,
   foreignOwnersMock,
   getContainerRuntimeStatusMock,
   isTiltAvailableMock,

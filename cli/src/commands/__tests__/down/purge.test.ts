@@ -8,6 +8,7 @@ import {
   downTestContext,
   dropCheckoutDatabasesMock,
   expect,
+  folderHoldsProjectMock,
   foreignOwnersMock,
   it,
   listProjectArtifactsMock,
@@ -297,6 +298,29 @@ describe("flisk down --purge", () => {
       expect(output).toContain("databases: test_project_api");
       expect(dropCheckoutDatabasesMock).not.toHaveBeenCalled();
       expect(output).toContain("images: test-project-l1:latest, test_project_main_api:dev");
+    });
+
+    it("with a stopped Postgres never says the volume stays, because the purge starts it and may delete it (#984)", async () => {
+      setupTestProject();
+      folderHoldsProjectMock.mockReturnValue(false);
+      listProjectArtifactsMock.mockReturnValue(ARTIFACTS);
+      previewDatabaseDropMock.mockReturnValue({
+        suffix: "",
+        dropped: [],
+        kept: [],
+        others: [],
+        skipped: "The shared Postgres container is stopped",
+      });
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await downCommand.parseAsync(["node", "flisk", "--purge", "--dry-run"], { from: "node" });
+
+      const output = log.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(output).toContain("databases: all of this checkout's (Postgres is stopped");
+      expect(output).toContain(
+        "volumes: test-project-database-management_test_project_postgres_data",
+      );
+      expect(output).not.toContain("would keep");
     });
 
     it("refuses when another folder with this project name has containers, and removes nothing (#3961)", async () => {
