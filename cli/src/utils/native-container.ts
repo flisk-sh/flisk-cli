@@ -110,8 +110,6 @@ export function localProvides(resource: DiscoveredResource): Record<string, stri
   );
   if (!isInfraFramework(config.framework) || !isNativeContainerService(resource)) return provides;
   const published = publishedHostPorts(config);
-  const name = resource.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const address = new RegExp(`(^|[/@,])${name}:(\\d+)(?!\\d)`, "g");
   return Object.fromEntries(
     Object.entries(provides).map(([key, value]) => {
       if (value === resource.name && key.endsWith("_HOST")) return [key, "127.0.0.1"];
@@ -119,9 +117,9 @@ export function localProvides(resource: DiscoveredResource): Record<string, stri
         return [key, String(published.get(Number(value)))];
       return [
         key,
-        value.replace(address, (match, before: string, port: string) => {
-          const hostPort = published.get(Number(port));
-          return hostPort === undefined ? match : `${before}127.0.0.1:${hostPort}`;
+        value.replace(/([A-Za-z0-9_.-]+):(\d+)/g, (address, host: string, port: string) => {
+          const hostPort = host === resource.name ? published.get(Number(port)) : undefined;
+          return hostPort === undefined ? address : `127.0.0.1:${hostPort}`;
         }),
       ];
     }),
