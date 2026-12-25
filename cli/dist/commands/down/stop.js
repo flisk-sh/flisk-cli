@@ -20,7 +20,7 @@ import { promptConfirm } from "../../utils/prompt.js";
 import { buildTiltDownArgs, getTiltfilePath, runTilt } from "../../utils/tilt.js";
 import { pruneSupersededTiltImages } from "../../utils/tilt-images.js";
 import { allStackNames } from "./find.js";
-import { describeArtifacts, projectArtifacts, withholdSharedVolume } from "./verify.js";
+import { describeArtifacts, projectArtifacts, withholdSharedVolume, } from "./verify.js";
 /**
  * The failure `down` reports when a `flisk up` supervisor survived SIGKILL: the run is not stopped, so the JSON result
  * is not ok and the exit status is 1 (set by the caller).
@@ -273,6 +273,7 @@ export function purgeOrWarn(projectRoot, json, databases) {
         return undefined;
     }
     const { artifacts, kept: withheld } = withholdSharedVolume(found, databases);
+    const shared = keptForOtherCheckouts(found);
     const result = removeProjectArtifacts(artifacts);
     const describe = (kept) => `Kept ${kept.kind.slice(0, -1)} ${kept.name}: ${kept.reason}`;
     const problems = [
@@ -295,11 +296,11 @@ export function purgeOrWarn(projectRoot, json, databases) {
         const removed = describeArtifacts(result.removed);
         console.log(removed.length > 0
             ? chalk.gray(`Removed ${countArtifacts(result.removed)} Docker objects of ${found.name}:\n  ${removed.join("\n  ")}`)
-            : withheld.length + result.kept.length > 0
+            : withheld.length + shared.length + result.kept.length > 0
                 ? chalk.gray(`No Docker objects of ${found.name} were removed.`)
                 : chalk.gray(`No volumes, networks or images of ${found.name} are left.`));
         if (!databases.skipped) {
-            for (const kept of withheld)
+            for (const kept of [...withheld, ...shared])
                 console.log(chalk.yellow(describe(kept)));
         }
         if (problems.length > 0) {
@@ -310,11 +311,18 @@ export function purgeOrWarn(projectRoot, json, databases) {
     }
     return {
         removed: result.removed,
-        kept: [...withheld, ...result.kept],
+        kept: [...withheld, ...shared, ...result.kept],
         databases,
         problems,
         suggestions,
     };
+}
+function keptForOtherCheckouts(found) {
+    return (found.protectedVolumes ?? []).map((name) => ({
+        kind: "volumes",
+        name,
+        reason: "another checkout of this project uses it",
+    }));
 }
 /** What a purge would delete, asked without changing anything: for `--dry-run` and for the question before the first deletion. */
 export function previewPurge(projectRoot) {
@@ -327,7 +335,13 @@ export function previewPurge(projectRoot) {
         ...(databases.dropped.length > 0 ? [`databases: ${databases.dropped.join(", ")}`] : []),
         ...describeArtifacts(artifacts),
     ];
-    return { name: found.name, databases: databases.dropped, artifacts, kept, lines };
+    return {
+        name: found.name,
+        databases: databases.dropped,
+        artifacts,
+        kept: [...keptForOtherCheckouts(found), ...kept],
+        lines,
+    };
 }
 /**
  * Ask before `--purge` deletes anything, because none of it can be brought back. Without a terminal, or with `--json`,

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import chalk from "chalk";
 import { isSharedPostgresVolume, } from "../../utils/checkout-database-purge.js";
@@ -71,7 +71,8 @@ function hasOtherCheckout(projectRoot, recordRoots) {
     if (checkoutDatabaseSuffix(projectRoot, { persist: false }))
         return true;
     const here = canonicalCheckoutPath(projectRoot);
-    return (recordRoots ?? []).some((root) => canonicalCheckoutPath(root) !== here);
+    // A recorded folder that is gone is no reason to keep the volume. If its databases are still there, Postgres says so.
+    return (recordRoots ?? []).some((root) => canonicalCheckoutPath(root) !== here && existsSync(root));
 }
 /** This project's Docker objects for `--purge`; undefined when the project name cannot be read. */
 export function projectArtifacts(projectRoot) {
@@ -99,6 +100,9 @@ export function projectArtifacts(projectRoot) {
     return {
         name,
         sharedVolumeProtected,
+        protectedVolumes: sharedVolumeProtected
+            ? artifacts.volumes.filter((volume) => isSharedPostgresVolume(volume, name))
+            : [],
         artifacts: sharedVolumeProtected
             ? {
                 ...artifacts,

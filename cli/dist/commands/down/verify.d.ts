@@ -29,6 +29,8 @@ export interface PurgeTargets {
     artifacts: ProjectArtifacts;
     /** The Postgres volume exists, and is left out of `artifacts` because another checkout is on record. */
     sharedVolumeProtected: boolean;
+    /** That volume, named so the purge can say it was kept. */
+    protectedVolumes?: string[];
 }
 /** This project's Docker objects for `--purge`; undefined when the project name cannot be read. */
 export declare function projectArtifacts(projectRoot: string): PurgeTargets | undefined;
