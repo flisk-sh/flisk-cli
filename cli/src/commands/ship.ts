@@ -28,8 +28,7 @@ const TOKEN_MUST_LAST_MS = 35 * 60_000;
 
 /** What GitHub shows someone who is not signed in. `unknown` means GitHub could not be asked. */
 export type PublicRepository =
-  | { status: "public"; commit: string }
-  | { status: "empty" | "not-public" | "unknown" };
+  { status: "public"; commit: string } | { status: "empty" | "not-public" | "unknown" };
 
 export interface ShipDependencies {
   /** Runs git in the current folder and returns trimmed stdout; rejects when git fails. */
