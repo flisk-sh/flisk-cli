@@ -1,6 +1,6 @@
 # ADR: A Flisk project inside another one is not part of it
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-25
 
 ## Context

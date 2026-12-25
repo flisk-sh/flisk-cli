@@ -1,6 +1,6 @@
 # ADR: What to do with the 153 open issues
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-25
 
 ## Context

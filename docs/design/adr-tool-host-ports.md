@@ -1,6 +1,6 @@
 # ADR: Two databases of the same kind in one project
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-25
 
 ## Context

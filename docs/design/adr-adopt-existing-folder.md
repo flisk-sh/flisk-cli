@@ -1,6 +1,6 @@
 # ADR: Registering an existing folder never changes its code
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-25
 
 ## Context

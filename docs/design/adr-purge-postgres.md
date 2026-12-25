@@ -1,6 +1,6 @@
 # ADR: What `flisk down --purge` deletes from Postgres
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-25
 
 ## Context
