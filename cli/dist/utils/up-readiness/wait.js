@@ -59,7 +59,7 @@ export async function waitForTiltResourcesReady(port, options = {}) {
             lastJsonText = text;
             try {
                 const cannotRun = await checkProbes?.(unhealthyServiceNames(text, disabledHealth));
-                const evaluation = evaluateTiltReadiness(text, deferred, options.expected, disabledHealth, (name) => cannotRun?.has(name) ?? false, optionalHealth);
+                const evaluation = evaluateTiltReadiness(text, deferred, typeof options.expected === "function" ? options.expected(text) : options.expected, disabledHealth, (name) => cannotRun?.has(name) ?? false, optionalHealth);
                 last = evaluation.result;
                 trackFailingSince(failingSince, last.failures, now());
                 if (evaluation.settled && !withinFailureGrace(last, failingSince, now(), failureGraceMs)) {
