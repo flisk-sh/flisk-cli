@@ -1,4 +1,5 @@
 import type { DiscoveredResource } from "../types/index.js";
+import { type ReadinessProbe } from "./service-manifest-health.js";
 /**
  * Containers in a local-process run (mixed runtime). A project whose app runs as local processes often keeps its database and
  * cache in Docker: Postgres and Redis from a Compose file, the API and the website with `npm run dev`. A service with an `image`
@@ -31,6 +32,8 @@ export declare function isNonHttpNativeContainer(resource: DiscoveredResource): 
 export declare function nativeContainerPort(config: Record<string, unknown>): number | undefined;
 /** Where each published TCP port of a container is on this computer: container port to host port. */
 export declare function publishedHostPorts(config: Record<string, unknown>): Map<number, number>;
+/** The readiness probe seen from this computer: a container's port probe is opened on the published port. */
+export declare function nativeReadinessProbe(config: Record<string, unknown>, isContainer: boolean): ReadinessProbe | undefined;
 /**
  * A catalog tool's `provides` as a local process needs it. The manifest names the tool by its name on the Docker network
  * (`mysql://root:flisk@mysql:3306/app`), which a process on this computer cannot look up, so the name becomes 127.0.0.1 and the

@@ -2618,7 +2618,7 @@ export const resourceCommand = addProjectOption(
         const max = usual + INFRA_PORT_SEARCH;
         const published = readPublishedPorts(projectRoot);
         let first = usual;
-        while (first < max && published.has(first)) first++;
+        while (first < max && (published.has(first) || (await isPortListening(first)))) first++;
         const reserved = await reserveResourcePort(
           first,
           {
@@ -2635,14 +2635,15 @@ export const resourceCommand = addProjectOption(
           (INFRA_PRESETS[infraPreset] as InfraPreset).uiPorts ?? [];
         for (const uiPort of uiPorts) {
           let hostPort = uiPort === usual ? assignedPort : uiPort;
-          while (uiPort !== usual && published.has(hostPort)) hostPort++;
+          while (uiPort !== usual && (published.has(hostPort) || (await isPortListening(hostPort))))
+            hostPort++;
           published.add(hostPort);
           infraUiPorts[uiPort] = hostPort;
         }
         if (assignedPort !== usual) {
           console.log(
             chalk.gray(
-              `Port ${usual} is used by another resource, so ${resourceName} gets port ${assignedPort} on this computer.`,
+              `Port ${usual} is taken, so ${resourceName} gets port ${assignedPort} on this computer.`,
             ),
           );
         }

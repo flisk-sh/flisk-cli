@@ -9,11 +9,11 @@ import { expandEnvValue } from "../env-expand.js";
 import { parseEnv } from "../env-validator.js";
 import { FliskError } from "../errors.js";
 import { getMigratorOutputPath, resolveMigratorOutputsInEnv, validateMigratorOutputReferences, } from "../migrator-output.js";
-import { dockerRunArgs, dockerRunLine, isNativeContainerService, isNonHttpNativeContainer, localProvides, nativeContainerName, publishedHostPorts, } from "../native-container.js";
+import { dockerRunArgs, dockerRunLine, isNativeContainerService, isNonHttpNativeContainer, localProvides, nativeContainerName, nativeReadinessProbe, } from "../native-container.js";
 import { paramsOf } from "../native-service.js";
 import { hasLocalBin, pendingInstall, programsForServiceCommand, } from "../package-script-programs.js";
 import { findProjectRoot } from "../paths.js";
-import { healthCheckPathOf, isHealthCheckDisabled, isHealthCheckOptional, parseHealthCheckConfig, readinessProbeOf, } from "../service-manifest.js";
+import { healthCheckPathOf, isHealthCheckDisabled, isHealthCheckOptional, parseHealthCheckConfig, } from "../service-manifest.js";
 import { findOnPath } from "../which.js";
 import { leadingProgram, pathHasRelativeEntry } from "./preflight.js";
 /**
@@ -162,14 +162,7 @@ export function planNativeRun(selected, vars = process.env, projectRoot, project
         const isContainer = isNativeContainerService(resource);
         const healthDisabled = isHealthCheckDisabled(config);
         const rawHealthPath = healthDisabled ? undefined : healthCheckPathOf(config);
-        const declaredProbe = readinessProbeOf(config);
-        // A port probe names the port inside the container; from here it answers on the published one.
-        const rawProbe = isContainer && declaredProbe?.kind === "port"
-            ? {
-                ...declaredProbe,
-                port: publishedHostPorts(config).get(declaredProbe.port) ?? declaredProbe.port,
-            }
-            : declaredProbe;
+        const rawProbe = nativeReadinessProbe(config, isContainer);
         // Older worker scaffolds declared a container port even when the local worker never listened.
         const portlessWorker = config.appType === "worker" && !isContainer && !rawHealthPath && !rawProbe;
         const port = !portlessWorker && typeof config.port === "number" ? config.port : undefined;

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { isAbsolute, relative, resolve } from "node:path";
 import { expandEnvValue } from "./env-expand.js";
 import { INFRA_PRESETS, isInfraFramework } from "./infra-presets.js";
-import { healthCheckPathOf, isHealthCheckDisabled } from "./service-manifest-health.js";
+import { healthCheckPathOf, isHealthCheckDisabled, readinessProbeOf, } from "./service-manifest-health.js";
 /**
  * Containers in a local-process run (mixed runtime). A project whose app runs as local processes often keeps its database and
  * cache in Docker: Postgres and Redis from a Compose file, the API and the website with `npm run dev`. A service with an `image`
@@ -52,6 +52,10 @@ export function nativeContainerPort(config) {
     const port = typeof config.port === "number" ? config.port : undefined;
     if (port === undefined || !isInfraFramework(config.framework))
         return port;
+    const preset = INFRA_PRESETS[config.framework];
+    // MinIO's own command names its console port (9001), which is never the port its API moved to.
+    if (preset.uiPorts?.includes(port))
+        return preset.port;
     const container = (config.container ?? {});
     const settings = JSON.stringify([
         container.command,
@@ -60,9 +64,7 @@ export function nativeContainerPort(config) {
         config.envVars,
         config.env,
     ]);
-    return new RegExp(`(?<!\\d)${port}(?!\\d)`).test(settings)
-        ? port
-        : INFRA_PRESETS[config.framework].port;
+    return new RegExp(`(?<!\\d)${port}(?!\\d)`).test(settings) ? port : preset.port;
 }
 /** Where each published TCP port of a container is on this computer: container port to host port. */
 export function publishedHostPorts(config) {
@@ -78,6 +80,13 @@ export function publishedHostPorts(config) {
     if (containerPort !== undefined)
         published.set(containerPort, config.port);
     return published;
+}
+/** The readiness probe seen from this computer: a container's port probe is opened on the published port. */
+export function nativeReadinessProbe(config, isContainer) {
+    const probe = readinessProbeOf(config);
+    if (!isContainer || probe?.kind !== "port")
+        return probe;
+    return { ...probe, port: publishedHostPorts(config).get(probe.port) ?? probe.port };
 }
 /**
  * A catalog tool's `provides` as a local process needs it. The manifest names the tool by its name on the Docker network

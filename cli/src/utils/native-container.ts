@@ -4,8 +4,13 @@ import { execFileSync } from "node:child_process";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { DiscoveredResource } from "../types/index.js";
 import { expandEnvValue } from "./env-expand.js";
-import { INFRA_PRESETS, isInfraFramework } from "./infra-presets.js";
-import { healthCheckPathOf, isHealthCheckDisabled } from "./service-manifest-health.js";
+import { INFRA_PRESETS, type InfraPreset, isInfraFramework } from "./infra-presets.js";
+import {
+  healthCheckPathOf,
+  isHealthCheckDisabled,
+  type ReadinessProbe,
+  readinessProbeOf,
+} from "./service-manifest-health.js";
 
 /**
  * Containers in a local-process run (mixed runtime). A project whose app runs as local processes often keeps its database and
@@ -53,6 +58,9 @@ export function isNonHttpNativeContainer(resource: DiscoveredResource): boolean 
 export function nativeContainerPort(config: Record<string, unknown>): number | undefined {
   const port = typeof config.port === "number" ? config.port : undefined;
   if (port === undefined || !isInfraFramework(config.framework)) return port;
+  const preset: InfraPreset = INFRA_PRESETS[config.framework];
+  // MinIO's own command names its console port (9001), which is never the port its API moved to.
+  if (preset.uiPorts?.includes(port)) return preset.port;
   const container = (config.container ?? {}) as Record<string, unknown>;
   const settings = JSON.stringify([
     container.command,
@@ -61,9 +69,7 @@ export function nativeContainerPort(config: Record<string, unknown>): number | u
     config.envVars,
     config.env,
   ]);
-  return new RegExp(`(?<!\\d)${port}(?!\\d)`).test(settings)
-    ? port
-    : INFRA_PRESETS[config.framework].port;
+  return new RegExp(`(?<!\\d)${port}(?!\\d)`).test(settings) ? port : preset.port;
 }
 
 /** Where each published TCP port of a container is on this computer: container port to host port. */
@@ -78,6 +84,16 @@ export function publishedHostPorts(config: Record<string, unknown>): Map<number,
   const containerPort = nativeContainerPort(config);
   if (containerPort !== undefined) published.set(containerPort, config.port as number);
   return published;
+}
+
+/** The readiness probe seen from this computer: a container's port probe is opened on the published port. */
+export function nativeReadinessProbe(
+  config: Record<string, unknown>,
+  isContainer: boolean,
+): ReadinessProbe | undefined {
+  const probe = readinessProbeOf(config);
+  if (!isContainer || probe?.kind !== "port") return probe;
+  return { ...probe, port: publishedHostPorts(config).get(probe.port) ?? probe.port };
 }
 
 /**

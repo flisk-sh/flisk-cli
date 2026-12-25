@@ -44,6 +44,11 @@ describe("containers in a local-process run", () => {
     expect(published({ ...createInfraServiceJson("db", "main", "qdrant"), port: 6334 })).toEqual([
       "127.0.0.1:6334:6333",
     ]);
+    const minio = createInfraServiceJson("db", "main", "minio", undefined, {
+      port: 9001,
+      uiPorts: { 9001: 9002 },
+    });
+    expect(published(minio)).toEqual(["127.0.0.1:9001:9000", "127.0.0.1:9002:9001"]);
     // An image outside the catalog, or a tool told to listen elsewhere, listens on `port`.
     expect(published({ image: "acme/db", port: 3307 })).toEqual(["127.0.0.1:3307:3307"]);
     const redis = createInfraServiceJson("db", "main", "redis", undefined, { port: 6380 });

@@ -1954,7 +1954,7 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
             const max = usual + INFRA_PORT_SEARCH;
             const published = readPublishedPorts(projectRoot);
             let first = usual;
-            while (first < max && published.has(first))
+            while (first < max && (published.has(first) || (await isPortListening(first))))
                 first++;
             const reserved = await reserveResourcePort(first, {
                 explicit: false,
@@ -1967,13 +1967,13 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
             const uiPorts = INFRA_PRESETS[infraPreset].uiPorts ?? [];
             for (const uiPort of uiPorts) {
                 let hostPort = uiPort === usual ? assignedPort : uiPort;
-                while (uiPort !== usual && published.has(hostPort))
+                while (uiPort !== usual && (published.has(hostPort) || (await isPortListening(hostPort))))
                     hostPort++;
                 published.add(hostPort);
                 infraUiPorts[uiPort] = hostPort;
             }
             if (assignedPort !== usual) {
-                console.log(chalk.gray(`Port ${usual} is used by another resource, so ${resourceName} gets port ${assignedPort} on this computer.`));
+                console.log(chalk.gray(`Port ${usual} is taken, so ${resourceName} gets port ${assignedPort} on this computer.`));
             }
         }
         // Builds the registered manifest from `existingServiceJson`. Run again from a fresh read after the confirmation

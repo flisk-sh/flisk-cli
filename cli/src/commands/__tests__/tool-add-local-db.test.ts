@@ -263,7 +263,7 @@ describe("flisk tool add: the same tool twice in a local-process project (#526)"
     const mailpit = ["--type", "mail", "--framework", "mailpit"];
     add(root, "db", ...mysql);
     const output = add(root, "db2", ...mysql);
-    expect(output).toContain("Port 3306 is used by another resource, so db2 gets port 3307");
+    expect(output).toContain("Port 3306 is taken, so db2 gets port 3307");
     expect(output).toContain("MYSQL_URL=mysql://root:flisk@127.0.0.1:3307/app");
     add(root, "mail", ...mailpit);
     expect(add(root, "mail2", ...mailpit)).toContain("UI: http://127.0.0.1:8026");

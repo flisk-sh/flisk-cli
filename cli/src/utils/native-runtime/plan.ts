@@ -21,7 +21,7 @@ import {
   isNonHttpNativeContainer,
   localProvides,
   nativeContainerName,
-  publishedHostPorts,
+  nativeReadinessProbe,
 } from "../native-container.js";
 import { paramsOf } from "../native-service.js";
 import {
@@ -262,15 +262,7 @@ export function planNativeRun(
     const isContainer = isNativeContainerService(resource);
     const healthDisabled = isHealthCheckDisabled(config);
     const rawHealthPath = healthDisabled ? undefined : healthCheckPathOf(config);
-    const declaredProbe = readinessProbeOf(config);
-    // A port probe names the port inside the container; from here it answers on the published one.
-    const rawProbe =
-      isContainer && declaredProbe?.kind === "port"
-        ? {
-            ...declaredProbe,
-            port: publishedHostPorts(config).get(declaredProbe.port) ?? declaredProbe.port,
-          }
-        : declaredProbe;
+    const rawProbe = nativeReadinessProbe(config as Record<string, unknown>, isContainer);
     // Older worker scaffolds declared a container port even when the local worker never listened.
     const portlessWorker =
       config.appType === "worker" && !isContainer && !rawHealthPath && !rawProbe;
