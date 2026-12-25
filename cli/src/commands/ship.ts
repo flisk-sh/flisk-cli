@@ -203,10 +203,21 @@ async function readSignIn({
   login: { store, endSignIn },
   refresh,
 }: ShipDependencies): Promise<FliskTokens | null> {
-  const tokens = await store.load();
+  // A keychain that cannot be read is no reason to stop: a person can sign in, and a script gets the address of the page.
+  const tokens = await store.load().catch(() => null);
   if (!tokens || tokens.expiresAt - Date.now() > TOKEN_MUST_LAST_MS) return tokens;
-  const renewed = await refresh(tokens);
+  let renewed: FliskTokens | null;
+  try {
+    renewed = await refresh(tokens);
+  } catch (error) {
+    // It still works for a while, which is enough for most deploys.
+    if (tokens.expiresAt > Date.now()) return tokens;
+    throw error;
+  }
   if (!renewed) {
+    // Another `flisk ship` may have renewed it in the meantime.
+    const saved = await store.load().catch(() => null);
+    if (saved && saved.refreshToken !== tokens.refreshToken) return saved;
     await store.clear();
     return null;
   }
@@ -237,10 +248,17 @@ async function deploy(
           ? `Approve it in your browser: ${url}`
           : `Open this address and approve it: ${url}`,
       );
-      console.log(chalk.gray("Waiting for your approval..."));
+      console.log(
+        chalk.gray("Waiting for your approval... If that page shows an error, press Ctrl+C."),
+      );
     },
-    onStarted: () => console.log(`Approved. Deploying ${repository}...`),
+    onStarted: () => console.log(`Deploying ${repository}...`),
   });
+}
+
+/** Shown before anything is approved: the person decides with these in view. */
+function showWarnings({ warnings }: ShipPlan): void {
+  for (const warning of warnings) console.log(chalk.yellow(`Warning: ${warning}`));
 }
 
 async function openShipPage(
@@ -265,7 +283,7 @@ async function shipForHumans(
 ): Promise<void> {
   const plan = await planShip(dependencies);
   showStep(`Repository: ${plan.repository}`);
-  for (const warning of plan.warnings) console.log(chalk.yellow(`Warning: ${warning}`));
+  showWarnings(plan);
 
   let tokens = await readSignIn(dependencies);
   if (!tokens && dependencies.login.isInteractive()) {
@@ -282,6 +300,8 @@ async function shipForHumans(
 
 async function shipForMachines(dependencies: ShipDependencies): Promise<JsonCommandResult> {
   const plan = await planShip(dependencies);
+  // On stderr, like everything a person reads in a --json run.
+  showWarnings(plan);
   const tokens = await readSignIn(dependencies);
   const deployment = tokens ? await deploy(plan, tokens, false, dependencies) : null;
   return { data: { ...plan, deployment } };

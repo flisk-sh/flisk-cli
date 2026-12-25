@@ -231,13 +231,16 @@ describe("planShip", () => {
 });
 
 /** The one line on stdout of a --json run. */
-async function runJson(world: ShipDependencies): Promise<unknown> {
+async function runJson(
+  world: ShipDependencies,
+  onError: (...parts: unknown[]) => void = () => {},
+): Promise<unknown> {
   const written: string[] = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
     written.push(String(chunk));
     return true;
   });
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(onError);
   await run(world, ["--json"]);
   return JSON.parse(written.join(""));
 }
@@ -270,6 +273,12 @@ describe("flisk ship when nobody is signed in and nobody can be asked", () => {
     expect(world.open).not.toHaveBeenCalled();
     expect(world.login.signIn).not.toHaveBeenCalled();
   });
+});
+
+it("gives the address when the keychain cannot be read", async () => {
+  const world = fakes();
+  world.login.store.load = async () => Promise.reject(new Error("locked"));
+  expect(await run(world, ["--no-open"])).toContain(PAGE);
 });
 
 describe("flisk ship when signed in", () => {
@@ -305,6 +314,36 @@ describe("flisk ship when signed in", () => {
     await run(world);
     expect(world.login.store.save).toHaveBeenCalledOnce();
     expect(world.deploy.mock.calls[0]?.[0].accessToken).toBe("fat_renewed");
+  });
+
+  it("goes on with the current sign-in when it cannot be renewed now", async () => {
+    const world = fakes({ tokens: tokens("octo", 20) });
+    world.refresh.mockRejectedValue(new Error("busy"));
+    await run(world);
+    expect(world.deploy.mock.calls[0]?.[0].accessToken).toBe("fat_octo");
+  });
+
+  it("uses the sign-in that another run renewed in the meantime", async () => {
+    const world = fakes({ tokens: tokens("octo", 20) });
+    world.refresh.mockImplementation(async () => {
+      await world.login.store.save(tokens("other"));
+      return null;
+    });
+    await run(world);
+    expect(world.deploy.mock.calls[0]?.[0].accessToken).toBe("fat_other");
+    expect(await world.login.store.load()).toMatchObject({ refreshToken: "frt_other" });
+  });
+
+  it("shows the warnings before it asks, also with --json", async () => {
+    const world = fakes({ tokens: tokens("octo"), changes: " M app.ts" });
+    const shown = vi.fn();
+    vi.spyOn(console, "error").mockImplementation(shown);
+    world.deploy.mockImplementation(async () => {
+      expect(shown).toHaveBeenCalledWith(expect.stringContaining("not committed"));
+      return { id: "d1", url: LIVE };
+    });
+    await runJson(world, shown);
+    expect(world.deploy).toHaveBeenCalledOnce();
   });
 
   it("ends a renewed sign-in that cannot be saved", async () => {

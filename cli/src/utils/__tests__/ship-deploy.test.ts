@@ -96,6 +96,26 @@ describe("deployWithShip", () => {
     expect(world.waits).toHaveLength(4);
   });
 
+  it("says that the deploy may still go on when only the check was refused", async () => {
+    const world = gateway({
+      projects: [data([]), data([shop("new")])],
+      deploy: [PENDING],
+      deployment: [refused("daily_limit")],
+    });
+    await expect(world.deploy()).rejects.toMatchObject({
+      code: "SHIP_BUSY",
+      message: expect.stringContaining("may still go on"),
+    });
+  });
+
+  it("names the missing provider when a project never had a deploy", async () => {
+    const world = gateway({ projects: [data([shop(null, null)])], deploy: [PENDING] });
+    await expect(world.deploy()).rejects.toMatchObject({
+      code: "NOT_APPROVED",
+      suggestions: expect.arrayContaining([expect.stringContaining("connect a free provider")]),
+    });
+  });
+
   it("asks for nothing while another deploy is running", async () => {
     const world = gateway({ projects: [data([shop("old", "running")])] });
     await expect(world.deploy()).rejects.toMatchObject({ code: "DEPLOY_RUNNING" });

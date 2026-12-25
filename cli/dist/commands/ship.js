@@ -153,11 +153,25 @@ export async function planShip({ git, fetch: fetchFn, }) {
 }
 /** The saved sign-in, renewed when it would end too soon. Null when nobody is signed in any more. */
 async function readSignIn({ login: { store, endSignIn }, refresh, }) {
-    const tokens = await store.load();
+    // A keychain that cannot be read is no reason to stop: a person can sign in, and a script gets the address of the page.
+    const tokens = await store.load().catch(() => null);
     if (!tokens || tokens.expiresAt - Date.now() > TOKEN_MUST_LAST_MS)
         return tokens;
-    const renewed = await refresh(tokens);
+    let renewed;
+    try {
+        renewed = await refresh(tokens);
+    }
+    catch (error) {
+        // It still works for a while, which is enough for most deploys.
+        if (tokens.expiresAt > Date.now())
+            return tokens;
+        throw error;
+    }
     if (!renewed) {
+        // Another `flisk ship` may have renewed it in the meantime.
+        const saved = await store.load().catch(() => null);
+        if (saved && saved.refreshToken !== tokens.refreshToken)
+            return saved;
         await store.clear();
         return null;
     }
@@ -181,10 +195,15 @@ async function deploy({ repository }, tokens, canOpen, dependencies) {
             console.log(isOpened
                 ? `Approve it in your browser: ${url}`
                 : `Open this address and approve it: ${url}`);
-            console.log(chalk.gray("Waiting for your approval..."));
+            console.log(chalk.gray("Waiting for your approval... If that page shows an error, press Ctrl+C."));
         },
-        onStarted: () => console.log(`Approved. Deploying ${repository}...`),
+        onStarted: () => console.log(`Deploying ${repository}...`),
     });
+}
+/** Shown before anything is approved: the person decides with these in view. */
+function showWarnings({ warnings }) {
+    for (const warning of warnings)
+        console.log(chalk.yellow(`Warning: ${warning}`));
 }
 async function openShipPage(url, canOpen, { open }) {
     if (!canOpen) {
@@ -198,8 +217,7 @@ async function openShipPage(url, canOpen, { open }) {
 async function shipForHumans(options, dependencies) {
     const plan = await planShip(dependencies);
     showStep(`Repository: ${plan.repository}`);
-    for (const warning of plan.warnings)
-        console.log(chalk.yellow(`Warning: ${warning}`));
+    showWarnings(plan);
     let tokens = await readSignIn(dependencies);
     if (!tokens && dependencies.login.isInteractive()) {
         showSignedIn(await login(options.open, dependencies.login));
@@ -214,6 +232,8 @@ async function shipForHumans(options, dependencies) {
 }
 async function shipForMachines(dependencies) {
     const plan = await planShip(dependencies);
+    // On stderr, like everything a person reads in a --json run.
+    showWarnings(plan);
     const tokens = await readSignIn(dependencies);
     const deployment = tokens ? await deploy(plan, tokens, false, dependencies) : null;
     return { data: { ...plan, deployment } };

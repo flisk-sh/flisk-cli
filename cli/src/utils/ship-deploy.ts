@@ -4,7 +4,8 @@
  * Puts a repository online with Ship, through the `ship` connector of connectors.flisk.si (connectors ADR 0130 and 0131).
  *
  * The gateway only parks the deploy: it runs after the person approves it on account.flisk.si, and the answer goes to that
- * page, not to us. So the project's newest deployment is remembered first, and a newer one means that they said yes.
+ * page, not to us. So the project's newest deployment is remembered first, and a newer one is taken as their yes. It can
+ * also be one that somebody started on Ship's page meanwhile, so the messages do not say "approved".
  */
 import { stripVTControlCharacters } from "node:util";
 import { CONNECTORS_ORIGIN } from "./flisk-sign-in.js";
@@ -59,28 +60,33 @@ const shipError = (code: string, message: string, suggestions: string[]) =>
 
 const PROJECT_PAGE = "See the project at https://ship.flisk.si";
 
+/** A request that got no usable answer, which says nothing about a deploy that was asked for before. */
+class RequestError extends JsonCommandError {}
+
 /** The gateway or Ship could not answer now; the next check may work. */
-class TemporaryError extends JsonCommandError {
+class TemporaryError extends RequestError {
   constructor(message: string) {
     super("SHIP_UNREACHABLE", message, [PROJECT_PAGE, "Try again later"]);
   }
 }
 
-function refusal({ error, message }: Json): JsonCommandError {
+function refusal({ error, message }: Json): RequestError {
   if (error === "daily_limit") {
-    return shipError("SHIP_BUSY", "You reached today's limit of requests from this computer", [
-      "Try again tomorrow, or deploy at https://ship.flisk.si",
-    ]);
+    return new RequestError(
+      "SHIP_BUSY",
+      "You reached today's limit of requests from this computer",
+      ["Try again tomorrow, or deploy at https://ship.flisk.si"],
+    );
   }
   if (error === "not_ticked") {
-    return shipError("SHIP_NOT_ALLOWED", "You did not allow Ship when you signed in", [
+    return new RequestError("SHIP_NOT_ALLOWED", "You did not allow Ship when you signed in", [
       "Run `flisk login` again and tick Ship",
     ]);
   }
   if (error === "upstream" || error === "rate limited" || error === "unavailable") {
     return new TemporaryError(printable(message) || "Ship did not answer");
   }
-  return shipError("SHIP_REFUSED", printable(message) || "Ship refused the request", [
+  return new RequestError("SHIP_REFUSED", printable(message) || "Ship refused the request", [
     PROJECT_PAGE,
   ]);
 }
@@ -113,7 +119,9 @@ function shipCaller({
       throw new TemporaryError(`Could not reach ${new URL(origin).host}`);
     }
     if (response.status === 401) {
-      throw shipError("SIGN_IN_ENDED", "Your sign-in has ended", ["Run `flisk login` again"]);
+      throw new RequestError("SIGN_IN_ENDED", "Your sign-in has ended", [
+        "Run `flisk login` again",
+      ]);
     }
     if (response.status === 429 || response.status >= 500) {
       throw new TemporaryError(`${new URL(origin).host} is busy (HTTP ${response.status})`);
@@ -127,7 +135,7 @@ function shipCaller({
       // Handled below, together with an answer that is JSON but not an object.
     }
     if (!isObject(body)) {
-      throw shipError(
+      throw new RequestError(
         "SHIP_REFUSED",
         `${new URL(origin).host} sent an answer this version does not understand`,
         ["Update Flisk, then run `flisk ship` again"],
@@ -166,7 +174,13 @@ async function waitFor<T>(
       failed = 0;
     } catch (error) {
       failed += 1;
-      if (!(error instanceof TemporaryError) || failed > FAILED_CHECKS_ALLOWED) throw error;
+      if (error instanceof TemporaryError && failed <= FAILED_CHECKS_ALLOWED) continue;
+      if (!(error instanceof RequestError)) throw error;
+      throw shipError(
+        error.code,
+        `${error.message}. This command stopped looking, but the deploy may still go on`,
+        [PROJECT_PAGE, `If you did not approve it yet, it waits for 10 minutes at ${APPROVE_URL}`],
+      );
     }
   }
   return null;
@@ -241,7 +255,9 @@ export async function deployWithShip(options: ShipDeployOptions): Promise<Deploy
   if (!id) {
     throw shipError("NOT_APPROVED", "No deploy started within 10 minutes", [
       "Run `flisk ship` again and approve it in the browser",
-      "If you did approve it, the page there says why Ship could not start",
+      ...(before?.deployment
+        ? []
+        : ["If you did approve it, connect a free provider at https://ship.flisk.si first"]),
     ]);
   }
   options.onStarted();
