@@ -3,8 +3,7 @@
 import { createHash } from "node:crypto";
 /**
  * SHA-256 (with LF line endings) of every version of each `docker-templates` script that a Flisk release has shipped,
- * oldest first, and of the copies the Flisk starters came with. A project that committed one of these unedited can be
- * updated safely; any other content is the team's own.
+ * oldest first. A project that committed one of these unedited can be updated safely; any other content is the team's own.
  *
  * Changed one of the scripts? Append its new hash and keep the old ones: projects still have them.
  */
@@ -30,9 +29,6 @@ export const SHIPPED_RUNTIME_ASSET_HASHES = {
         "6e2798ca0be701eb75d55f2b3f68caf54a4251fec5e5ae77f41772815e5f0bd1", // 1.4.73
         "721d7b4f8f11033d67fedf6358d52831b3c6f2500d8690432e4eab2bcb80690f", // 1.4.74 to 1.4.86
         "1abb411edff2db2e303a2d8e33a185b698f0143e50187c76322084405d318268", // 1.4.87 to 1.4.94
-        // The copy in the starter repositories (flisk-saas-starter and others): the one of 1.4.0 with `--ignore-scripts` added by
-        // an automated change. Projects made from a starter have it, and Bun 1.4 refuses its `--concurrent-tasks`.
-        "2f6c68f91580a1f53d1fc2fba34f247c3000f2e377779553b9bfc30355fbfe40",
     ],
     "prisma-bun-client-link-fix.sh": [
         "d89c729fe155e8e340abf13969be37b559dd3d9e158a43cbd98e2aa6b4d48dae", // 1.3.189 to 1.3.190
@@ -43,13 +39,35 @@ export const SHIPPED_RUNTIME_ASSET_HASHES = {
         "0fd37a4acf569c3a5bc82f5bddfa654c47d81c77e3742274c28051a7bb5f22d6", // 1.3.191 to 1.4.94
     ],
 };
+/**
+ * SHA-256 of the known `install-deps.sh` copies whose only edit is `bun install --ignore-scripts`. The Flisk starters come
+ * with one, as a guard against install scripts of dependencies. Flisk updates such a copy but never takes the flag away.
+ *
+ * Changed install-deps.sh? Append the hash of `withIgnoreScripts(<the new script>)` and keep the old ones.
+ */
+export const GUARDED_INSTALL_DEPS_HASHES = [
+    // Based on 1.4.0. Bun 1.4 refuses its `--concurrent-tasks` flag.
+    "2f6c68f91580a1f53d1fc2fba34f247c3000f2e377779553b9bfc30355fbfe40",
+    // Based on 1.4.90 to 1.4.95.
+    "a963ad067dd29e439acf7b6198a7555797cc7e0c3ff85919bf92bcd41b647f55",
+];
+function hashOf(content) {
+    const text = content.toString("utf-8").replace(/\r\n/g, "\n");
+    return createHash("sha256").update(text).digest("hex");
+}
 /** Whether `content` is a version of the `docker-templates` script `name` that Flisk itself shipped, so nobody edited it. */
 export function isShippedRuntimeAsset(name, content) {
-    const hashes = Object.hasOwn(SHIPPED_RUNTIME_ASSET_HASHES, name)
-        ? SHIPPED_RUNTIME_ASSET_HASHES[name]
-        : undefined;
-    if (!hashes)
-        return false;
-    const text = content.toString("utf-8").replace(/\r\n/g, "\n");
-    return hashes.includes(createHash("sha256").update(text).digest("hex"));
+    return (Object.hasOwn(SHIPPED_RUNTIME_ASSET_HASHES, name) &&
+        (SHIPPED_RUNTIME_ASSET_HASHES[name] ?? []).includes(hashOf(content)));
+}
+/** Whether `content` is Flisk's `install-deps.sh`, of any known version, with only `--ignore-scripts` added. */
+export function isGuardedInstallDeps(name, content) {
+    return name === "install-deps.sh" && GUARDED_INSTALL_DEPS_HASHES.includes(hashOf(content));
+}
+/** `install-deps.sh` with `--ignore-scripts` on its `bun install`, and without the remark on why that flag is missing. */
+export function withIgnoreScripts(script) {
+    return Buffer.from(script
+        .toString("utf-8")
+        .replace(/^(\s*bun install) \$args/m, "$1 --ignore-scripts $args")
+        .replace(/ # NOSONAR S6505:.*$/m, ""), "utf-8");
 }
