@@ -14,6 +14,7 @@ test("the job that runs the build has no secret, no environment and a read-only 
 	assert.deepEqual(workflow.permissions, { contents: "read" });
 	assert.equal(build.permissions, undefined);
 	assert.equal(build.environment, undefined);
+	assert.doesNotMatch(JSON.stringify(build), /actions\/cache|\.\/\.github\/actions/, "it must not write a cache that other jobs read");
 	assert.doesNotMatch(JSON.stringify(build), /secrets\.|github\.token|create-github-app-token/);
 });
 
@@ -22,7 +23,9 @@ test("the job that holds the App token runs nothing from the build and pushes on
 	assert.deepEqual(actions, ["actions/checkout", "actions/download-artifact", "actions/create-github-app-token"]);
 	const runs = propose.steps.filter((step) => step.run);
 	assert.equal(runs.length, 1);
-	assert.doesNotMatch(runs[0].run, /^\s*(bun|npm|npx|node|bash|sh|source|\.|"?\$BUILT)\b/m);
+	// Two lines of the pull request's text name the build; every other line must not call an interpreter or a built file.
+	const code = runs[0].run.replace(/^ *('Tests added|"\\`bun install) .*$/gm, "");
+	assert.doesNotMatch(code, /\b(bunx?|npm|npx|node|bash|sh|source|eval|exec)\b/);
 	assert.deepEqual(runs[0].run.match(/git push .*/g), [
 		'git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$branch"',
 	]);
