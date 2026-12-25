@@ -15,7 +15,7 @@ ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgeme
 
 | Option | Impact | Confidence | Ease | ICE | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| **A. `port` is the computer's port; the container's port comes from the tool catalog** | 6 | 8 | 6 | **288** | [#526](https://github.com/flisk-sh/flisk-cli/issues/526), run again. The author of the proposal [has a working fix](https://github.com/flisk-sh/flisk-cli/issues/527) |
+| **A. `port` is the computer's port; the container's port comes from the tool catalog** | 6 | 8 | 6 | **288** | [#526](https://github.com/flisk-sh/flisk-cli/issues/526), run again. The author of the proposal [says a fix is ready](https://github.com/flisk-sh/flisk-cli/issues/527) |
 | B. A new `containerPort` field in `service.json` | 6 | 6 | 4 | 144 | None, a guess |
 | C. Refuse a second tool of the same kind | 2 | 6 | 9 | 108 | None, a guess |
 

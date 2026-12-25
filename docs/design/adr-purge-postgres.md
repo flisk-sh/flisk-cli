@@ -20,7 +20,7 @@ ICE is impact × confidence × ease, each from 1 to 10. The scores are a judgeme
 
 | Option | Impact | Confidence | Ease | ICE | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| **A. Finish PR 1282 on our branch, and ask Postgres which checkouts it holds** | 9 | 7 | 5 | **315** | [PR 1282](https://github.com/flisk-sh/flisk-cli/pull/1282): its 131 tests pass, and the review lists what is missing |
+| **A. Finish PR 1282 on our branch, and ask Postgres which checkouts it holds** | 9 | 7 | 5 | **315** | [PR 1282](https://github.com/flisk-sh/flisk-cli/pull/1282): its author reports 131 passing tests, and the review lists what is missing |
 | B. Wait for the author | 9 | 4 | 8 | 288 | None, a guess |
 | C. Never delete the volume, exit 1 and print the command that does | 5 | 6 | 7 | 210 | None, a guess |
 
