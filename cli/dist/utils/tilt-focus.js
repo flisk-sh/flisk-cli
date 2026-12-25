@@ -39,9 +39,7 @@ export function hasDisabledResource(uiResourcesJson) {
 }
 /** What the Tilt on `port` was asked to start, given its resources. */
 export async function readTiltFocus(port, uiResourcesJson) {
-    return hasDisabledResource(uiResourcesJson)
-        ? parseTiltFocus(await tiltGetTiltfiles(port))
-        : null;
+    return hasDisabledResource(uiResourcesJson) ? parseTiltFocus(await tiltGetTiltfiles(port)) : null;
 }
 /** The services a focus covers: the ones it names, by name or by stack, and everything those depend on. */
 export function focusedServices(focus, resources) {

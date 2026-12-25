@@ -411,11 +411,13 @@ export function checkTiltResourceHealth(exec = execSync, options = {}) {
     let focus = null;
     try {
         const args = ["get", "tiltfiles", "-o", "json", "--port", String(tiltPort)];
-        focus = hasDisabledResource(jsonText) ? parseTiltFocus(runHostCommand(exec, "tilt", args, `tilt ${args.join(" ")}`, {
-            stdio: "pipe",
-            encoding: "utf-8",
-            timeout: EXEC_TIMEOUT_MS,
-        })) : null;
+        focus = hasDisabledResource(jsonText)
+            ? parseTiltFocus(runHostCommand(exec, "tilt", args, `tilt ${args.join(" ")}`, {
+                stdio: "pipe",
+                encoding: "utf-8",
+                timeout: EXEC_TIMEOUT_MS,
+            }))
+            : null;
     }
     catch {
         // An unreadable answer means the run is taken as not limited.
