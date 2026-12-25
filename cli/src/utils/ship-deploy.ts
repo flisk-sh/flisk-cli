@@ -43,9 +43,16 @@ const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/**
+ * What is left of a colour code after the gateway made its escape character a space. `[5m]`, a time in brackets, stays.
+ */
+const BROKEN_COLOUR = / \[\d{1,3}(?:;\d{1,3})*m(?!\])/g;
+
 /** Text from a server or from the deployed app, safe to print: line breaks stay, other control characters go. */
 const printable = (value: unknown): string =>
-  stripVTControlCharacters(textOf(value)).replace(/(?!\n)\p{Cc}/gu, " ");
+  stripVTControlCharacters(textOf(value))
+    .replace(/(?!\n)\p{Cc}/gu, " ")
+    .replace(BROKEN_COLOUR, "");
 
 const shipError = (code: string, message: string, suggestions: string[]) =>
   new JsonCommandError(code, message, suggestions);

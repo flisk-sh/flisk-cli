@@ -130,6 +130,15 @@ describe("deployWithShip", () => {
     expect(message).not.toMatch(/(?!\n)\p{Cc}/u);
   });
 
+  it("removes colour codes that the gateway already broke", async () => {
+    const world = gateway({
+      projects: [data([]), data([shop("new")])],
+      deploy: [PENDING],
+      deployment: [data({ status: "failed", log: " [31mnpm ERR! [0m took [5m] [1;32mok" })],
+    });
+    await expect(world.deploy()).rejects.toThrow("The deploy failed\nnpm ERR! took [5m]ok");
+  });
+
   it.each<[string, Answer]>([
     ["DEPLOY_STOPPED", data({ status: "replaced" })],
     ["SHIP_FAILED", data({ status: "live", url: "javascript:alert(1)" })],
