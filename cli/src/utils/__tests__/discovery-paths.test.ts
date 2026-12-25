@@ -142,6 +142,8 @@ describe("discovery paths", () => {
       const api = "services/shop/api";
       expect(isPathDiscovered(root, api, ["services/*/*"])).toBe(false);
       expect(isPathDiscovered(root, api, ["services/shop/*"])).toBe(true);
+      // A folder next to the project is not inside it.
+      expect(isPathDiscovered(join(root, "services", "web"), "../shop/api", ["../*/*"])).toBe(true);
 
       mkdirSync(join(root, ".flisk"));
       const repos = [{ url: "git@example.com:acme/shop.git", dir: "services/shop " }];

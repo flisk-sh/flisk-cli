@@ -127,7 +127,7 @@ export function isNestedProject(
   dirSegments: string[],
   patterns: string[],
 ): boolean {
-  if (dirSegments.length === 0 || dirSegments[0] === "..") return false;
+  if (dirSegments[0] === "..") return false;
   return (
     existsSync(join(projectRoot, ...dirSegments, ".flisk", PROJECT_JSON)) &&
     !namesDirectoryLiterally(projectRoot, dirSegments, [...patterns, ...readRepoDirs(projectRoot)])

@@ -112,7 +112,7 @@ export function namesDirectoryLiterally(projectRoot, dirSegments, patterns) {
  * `discovery.paths` nor `repos` names it (#118). `../shared` is not inside this project.
  */
 export function isNestedProject(projectRoot, dirSegments, patterns) {
-    if (dirSegments.length === 0 || dirSegments[0] === "..")
+    if (dirSegments[0] === "..")
         return false;
     return (existsSync(join(projectRoot, ...dirSegments, ".flisk", PROJECT_JSON)) &&
         !namesDirectoryLiterally(projectRoot, dirSegments, [...patterns, ...readRepoDirs(projectRoot)]));
