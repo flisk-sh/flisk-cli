@@ -74,11 +74,15 @@ export function isGuardedInstallDeps(name: string, content: Buffer): boolean {
 
 /** `install-deps.sh` with `--ignore-scripts` on its `bun install`, and without the remark on why that flag is missing. */
 export function withIgnoreScripts(script: Buffer): Buffer {
-  return Buffer.from(
-    script
-      .toString("utf-8")
-      .replace(/^(\s*bun install) \$args/m, "$1 --ignore-scripts $args")
-      .replace(/ # NOSONAR S6505:.*$/m, ""),
-    "utf-8",
-  );
+  const command = "bun install $args";
+  const remark = " # NOSONAR S6505:";
+  const lines = script.toString("utf-8").split("\n");
+  const guarded = lines.map((line) => {
+    if (line.trimStart().startsWith(command)) {
+      return line.replace("bun install", "bun install --ignore-scripts");
+    }
+    const at = line.indexOf(remark);
+    return at === -1 ? line : line.slice(0, at);
+  });
+  return Buffer.from(guarded.join("\n"), "utf-8");
 }
