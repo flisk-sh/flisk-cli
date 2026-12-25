@@ -1,0 +1,1 @@
+- A project made from a Flisk starter (`flisk project saas`, for example) now also gets the current `install-deps.sh`. The starters' copy had one extra flag, so Flisk took it for your own edit and kept it, although Bun 1.4 refuses it (#993).

@@ -30,6 +30,14 @@ describe("shipped runtime assets", () => {
     expect(isShippedRuntimeAsset("install-deps.sh", crlf)).toBe(true);
   });
 
+  it("recognises the copy the starters came with: the one of 1.4.0 with --ignore-scripts", () => {
+    const starter = readFileSync(resolve(__dirname, "fixtures/install-deps-starters.sh"), "utf-8");
+    expect(isShippedRuntimeAsset("install-deps.sh", Buffer.from(starter))).toBe(true);
+    const edited = starter.replace("--ignore-scripts", "--ignore-scripts --production");
+    expect(edited).not.toBe(starter);
+    expect(isShippedRuntimeAsset("install-deps.sh", Buffer.from(edited))).toBe(false);
+  });
+
   it("does not recognise an edited copy, another script's content or an unknown file", () => {
     const edited = Buffer.concat([oldScript, Buffer.from("echo ours\n")]);
     expect(isShippedRuntimeAsset("install-deps.sh", edited)).toBe(false);
