@@ -139,7 +139,7 @@ vi.mock("../../utils/project-registry.js", async (importOriginal) => ({
   // "/here" stands for another checkout that is still there.
   folderHoldsProject: folderHoldsProjectMock,
   readProjectRecords: () => [
-    { name: "test-project", roots: [tmpdir()], stacks: ["retired"], updatedAt: "" },
+    { name: "test-project", roots: ["/here"], stacks: ["retired"], updatedAt: "" },
     { name: "test-project-admin", roots: ["/gone"], stacks: [], updatedAt: "" },
   ],
 }));

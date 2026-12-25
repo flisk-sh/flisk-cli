@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   createJsonEmitterMock,
@@ -55,7 +54,7 @@ describe("flisk down --purge", () => {
         expect(listProjectArtifactsMock).toHaveBeenCalledWith("test-project", {
           stacks: ["retired"],
           knownNames: ["test-project", "test-project-admin"],
-          roots: [tmpdir(), tempDir],
+          roots: ["/here", tempDir],
         });
         // The shared Postgres volume stays: a linked worktree's down must not destroy the main checkout's data (#4698).
         expect(removeProjectArtifactsMock).toHaveBeenCalledWith({ ...ARTIFACTS, volumes: [] });
