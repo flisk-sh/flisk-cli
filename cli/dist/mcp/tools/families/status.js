@@ -97,7 +97,7 @@ export function trimStatusToUnhealthy(result) {
 }
 const viaStatusCli = viaCli(buildStatusArgs);
 /** The `status` row's handler: the plain `flisk status` run, trimmed to the broken services when `unhealthy` is set. */
-export const statusRun = (deps) => async (args) => {
-    const result = await viaStatusCli(deps)(args);
+export const statusRun = (deps) => async (args, signal) => {
+    const result = await viaStatusCli(deps)(args, signal);
     return flag(args.unhealthy, "unhealthy") ? trimStatusToUnhealthy(result) : result;
 };

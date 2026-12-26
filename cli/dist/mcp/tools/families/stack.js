@@ -84,7 +84,7 @@ function rewriteStackAssignSuggestions(result) {
     return { ...result, data: { ...envelope, errors }, text: undefined };
 }
 /** The `stack_assign` row's handler: rewrites CLI-only `--move` / `--remove` hints to `move: true`. */
-export const stackAssignRun = (deps) => async (args) => {
-    const result = await viaCli(buildStackAssignArgs)(deps)(args);
+export const stackAssignRun = (deps) => async (args, signal) => {
+    const result = await viaCli(buildStackAssignArgs)(deps)(args, signal);
     return rewriteStackAssignSuggestions(result);
 };

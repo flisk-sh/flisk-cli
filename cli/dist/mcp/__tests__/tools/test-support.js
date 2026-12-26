@@ -46,6 +46,7 @@ export function recordingTools(stdout, result = {}, up) {
             args,
             cwd: options?.cwd,
             ...(options?.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+            ...(options?.signal === undefined ? {} : { signal: options.signal }),
         });
         return { exitCode: 0, stdout, stderr: "", ...result };
     }, up);

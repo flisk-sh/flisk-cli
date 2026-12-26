@@ -54,5 +54,5 @@ export function waitCliTimeoutMs(args: Record<string, unknown>): number {
 /** The `wait` row's handler: `flisk wait --json` with a timeout sized to the requested wait window. */
 export const waitRun =
   (deps: { run: RunFlisk }) =>
-  async (args: Record<string, unknown>): Promise<McpToolResult> =>
-    viaCli(buildWaitArgs, { timeoutMs: waitCliTimeoutMs(args) })(deps)(args);
+  async (args: Record<string, unknown>, signal?: AbortSignal): Promise<McpToolResult> =>
+    viaCli(buildWaitArgs, { timeoutMs: waitCliTimeoutMs(args) })(deps)(args, signal);

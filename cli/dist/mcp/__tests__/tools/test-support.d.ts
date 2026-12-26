@@ -13,6 +13,7 @@ export declare function recordingTools(stdout: string, result?: Partial<FliskRun
         args: string[];
         cwd?: string;
         timeoutMs?: number;
+        signal?: AbortSignal;
     }[];
     tools: ReturnType<typeof createFliskTools>;
 };

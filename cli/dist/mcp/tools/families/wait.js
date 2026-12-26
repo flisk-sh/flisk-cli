@@ -44,4 +44,4 @@ export function waitCliTimeoutMs(args) {
     return seconds * 1000 + 30_000;
 }
 /** The `wait` row's handler: `flisk wait --json` with a timeout sized to the requested wait window. */
-export const waitRun = (deps) => async (args) => viaCli(buildWaitArgs, { timeoutMs: waitCliTimeoutMs(args) })(deps)(args);
+export const waitRun = (deps) => async (args, signal) => viaCli(buildWaitArgs, { timeoutMs: waitCliTimeoutMs(args) })(deps)(args, signal);
