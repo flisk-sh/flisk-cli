@@ -192,7 +192,7 @@ Two repositories carry a release per version, and both are linked from each othe
 - [`flisk-sh/releases`](https://github.com/flisk-sh/releases/releases): the binaries, `checksums.txt`, signature and provenance. This is what `install.sh` downloads.
 - [`flisk-sh/flisk` releases](https://github.com/flisk-sh/flisk-cli/releases): the signed checksums only, which is what Scorecard reads. Its notes link back to the binaries on `flisk-sh/releases`.
 - The MCP Registry listing: `publish-mcp-registry.yml` starts by itself when the release run completes (it waits up to 15 minutes for npm to serve the version), so it shows as its own run. If `curl "https://registry.modelcontextprotocol.io/v0/servers?search=flisk"` lacks the new version, look at that run, or list it by hand: `gh workflow run publish-mcp-registry.yml -f version=<version>`.
-- The Homebrew formula: the job `notify-homebrew` starts the `Update and test the formula` workflow of `flisk-sh/homebrew-tap`, which tests the formula and pushes it. When that job failed, the tap's own schedule picks the release up some hours later, or start it by hand: `gh workflow run update.yml --repo flisk-sh/homebrew-tap`.
+- The Homebrew formula: the job `notify-homebrew` starts the `Update and test the formula` workflow of `flisk-sh/homebrew-tap`, which tests the formula and pushes it. When that job failed, the tap's own schedule picks the release up some hours later, or start that workflow by hand from [its page](https://github.com/flisk-sh/homebrew-tap/actions/workflows/update.yml).
 
 ## Verify a release
 
