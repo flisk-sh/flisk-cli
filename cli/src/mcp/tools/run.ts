@@ -5,6 +5,7 @@ import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { cliInvocation } from "../../utils/cli-invocation.js";
 import { DEFAULT_MCP_CLI_TIMEOUT_MS } from "../../utils/container-restart.js";
+import { createMachineEnvelope } from "../../utils/machine-output.js";
 import type { McpToolResult } from "../server.js";
 import { projectPath } from "./shared.js";
 
@@ -194,20 +195,18 @@ export function toToolResult(run: FliskRun): McpToolResult {
   envelope ??= lastLine === undefined ? undefined : parseObject(lastLine);
   if (!lastLine) {
     return {
-      data: {
-        errors: [
-          {
-            code: "NO_JSON",
-            message: run.stderr.trim() || `flisk exited with code ${run.exitCode}`,
-          },
-        ],
-      },
+      data: createMachineEnvelope(null, [
+        {
+          code: "NO_JSON",
+          message: run.stderr.trim() || `flisk exited with code ${run.exitCode}`,
+        },
+      ]),
       isError: true,
     };
   }
   if (!envelope) {
     return {
-      data: { errors: [{ code: "BAD_JSON", message: lastLine.slice(0, 200) }] },
+      data: createMachineEnvelope(null, [{ code: "BAD_JSON", message: lastLine.slice(0, 200) }]),
       isError: true,
     };
   }
