@@ -46,7 +46,7 @@ One more came up on the same day. It is not part of what was accepted above, so 
 
 The rest:
 
-1. **flisk-export.** The 12 issues moved to that repository. Its `main` (0.12.0) already fixes 8 of them, and [flisk-export#104](https://github.com/flisk-sh/flisk-export/issues/104) tracks the release: npm still has 0.10.0, which this CLI uses. The other 4 are [#105](https://github.com/flisk-sh/flisk-export/issues/105), [#106](https://github.com/flisk-sh/flisk-export/issues/106) and [#107](https://github.com/flisk-sh/flisk-export/issues/107).
+1. **flisk-export.** The 12 issues moved to that repository. Its `main` (0.12.0) already fixes 8 of them, and [flisk-export#104](https://github.com/flisk-sh/flisk-export/issues/104) tracks the release: 0.13.0 is on npm since 2026-12-26 and this CLI uses it. The other 4 are [#105](https://github.com/flisk-sh/flisk-export/issues/105), [#106](https://github.com/flisk-sh/flisk-export/issues/106) and [#107](https://github.com/flisk-sh/flisk-export/issues/107).
 2. **Pull requests.** [1331](https://github.com/flisk-sh/flisk-cli/pull/1331) is closed with thanks: its issue (#1322) no longer happens on `main`. [1069](https://github.com/flisk-sh/flisk-cli/pull/1069) and [1070](https://github.com/flisk-sh/flisk-cli/pull/1070) wait for their author, because nobody else can sign off their commits.
 3. **Not now.** #123, #130, #147, #297, #301, #342, #866, #868, #870, #875, #887, #894, #104, #185, #704 stay open. For #297, Node itself reads `--env-file` before Flisk starts.
 4. **Repository rules.** #210, #236, #237, #455, #456, #458, #460, #461, #462, #463, #464, #466, #467 need a choice about settings or habits, not code.

@@ -45,7 +45,7 @@ They go in opposite directions: `flisk import` moves an existing Compose setup i
 
 ## flisk up vs flisk deploy
 
-Same command: `flisk deploy` is an alias of `flisk up`. It starts services on this machine and never deploys to a cluster or a cloud. To get deployment files, `flisk export render`, `flisk export wrangler` and `flisk export sevalla` write `render.yaml`, `wrangler.toml` and Terraform files for the `sevalla/sevalla` provider from `service.json`; they write files only and never deploy or apply. See the [cheat sheet](cheat-sheet.md#flisk-up-stack-name-alias-deploy).
+Same command: `flisk deploy` is an alias of `flisk up`. It starts services on this machine and never deploys to a cluster or a cloud. To get deployment files, `flisk export render`, `flisk export wrangler`, `flisk export vercel`, `flisk export netlify` and `flisk export sevalla` write `render.yaml`, `wrangler.toml`, `vercel.json`, `netlify.toml` and Terraform files for the `sevalla/sevalla` provider from `service.json`; they write files only and never deploy or apply. See the [cheat sheet](cheat-sheet.md#flisk-up-stack-name-alias-deploy).
 
 ## flisk up vs docker compose up
 

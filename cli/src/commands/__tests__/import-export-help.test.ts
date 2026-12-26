@@ -76,6 +76,7 @@ describe("flisk import and flisk export help (#183)", () => {
     expect(help).toContain("flisk export wrangler --resource api --dry-run");
     expect(help).toContain("flisk export compose --out ./out");
     expect(help).toContain("flisk export sevalla --dry-run");
+    expect(help).toContain("flisk export vercel --resource web --dry-run");
   });
 
   it.each([[["import"]], [["export"]]])("%j lists -h, --help", (path) => {

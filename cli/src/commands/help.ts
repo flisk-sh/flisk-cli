@@ -51,7 +51,7 @@ export const COMMAND_GROUPS = [
       },
       {
         name: "export",
-        desc: "Write render.yaml, wrangler.toml, docker-compose.yml or Sevalla Terraform from service.json (runs flisk-export; never deploys)",
+        desc: "Write render.yaml, wrangler.toml, vercel.json, netlify.toml, docker-compose.yml or Sevalla Terraform from service.json (runs flisk-export; never deploys)",
         alias: "wrangler --resource <name> --dry-run",
       },
     ],
