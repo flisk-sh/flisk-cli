@@ -1150,7 +1150,7 @@ export function ensureProjectRuntimeAssets(
 }
 
 function defaultTemplatesDir(): string {
-  const currentDir = import.meta.dirname || path.dirname(new URL(import.meta.url).pathname);
+  const currentDir = import.meta.dirname || path.dirname(fileURLToPath(import.meta.url));
   return path.join(currentDir, "..", "..", "templates");
 }
 

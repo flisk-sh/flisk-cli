@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-const LIB = new URL("../lib.sh", import.meta.url).pathname;
+const LIB = fileURLToPath(new URL("../lib.sh", import.meta.url));
 
 function budget(count, each, env = {}) {
   const r = spawnSync("bash", ["-c", `source "${LIB}"; READY_TIMEOUT="\${E2E_READY_TIMEOUT:-1200}"; scaled_ready_timeout ${count} ${each}`], {
