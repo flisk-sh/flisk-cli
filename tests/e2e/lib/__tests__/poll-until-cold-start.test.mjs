@@ -6,8 +6,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-const LIB = new URL("../lib.sh", import.meta.url).pathname;
+const LIB = fileURLToPath(new URL("../lib.sh", import.meta.url));
 
 function poll(upLog) {
   const dir = mkdtempSync(join(tmpdir(), "poll-until-"));

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { INTENTIONAL, LEGACY, measure, meta } from "./legacy-names.mjs";
+import { fileURLToPath } from "node:url";
 
 function run(files, intentional = []) {
 	const root = mkdtempSync(path.join(tmpdir(), "legacy-names-"));
@@ -101,7 +102,7 @@ test("every shipped INTENTIONAL entry names a reason and a file", () => {
 });
 
 test("the real repo has no stale INTENTIONAL entry", () => {
-	const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+	const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 	const stale = measure({ root }).findings.filter((f) => f.includes("INTENTIONAL entry"));
 	assert.deepEqual(stale, []);
 });

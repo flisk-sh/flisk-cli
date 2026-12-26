@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isSemver, problems, readEntries } from "./check-package-versions.mjs";
+import { fileURLToPath } from "node:url";
 
 test("isSemver accepts x.y.z and rejects the string undefined", () => {
 	assert.ok(isSemver("1.4.66"));
@@ -17,5 +18,5 @@ test("problems flags an undefined version and a mismatch", () => {
 });
 
 test("this repo's package.json files pass", () => {
-	assert.deepEqual(problems(readEntries(new URL("..", import.meta.url).pathname)), []);
+	assert.deepEqual(problems(readEntries(fileURLToPath(new URL("..", import.meta.url)))), []);
 });
