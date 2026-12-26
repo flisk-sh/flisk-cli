@@ -91,7 +91,9 @@
     "shared-files": "report",
     "file-url-path": "report",
     "path-outside": "report",
-    "unread-page": "report"
+    "unread-page": "report",
+    "stale-lockfile": "report",
+    "security-txt-expiry": "report"
   },
   "report_reasons": {
     "frozen-install": "4 CI installs (npm install on windows and in flisk-import, bun add for Stryker) and 7 template/example package.json files have no lockfile; each needs a CI change that only a green run can prove",
