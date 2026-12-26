@@ -356,6 +356,85 @@ describe("confirm safeguards and output masking", () => {
       rmSync(collideDir, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    [
+      "status",
+      {},
+      // Shape of `flisk status --json` (data.stacks, data.platformServices, data.unassignedResources, data.unhealthy).
+      {
+        stacks: [
+          {
+            name: "main",
+            resourceCount: 1,
+            resources: ["storefront"],
+            healthyCount: 0,
+            healthTotal: 1,
+          },
+        ],
+        platformServices: [
+          {
+            capability: "database",
+            name: "PostgreSQL",
+            isEnabled: true,
+            users: ["storefront"],
+            reason: "on: used by 1 resource",
+          },
+        ],
+        unassignedResources: ["storefront"],
+        unhealthy: ["storefront"],
+      },
+    ],
+    [
+      "project_info",
+      {},
+      // Shape of `flisk projects --json` for one project: data.stacks is a list of stack names.
+      {
+        projectRoot: "/project",
+        configured: true,
+        missingFiles: [],
+        resources: 1,
+        stacks: ["storefront"],
+        unassignedResources: 0,
+      },
+    ],
+    [
+      "stack_assign",
+      { stack: "main", resources: ["storefront"] },
+      // Shape of `flisk stack --json`: each assigned entry carries its name and service.json path.
+      {
+        stack: "main",
+        assigned: [{ name: "storefront", configPath: "services/storefront/service.json" }],
+        stacks: [{ name: "main", resourceCount: 1 }],
+        unassigned: [],
+      },
+    ],
+  ])(
+    "%s shows names that equal a .env value in its name lists, not [REDACTED] (#1372)",
+    async (name, args, data) => {
+      const listDir = mkdtempSync(join(tmpdir(), "flisk-mcp-lists-"));
+      try {
+        mkdirSync(join(listDir, ".flisk"), { recursive: true });
+        writeFileSync(join(listDir, ".flisk", "project.json"), JSON.stringify({ name: "n" }));
+        mkdirSync(join(listDir, "services", "storefront"), { recursive: true });
+        writeFileSync(
+          join(listDir, "services", "storefront", "service.json"),
+          JSON.stringify({ appName: "storefront", appType: "backend", port: 3020, stack: "main" }),
+        );
+        writeFileSync(join(listDir, ".env"), "API_TOKEN=storefront\n");
+        const stdout = JSON.stringify({ schemaVersion: 1, data, errors: [] });
+        const { tools } = recordingTools(stdout);
+        const result = await tools
+          .find((t) => t.name === name)
+          ?.handler({ ...args, projectPath: listDir });
+        const json = JSON.stringify(result);
+        expect(json).toContain("storefront");
+        expect(json).not.toContain("[REDACTED]");
+      } finally {
+        rmSync(listDir, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("unknown arguments over the real tool registry", () => {

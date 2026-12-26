@@ -308,15 +308,23 @@ export function redactSecretPatterns(text: string): string {
 
 /**
  * Output keys that name a project's identity: a resource, stack, service or folder name, or its path. Only these keys may
- * show a name that is also a secret value; every other field, free text included, stays fully masked.
+ * show a name that is also a secret value; every other field, free text included, stays fully masked. A key holding a list
+ * of names (`status` stacks[].resources, platformServices[].users, unassignedResources, unhealthy; `project_info` stacks)
+ * is listed too, so each name in it is shown.
  */
 const IDENTITY_KEYS: ReadonlySet<string> = new Set([
   "name",
   "stack",
+  "stacks",
   "services",
   "resource",
+  "resources",
   "service",
+  "unhealthy",
+  "unassignedResources",
+  "users",
   "path",
+  "configPath",
   "manifest",
   "folder",
 ]);
