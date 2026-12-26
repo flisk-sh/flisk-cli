@@ -904,7 +904,7 @@ export function ensureProjectRuntimeAssets(projectRoot, options = {}) {
     return syncProjectRuntimeAssets(projectRoot, options).copiedDirs;
 }
 function defaultTemplatesDir() {
-    const currentDir = import.meta.dirname || path.dirname(new URL(import.meta.url).pathname);
+    const currentDir = import.meta.dirname || path.dirname(fileURLToPath(import.meta.url));
     return path.join(currentDir, "..", "..", "templates");
 }
 /**
