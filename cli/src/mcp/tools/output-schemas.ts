@@ -150,7 +150,7 @@ export const TOOL_OUTPUT_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
     skipped: SKIPPED,
   }),
   project_info: envelope({
-    projectRoot: TEXT,
+    projectRoot: TEXT_OR_NULL,
     configured: FLAG,
     missingFiles: TEXTS,
     resources: NUMBER,
