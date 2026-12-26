@@ -1,0 +1,1 @@
+- `flisk config verify --quiet` prints nothing when all files are in sync, and only what is wrong otherwise (#331).

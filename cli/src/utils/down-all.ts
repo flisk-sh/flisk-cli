@@ -359,7 +359,10 @@ export interface StackStopOptions {
   commandRunner?: CommandRunner;
   stopTilt?: (tiltfile: string, platform: NodeJS.Platform, runner: CommandRunner) => number[];
   waitForTilt?: (pids: number[]) => Promise<boolean>;
-  stopCompose?: (root: string, runner: CommandRunner) => ComposeFallbackResult;
+  stopCompose?: (
+    root: string,
+    runner?: CommandRunner,
+  ) => ComposeFallbackResult | Promise<ComposeFallbackResult>;
   stopNative?: (root: string) => Promise<NativeStopResult>;
 }
 
@@ -412,7 +415,7 @@ export async function stopRunningStack(
 
   const stopCompose = options.stopCompose ?? stopProjectComposeProjects;
   try {
-    const result = stopCompose(stack.folder, runner);
+    const result = await stopCompose(stack.folder, options.commandRunner);
     for (const name of result.stopped) stopped.push(`compose ${name}`);
     if (result.failed.length > 0) {
       return {

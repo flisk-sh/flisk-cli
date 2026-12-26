@@ -8,7 +8,13 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { KILL_GRACE_MS, killProcessTree, runFliskCli } from "../../tools/run.js";
+import {
+  KILL_GRACE_MS,
+  killProcessTree,
+  MAX_CAPTURED_CHARS,
+  runFliskCli,
+  toToolResult,
+} from "../../tools/run.js";
 
 // The CLI "binary" is a node script that the test writes, so runFliskCli spawns a real child.
 const cli = vi.hoisted(() => ({ script: "" }));
@@ -202,5 +208,20 @@ describe("runFliskCli cancellation with a child that ignores SIGTERM", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("runFliskCli output capture (#889)", () => {
+  it("keeps a character whole when its bytes arrive in two chunks", async () => {
+    cli.script = `const b = Buffer.from("é"); process.stdout.write(b.subarray(0, 1)); setTimeout(() => process.stdout.write(b.subarray(1)), 100);`;
+    expect((await runFliskCli([])).stdout).toBe("é");
+  });
+
+  it("keeps the end of a very long output, says so, and still reads the envelope", async () => {
+    cli.script = `process.stdout.write("x".repeat(${MAX_CAPTURED_CHARS + 1000}) + "\\n" + JSON.stringify({ schemaVersion: 1, data: { ok: true }, errors: [] }) + "\\n");`;
+    const run = await runFliskCli([]);
+    expect(run.stdout.length).toBe(MAX_CAPTURED_CHARS);
+    expect(run.stderr).toContain("only the end is kept");
+    expect(toToolResult(run).isError).toBe(false);
   });
 });

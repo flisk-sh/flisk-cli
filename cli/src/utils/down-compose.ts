@@ -225,33 +225,43 @@ export function composeProjectsUnder(folder: string, commandRunner: CommandRunne
   return [...names].sort((a, b) => a.localeCompare(b));
 }
 
-/** Stops and removes the named Compose projects with `docker compose -p <name> down`. Volumes are kept. */
-function composeDown(names: string[], commandRunner: CommandRunner): ComposeFallbackResult {
-  const result: ComposeFallbackResult = { stopped: [], failed: [] };
-  for (const name of names) {
-    try {
-      commandRunner("docker", ["compose", "-p", name, "down", "--remove-orphans"]);
-      result.stopped.push(name);
-    } catch (err) {
-      const stderr = String((err as { stderr?: Buffer | string }).stderr ?? err).trim();
-      result.failed.push({ name, reason: stderr.split(/\r?\n/)[0] ?? "" });
-    }
-  }
-  return result;
+/**
+ * Stops and removes the named Compose projects with `docker compose -p <name> down`, all at the same time: a container may
+ * take 10 s to stop, and one after another those waits add up (#872). Volumes are kept.
+ */
+async function composeDown(
+  names: string[],
+  commandRunner: CommandRunner | AsyncCommandRunner,
+): Promise<ComposeFallbackResult> {
+  const failures = await Promise.all(
+    names.map(async (name) => {
+      try {
+        await commandRunner("docker", ["compose", "-p", name, "down", "--remove-orphans"]);
+        return undefined;
+      } catch (err) {
+        const stderr = String((err as { stderr?: Buffer | string }).stderr ?? err).trim();
+        return { name, reason: stderr.split(/\r?\n/)[0] ?? "" };
+      }
+    }),
+  );
+  return {
+    stopped: names.filter((_, index) => !failures[index]),
+    failed: failures.filter((failure) => failure !== undefined),
+  };
 }
 
 /** Stops and removes the Compose projects of {@link composeProjectsUnder}. Volumes are kept. Never throws. */
-export function stopComposeProjectsUnder(
+export async function stopComposeProjectsUnder(
   folder: string,
-  commandRunner: CommandRunner = run,
-): ComposeFallbackResult {
+  commandRunner?: CommandRunner,
+): Promise<ComposeFallbackResult> {
   let names: string[];
   try {
     names = composeProjectsUnder(folder, commandRunner);
   } catch {
     return { stopped: [], failed: [] }; // Docker is not running: there is nothing to stop.
   }
-  return composeDown(names, commandRunner);
+  return composeDown(names, commandRunner ?? runAsync);
 }
 
 export interface ComposeFallbackResult {
@@ -263,9 +273,9 @@ export interface ComposeFallbackResult {
  * Stops and removes this project's containers with `docker compose -p <name> down`, for when `tilt down` cannot (its Tiltfile
  * fails to evaluate, #2899). Volumes are kept, as `tilt down` keeps them.
  */
-export function stopProjectComposeProjects(
+export async function stopProjectComposeProjects(
   projectRoot: string,
-  commandRunner: CommandRunner = run,
-): ComposeFallbackResult {
-  return composeDown(projectComposeProjects(projectRoot, commandRunner), commandRunner);
+  commandRunner?: CommandRunner,
+): Promise<ComposeFallbackResult> {
+  return composeDown(projectComposeProjects(projectRoot, commandRunner), commandRunner ?? runAsync);
 }

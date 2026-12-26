@@ -1,0 +1,1 @@
+- `flisk resource <name> --type sdk` says when the package is missing from `workspaces` in `package.json`, because services cannot import it until it is there (#1010).

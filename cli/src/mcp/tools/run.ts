@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { type ChildProcess, execFile, spawn } from "node:child_process";
+import type { Readable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 import { cliInvocation } from "../../utils/cli-invocation.js";
 import { DEFAULT_MCP_CLI_TIMEOUT_MS } from "../../utils/container-restart.js";
 import { createMachineEnvelope } from "../../utils/machine-output.js";
@@ -80,6 +82,34 @@ function escalateIfSurvives(child: ChildProcess): void {
   timer.unref();
 }
 
+/** How much of each output stream of a call is kept. The end is kept, because the JSON envelope is printed last. */
+export const MAX_CAPTURED_CHARS = 10_000_000;
+
+/** Collects one output stream as text. A character split over two chunks stays whole. */
+function captureTail(stream: Readable | null): { text: () => string; isCut: () => boolean } {
+  let text = "";
+  let isCut = false;
+  const decoder = new StringDecoder("utf8");
+  stream?.on("data", (chunk: Buffer) => {
+    text += decoder.write(chunk);
+    // Cut only at twice the limit, so a long stream is not copied again for every chunk.
+    if (text.length > 2 * MAX_CAPTURED_CHARS) {
+      text = text.slice(-MAX_CAPTURED_CHARS);
+      isCut = true;
+    }
+  });
+  return {
+    text: () => {
+      if (text.length > MAX_CAPTURED_CHARS) {
+        text = text.slice(-MAX_CAPTURED_CHARS);
+        isCut = true;
+      }
+      return text;
+    },
+    isCut: () => isCut,
+  };
+}
+
 /** Runs this same CLI (`flisk <args>`) so every tool behaves exactly like its command. */
 export const runFliskCli: RunFlisk = (args, options = {}) =>
   new Promise((resolve, reject) => {
@@ -90,14 +120,8 @@ export const runFliskCli: RunFlisk = (args, options = {}) =>
       env: { ...process.env, NO_COLOR: "1" },
       detached: process.platform !== "win32",
     });
-    let stdout = "";
-    let stderr = "";
-    child.stdout?.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString();
-    });
-    child.stderr?.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString();
-    });
+    const out = captureTail(child.stdout);
+    const err = captureTail(child.stderr);
     // A cleanup failure means the tree may still be running, so the call fails now rather than waiting for a close
     // that may never come. A cancelled call has no reply, so its rejection is dropped by the server.
     const cleanupFailed = (error: Error) => {
@@ -127,7 +151,13 @@ export const runFliskCli: RunFlisk = (args, options = {}) =>
     child.once("close", (exitCode) => {
       clearTimeout(timer);
       options.signal?.removeEventListener("abort", abort);
-      resolve({ exitCode, stdout, stderr });
+      const stdout = out.text();
+      const stderr = err.text();
+      const notice =
+        out.isCut() || err.isCut()
+          ? `flisk printed more than ${MAX_CAPTURED_CHARS / 1_000_000} million characters; only the end is kept.\n`
+          : "";
+      resolve({ exitCode, stdout, stderr: notice + stderr });
     });
   });
 
