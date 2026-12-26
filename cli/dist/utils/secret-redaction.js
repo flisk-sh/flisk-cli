@@ -280,6 +280,39 @@ export function redactSecretPatterns(text) {
         result = result.replace(pattern, replacement);
     return result;
 }
+/**
+ * Output keys that name a project's identity: a resource, stack, service or folder name, or its path. Only these keys may
+ * show a name that is also a secret value; every other field, free text included, stays fully masked.
+ */
+const IDENTITY_KEYS = new Set([
+    "name",
+    "stack",
+    "services",
+    "resource",
+    "service",
+    "path",
+    "manifest",
+    "folder",
+]);
+/**
+ * Redacts every string in a JSON-shaped value. A string under an identity key is masked with `identitySecrets` (the values
+ * minus the project's names); every other string is masked with the full `secrets` list.
+ */
+export function redactOutputValue(value, secrets, identitySecrets, key) {
+    const list = key !== undefined && IDENTITY_KEYS.has(key) ? identitySecrets : secrets;
+    if (typeof value === "string")
+        return redactSecrets(value, list);
+    if (Array.isArray(value)) {
+        return value.map((item) => redactOutputValue(item, secrets, identitySecrets, key));
+    }
+    if (value !== null && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([entryKey, item]) => [
+            entryKey,
+            redactOutputValue(item, secrets, identitySecrets, entryKey),
+        ]));
+    }
+    return value;
+}
 /** Masks the given secret values, then the secret shapes. */
 export function redactSecrets(text, secrets) {
     let result = text;

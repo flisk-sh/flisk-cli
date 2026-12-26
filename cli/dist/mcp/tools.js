@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { createMachineEnvelope } from "../utils/machine-output.js";
-import { OUTPUT_WITHHELD, projectSecretValues, redactValue } from "../utils/secret-redaction.js";
+import { OUTPUT_WITHHELD, projectSecretValues, redactOutputValue, redactValue, } from "../utils/secret-redaction.js";
 import { buildConfigRegenerateArgs, configExplainArgs, configRegenerateArgs, configVerifyArgs, summarizeConfigVerify, } from "./tools/families/config.js";
 import { downArgs } from "./tools/families/down.js";
 import { buildLogsArgs, logsArgs } from "./tools/families/logs.js";
@@ -67,17 +67,20 @@ export function createFliskTools(run = runFliskCli, up = defaultUpDeps) {
             annotations: spec.annotations,
             handler: async (args, signal) => {
                 const result = await toolHandler(args, signal);
-                // Service, stack and folder names are what the client passes to the next tool, so they stay readable.
-                const secrets = projectSecretValues(projectPath(args.projectPath), { keepNames: true });
+                const root = projectPath(args.projectPath);
+                const secrets = projectSecretValues(root);
+                // Identity fields (names, stacks, services, paths) stay readable when a value equals one of them; all other output,
+                // free text included, is masked with every secret.
+                const identitySecrets = secrets === null ? null : projectSecretValues(root, { keepNames: true });
                 return {
                     ...result,
-                    data: secrets === null
+                    data: secrets === null || identitySecrets === null
                         ? createMachineEnvelope(null, [{ code: "ENV_UNREADABLE", message: OUTPUT_WITHHELD }])
-                        : redactValue(result.data, secrets),
+                        : redactOutputValue(result.data, secrets, identitySecrets),
                     ...(result.text === undefined
                         ? {}
                         : { text: secrets === null ? OUTPUT_WITHHELD : redactValue(result.text, secrets) }),
-                    ...(secrets === null ? { isError: true } : {}),
+                    ...(secrets === null || identitySecrets === null ? { isError: true } : {}),
                 };
             },
         };

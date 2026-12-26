@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { createMachineEnvelope } from "../utils/machine-output.js";
-import { OUTPUT_WITHHELD, projectSecretValues, redactValue } from "../utils/secret-redaction.js";
+import {
+  OUTPUT_WITHHELD,
+  projectSecretValues,
+  redactOutputValue,
+  redactValue,
+} from "../utils/secret-redaction.js";
 import type { McpTool } from "./server.js";
 import type { ArgSpec } from "./spec-args.js";
 import {
@@ -168,18 +173,22 @@ export function createFliskTools(
       annotations: spec.annotations,
       handler: async (args: Record<string, unknown>, signal?: AbortSignal) => {
         const result = await toolHandler(args, signal);
-        // Service, stack and folder names are what the client passes to the next tool, so they stay readable.
-        const secrets = projectSecretValues(projectPath(args.projectPath), { keepNames: true });
+        const root = projectPath(args.projectPath);
+        const secrets = projectSecretValues(root);
+        // Identity fields (names, stacks, services, paths) stay readable when a value equals one of them; all other output,
+        // free text included, is masked with every secret.
+        const identitySecrets =
+          secrets === null ? null : projectSecretValues(root, { keepNames: true });
         return {
           ...result,
           data:
-            secrets === null
+            secrets === null || identitySecrets === null
               ? createMachineEnvelope(null, [{ code: "ENV_UNREADABLE", message: OUTPUT_WITHHELD }])
-              : redactValue(result.data, secrets),
+              : redactOutputValue(result.data, secrets, identitySecrets),
           ...(result.text === undefined
             ? {}
             : { text: secrets === null ? OUTPUT_WITHHELD : redactValue(result.text, secrets) }),
-          ...(secrets === null ? { isError: true } : {}),
+          ...(secrets === null || identitySecrets === null ? { isError: true } : {}),
         };
       },
     };

@@ -13,9 +13,9 @@ export declare const MIN_REDACTED_VALUE_LENGTH = 8;
 /** Options for the masking of a project's values. */
 export interface SecretValueOptions {
     /**
-     * Leave a value out of the mask when it is exactly the name of a resource, a stack or a folder in the project. MCP tools
-     * print those names and paths so the client can call the next tool with them; a `.env` line such as `APP_NAME=storefront`
-     * must not hide the service `storefront`. Every other value is still masked, whatever its variable is called.
+     * Leave a value out of the returned list when it is exactly the name of a resource, a stack or a folder in the project. A
+     * caller uses this list only for identity fields (see `redactOutputValue`); free text must be masked with the full list, so
+     * a `.env` line such as `API_TOKEN=storefront` still hides the word `storefront` in command output.
      */
     keepNames?: boolean;
 }
@@ -46,6 +46,11 @@ export declare const SECRET_PATTERNS: ReadonlyArray<{
 }>;
 /** Masks the secret shapes in SECRET_PATTERNS. */
 export declare function redactSecretPatterns(text: string): string;
+/**
+ * Redacts every string in a JSON-shaped value. A string under an identity key is masked with `identitySecrets` (the values
+ * minus the project's names); every other string is masked with the full `secrets` list.
+ */
+export declare function redactOutputValue<T>(value: T, secrets: readonly string[], identitySecrets: readonly string[], key?: string): T;
 /** Masks the given secret values, then the secret shapes. */
 export declare function redactSecrets(text: string, secrets: readonly string[]): string;
 /**

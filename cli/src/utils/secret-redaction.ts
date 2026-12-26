@@ -33,9 +33,9 @@ export const MIN_REDACTED_VALUE_LENGTH = 8;
 /** Options for the masking of a project's values. */
 export interface SecretValueOptions {
   /**
-   * Leave a value out of the mask when it is exactly the name of a resource, a stack or a folder in the project. MCP tools
-   * print those names and paths so the client can call the next tool with them; a `.env` line such as `APP_NAME=storefront`
-   * must not hide the service `storefront`. Every other value is still masked, whatever its variable is called.
+   * Leave a value out of the returned list when it is exactly the name of a resource, a stack or a folder in the project. A
+   * caller uses this list only for identity fields (see `redactOutputValue`); free text must be masked with the full list, so
+   * a `.env` line such as `API_TOKEN=storefront` still hides the word `storefront` in command output.
    */
   keepNames?: boolean;
 }
@@ -304,6 +304,47 @@ export function redactSecretPatterns(text: string): string {
   for (const { pattern, replacement } of SECRET_PATTERNS)
     result = result.replace(pattern, replacement);
   return result;
+}
+
+/**
+ * Output keys that name a project's identity: a resource, stack, service or folder name, or its path. Only these keys may
+ * show a name that is also a secret value; every other field, free text included, stays fully masked.
+ */
+const IDENTITY_KEYS: ReadonlySet<string> = new Set([
+  "name",
+  "stack",
+  "services",
+  "resource",
+  "service",
+  "path",
+  "manifest",
+  "folder",
+]);
+
+/**
+ * Redacts every string in a JSON-shaped value. A string under an identity key is masked with `identitySecrets` (the values
+ * minus the project's names); every other string is masked with the full `secrets` list.
+ */
+export function redactOutputValue<T>(
+  value: T,
+  secrets: readonly string[],
+  identitySecrets: readonly string[],
+  key?: string,
+): T {
+  const list = key !== undefined && IDENTITY_KEYS.has(key) ? identitySecrets : secrets;
+  if (typeof value === "string") return redactSecrets(value, list) as T;
+  if (Array.isArray(value)) {
+    return value.map((item) => redactOutputValue(item, secrets, identitySecrets, key)) as T;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([entryKey, item]) => [
+        entryKey,
+        redactOutputValue(item, secrets, identitySecrets, entryKey),
+      ]),
+    ) as T;
+  }
+  return value;
 }
 
 /** Masks the given secret values, then the secret shapes. */

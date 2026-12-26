@@ -270,7 +270,7 @@ describe("confirm safeguards and output masking", () => {
     },
   );
 
-  it("still masks secrets under any variable name, and keeps a service name readable in resource_run (#1372)", async () => {
+  it("still masks secrets under any variable name, and masks a name that is a value in resource_run stdout (#1372)", async () => {
     const nameDir = mkdtempSync(join(tmpdir(), "flisk-mcp-name-"));
     try {
       mkdirSync(join(nameDir, ".flisk"), { recursive: true });
@@ -304,13 +304,56 @@ describe("confirm safeguards and output masking", () => {
         .find((t) => t.name === "resource_run")
         ?.handler({ projectPath: nameDir, resource: "api", command: ["env"], confirm: true });
       const json = JSON.stringify(result);
-      expect(json).toContain("storefront");
+      expect(json).not.toContain("storefront");
       expect(json).not.toContain("tok-abcdef123456");
       expect(json).not.toContain("auth-secret-98765");
       expect(json).not.toContain("dsn-secret-55555");
       expect(json).toContain("[REDACTED]");
     } finally {
       rmSync(nameDir, { recursive: true, force: true });
+    }
+  });
+
+  it("shows a service name that equals a secret in identity fields only, and masks that value in command output (#1372)", async () => {
+    const collideDir = mkdtempSync(join(tmpdir(), "flisk-mcp-collide-"));
+    try {
+      mkdirSync(join(collideDir, ".flisk"), { recursive: true });
+      writeFileSync(join(collideDir, ".flisk", "project.json"), JSON.stringify({ name: "n" }));
+      mkdirSync(join(collideDir, "services", "main", "storefront"), { recursive: true });
+      writeFileSync(
+        join(collideDir, "services", "main", "storefront", "service.json"),
+        JSON.stringify({ appName: "storefront", appType: "backend", port: 3020, stack: "main" }),
+      );
+      writeFileSync(join(collideDir, ".env"), "API_TOKEN=storefront\n");
+
+      const listStdout = JSON.stringify({
+        schemaVersion: 1,
+        data: { name: "storefront", path: "services/main/storefront" },
+        errors: [],
+      });
+      const listed = recordingTools(listStdout).tools.find((t) => t.name === "resource_list");
+      const listJson = JSON.stringify(await listed?.handler({ projectPath: collideDir }));
+      expect(listJson).toContain("storefront");
+      expect(listJson).not.toContain("[REDACTED]");
+
+      const runStdout = JSON.stringify({
+        schemaVersion: 1,
+        data: { exitCode: 0, stdout: "API_TOKEN=storefront\n", stderr: "storefront\n" },
+        errors: [],
+      });
+      const ran = recordingTools(runStdout).tools.find((t) => t.name === "resource_run");
+      const runJson = JSON.stringify(
+        await ran?.handler({
+          projectPath: collideDir,
+          resource: "storefront",
+          command: ["env"],
+          confirm: true,
+        }),
+      );
+      expect(runJson).not.toContain("storefront");
+      expect(runJson).toContain("[REDACTED]");
+    } finally {
+      rmSync(collideDir, { recursive: true, force: true });
     }
   });
 });
