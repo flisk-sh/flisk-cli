@@ -18,10 +18,10 @@ export const PROJECT_INIT_TIMEOUT_MS = 300_000;
 /** `flisk import` fetches flisk-import through npx first, which can outlast the default two minutes too. */
 export const IMPORT_TIMEOUT_MS = 300_000;
 
-/** The `project_info` tool's arguments, bound to the `flisk projects` spec. */
-export const projectInfoArgs = argSpec(["projects"], ["--json"]);
+/** The `project_info` tool's arguments, bound to the `flisk projects --check` spec. */
+export const projectInfoArgs = argSpec(["projects"], ["--check", "--json"]);
 
-/** `flisk projects --json`: the project at projectPath (or the server's directory). */
+/** `flisk projects --check --json`: the project at projectPath (or the server's directory), or NOT_IN_PROJECT. */
 export function buildProjectInfoArgs(): string[] {
   return projectInfoArgs.build({});
 }

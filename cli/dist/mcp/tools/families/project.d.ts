@@ -8,9 +8,9 @@ import type { McpToolResult } from "../../server.js";
 export declare const PROJECT_INIT_TIMEOUT_MS = 300000;
 /** `flisk import` fetches flisk-import through npx first, which can outlast the default two minutes too. */
 export declare const IMPORT_TIMEOUT_MS = 300000;
-/** The `project_info` tool's arguments, bound to the `flisk projects` spec. */
+/** The `project_info` tool's arguments, bound to the `flisk projects --check` spec. */
 export declare const projectInfoArgs: import("../../spec-args.js").ArgSpec;
-/** `flisk projects --json`: the project at projectPath (or the server's directory). */
+/** `flisk projects --check --json`: the project at projectPath (or the server's directory), or NOT_IN_PROJECT. */
 export declare function buildProjectInfoArgs(): string[];
 /**
  * `project_templates` is data the server already has; no CLI run. Returns the same
