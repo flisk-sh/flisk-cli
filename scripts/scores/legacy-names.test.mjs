@@ -6,8 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { INTENTIONAL, LEGACY, measure, meta } from "./legacy-names.mjs";
 import { fileURLToPath } from "node:url";
+import { INTENTIONAL, LEGACY, measure, meta } from "./legacy-names.mjs";
 
 function run(files, intentional = []) {
 	const root = mkdtempSync(path.join(tmpdir(), "legacy-names-"));

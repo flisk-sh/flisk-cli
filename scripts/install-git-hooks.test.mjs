@@ -6,8 +6,9 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-const INSTALLER = new URL("install-git-hooks.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const INSTALLER = fileURLToPath(new URL("install-git-hooks.mjs", import.meta.url));
 const { scripts } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 test("npm install leaves the checkout's hooksPath alone", (t) => {
