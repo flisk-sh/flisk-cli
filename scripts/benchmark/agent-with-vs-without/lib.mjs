@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 
 // Files that set up how the app runs rather than what it does. A file counts when the agent wrote or edited it itself
 // (Write, Edit, MultiEdit, or a shell redirect or tee); files a tool such as `flisk resource` generated do not count.
@@ -117,7 +117,7 @@ export function classifyInfraFiles(writtenFiles, runDir) {
 	for (const { path, via } of writtenFiles) {
 		const abs = isAbsolute(path) ? path : join(runDir, path);
 		const rel = relative(runDir, abs);
-		if (rel.startsWith("..") || rel === "HEALTH_URLS.txt") continue;
+		if (rel === ".." || rel.startsWith(`..${sep}`) || rel === "HEALTH_URLS.txt") continue;
 		if (!isInfraFile(rel)) continue;
 		if (!seen.has(rel)) seen.set(rel, new Set());
 		seen.get(rel).add(via);

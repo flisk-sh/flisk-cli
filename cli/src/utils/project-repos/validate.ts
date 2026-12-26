@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { existsSync, lstatSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, normalize, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, normalize, relative, resolve, sep } from "node:path";
 import type { RepoConfig } from "../../types/index.js";
 import { trimEndChar } from "../trim-chars.js";
 
@@ -105,7 +105,7 @@ export function validateRepoDir(
 
   const targetPath = resolve(projectRoot, trimmed);
   const rel = relative(projectRoot, targetPath);
-  if (rel.startsWith("..") || isAbsolute(rel)) {
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     return { valid: false, reason: `Destination resolves outside project root: "${trimmed}"` };
   }
 
@@ -134,7 +134,7 @@ export function validateRepoDir(
       if (existsSync(current) && lstatSync(current).isSymbolicLink()) {
         const real = realpathSync(current);
         const relReal = relative(realRoot, real);
-        if (relReal.startsWith("..") || isAbsolute(relReal)) {
+        if (relReal === ".." || relReal.startsWith(`..${sep}`) || isAbsolute(relReal)) {
           return {
             valid: false,
             reason: `Destination "${trimmed}" traverses a symlink escaping project root`,
