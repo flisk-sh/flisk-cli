@@ -1,0 +1,5 @@
+- `flisk export` now runs flisk-export 0.13.0 (was 0.10.0). If you committed a `docker-compose.yml` from `flisk export compose`, `flisk export compose --check` can report it as out of date after this update: run `flisk export compose --force` and commit the result.
+- `flisk export compose` now writes every service that has a Dockerfile or an image, publishes ports on `127.0.0.1` unless an `extraPorts` entry sets `bind` or `publish`, and names the services it left out.
+- `flisk export render` now uses Bun commands for Bun projects, writes a Vite frontend without a start script as a static site, exports services that only have an image, and lists required secrets for you to fill in. It no longer guesses `/health` as the health check when `service.json` names none.
+- `flisk export vercel --resource <name>` and `flisk export netlify --resource <name>` write `vercel.json` or `netlify.toml` for one frontend. They only write files and never deploy.
+- `flisk export sevalla`, which the help already listed, now works with the pinned version.

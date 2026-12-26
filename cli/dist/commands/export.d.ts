@@ -1,7 +1,7 @@
 /**
- * `flisk export render|wrangler|compose|sevalla`: runs the pinned @flisk-sh/flisk-export, which writes render.yaml,
- * wrangler.toml, a standalone docker-compose.yml or Terraform files for the sevalla/sevalla provider from service.json
- * and stops there. It never deploys, never creates DNS records and never calls a cloud API (the
+ * `flisk export render|wrangler|vercel|netlify|compose|sevalla`: runs the pinned @flisk-sh/flisk-export, which writes
+ * render.yaml, wrangler.toml, vercel.json, netlify.toml, a standalone docker-compose.yml or Terraform files for the
+ * sevalla/sevalla provider from service.json and stops there. It never deploys, never creates DNS records and never calls a cloud API (the
  * export scope agreed in AGENTS.md, "Local-only by default").
  */
 import { type SpawnOptions, spawn } from "node:child_process";
@@ -12,7 +12,7 @@ import { type NpxInvocation, type PackageRunnerRuntime } from "../utils/npx-invo
  * from npm at a pinned version so a push to its main branch cannot change what `flisk export` does. Move the pin
  * when a new version is published. `FLISK_EXPORT_PACKAGE` overrides the package spec.
  */
-export declare const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.10.0";
+export declare const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.13.0";
 type SpawnFn = (command: string, args: string[], options: SpawnOptions) => ReturnType<typeof spawn>;
 interface ExportCapture {
     stdout: string;
@@ -46,7 +46,7 @@ export declare function buildForwardedExportArgs(args: string[], options?: {
 }): string[];
 /**
  * The directory an export target reads service.json from: its `[dir]` argument, or the current directory.
- * Returns null for anything that is not render, wrangler, compose or sevalla, and for --help, which need no project.
+ * Returns null for anything that is not an export target, and for --help, which need no project.
  */
 export declare function exportProjectDir(args: string[], cwd?: string): string | null;
 /**
