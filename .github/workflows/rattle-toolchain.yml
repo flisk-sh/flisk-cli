@@ -43,7 +43,8 @@ jobs:
   release-gate:
     name: release-gate-toolchain
     needs: [resolve, package]
-    if: always() && needs.package.result == 'success'
+    # Nothing to publish or pin: no gate. It reads every check on main's commit, and a merge seconds later cancels some of them.
+    if: always() && needs.package.result == 'success' && needs.resolve.outputs.done != 'true'
     uses: flisk-sh/.github/.github/workflows/release-gate.yml@f2d707a473084ae01a01ac0704029fa1d85dbf3a # v1.5.0 (+1320d44)
     with:
       # the default, plus Dependabot's own update job: it runs on main's commit and says nothing about the release (1.4.89). The name ends at a tab.
@@ -66,6 +67,7 @@ jobs:
       tag: ${{ steps.pick.outputs.tag }}
       build: ${{ steps.pick.outputs.build }}
       run: ${{ steps.pick.outputs.run }}
+      done: ${{ steps.pick.outputs.done }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -76,6 +78,7 @@ jobs:
           REQUESTED: ${{ inputs.commit }}
           EVENT: ${{ github.event_name }}
           REPO_ID: ${{ github.repository_id }}
+          PIN_FILE: runtime/engine/topologies/platform/docker/dockerfile/rattle_toolchain.star
         run: |
           set -euo pipefail
           commit=${REQUESTED:-}
@@ -85,16 +88,18 @@ jobs:
           compiler=$(sed -n 's/^compiler=//p' <<< "$keys")
           tag=$(sed -n 's/^tag=//p' <<< "$keys")
           run=
+          done=false
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             build=none
+            if grep -qF "/releases/download/$tag/" "$PIN_FILE"; then done=true; fi
           else
             # Only an artifact of this repository's own branches counts: a fork's run can upload one under any name.
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$compiler&per_page=100" \
               --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")
             build=$([ -n "$run" ] && echo reuse || echo full)
           fi
-          { echo "commit=$commit"; echo "compiler=$compiler"; echo "tag=$tag"; echo "build=$build"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
-          echo "Rattle $commit → $tag (build: $build)" >> "$GITHUB_STEP_SUMMARY"
+          { echo "commit=$commit"; echo "compiler=$compiler"; echo "tag=$tag"; echo "build=$build"; echo "run=$run"; echo "done=$done"; } >> "$GITHUB_OUTPUT"
+          echo "Rattle $commit → $tag (build: $build, already released and pinned: $done)" >> "$GITHUB_STEP_SUMMARY"
 
   stage-0:
     needs: resolve
@@ -193,7 +198,7 @@ jobs:
   publish:
     name: Publish and pin the toolchain
     needs: [release-gate, resolve, package]
-    # An already published toolchain still reaches here, so a pin that failed to land is retried on the next run.
+    # A published toolchain that main does not pin yet still reaches here, so a pin that failed to land is retried.
     if: always() && needs.package.result == 'success' && needs.release-gate.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -279,7 +284,7 @@ jobs:
     name: Report the toolchain build's outcome
     # A failure opens one issue labelled rattle-toolchain, or comments on
     # the open one; the next green run closes it. The scheduled fixer on the maintainer's machine works from that issue.
-    needs: [resolve, stage-0, stage-1, stage-2, stage-3, stage-4, stage-5, package, publish]
+    needs: [resolve, stage-0, stage-1, stage-2, stage-3, stage-4, stage-5, package, release-gate, publish]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -305,5 +310,5 @@ jobs:
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label rattle-toolchain --body "$body"
             fi
           elif [ -n "$open" ]; then
-            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "[This run]($run_url) built, checked and published the toolchain."
+            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "[This run]($run_url) built and checked the toolchain, and it is published."
           fi
