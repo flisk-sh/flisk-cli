@@ -34,7 +34,7 @@ const ACTION_COLORS: Record<ConnectChange["action"], (text: string) => string> =
 function displayPath(file: string, projectRoot: string): string {
   const home = homedir();
   const rel = path.relative(projectRoot, file);
-  if (!rel.startsWith("..") && !path.isAbsolute(rel)) return rel;
+  if (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) return rel;
   return file.startsWith(home) ? `~${file.slice(home.length)}` : file;
 }
 

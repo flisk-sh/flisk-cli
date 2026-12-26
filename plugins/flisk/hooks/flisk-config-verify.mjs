@@ -21,7 +21,7 @@ function main() {
   if (typeof file !== "string" || !file) return 0;
   const root = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
   const rel = path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
-  if (rel.startsWith("..") || !isServiceManifest(rel)) return 0;
+  if (rel === ".." || rel.startsWith("../") || !isServiceManifest(rel)) return 0;
   const options = { cwd: root, encoding: "utf8" };
   // npm installs flisk.cmd on Windows; Node can start it only through a shell.
   if (process.platform === "win32") options.shell = true;
