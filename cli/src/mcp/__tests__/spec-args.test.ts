@@ -326,7 +326,7 @@ describe("tool argument tables emit the argv the contract promises", () => {
       { services: true, verbose: true },
       ["stacks", "--json", "--services", "--verbose"],
     ],
-    ["project_info", {}, ["projects", "--json"]],
+    ["project_info", {}, ["projects", "--check", "--json"]],
     ["network_list", { stack: "shop" }, ["networks", "--json", "--stack=shop"]],
     ["config_verify", {}, ["config", "verify", "--json"]],
     [

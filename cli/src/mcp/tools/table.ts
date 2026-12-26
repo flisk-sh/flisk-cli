@@ -114,7 +114,7 @@ export const MCP_CLI_EQUIVALENTS: Readonly<Record<string, string>> = {
   network_list: "flisk networks --json",
   project_eject: "flisk eject --json",
   project_import: "flisk import --json",
-  project_info: "flisk projects --json",
+  project_info: "flisk projects --check --json",
   project_init: "flisk project --yes --json",
   project_templates: "flisk project --list --json",
   resource_create: "flisk resource <name> --json",

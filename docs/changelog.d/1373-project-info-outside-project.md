@@ -1,0 +1,1 @@
+- `project_info` returns a `NOT_IN_PROJECT` error outside a Flisk project instead of listing unrelated running projects (#1373).
