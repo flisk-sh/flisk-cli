@@ -1,11 +1,9 @@
-// Copyright (c) 2026 Flisk Landscape contributors
-// SPDX-License-Identifier: MIT
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { cwd } from "node:process";
 import packageJson from "../../package.json" with { type: "json" };
 import { PROJECT_JSON } from "./constants.js";
 import { FliskError } from "./flisk-error.js";
+import { findFolderWith } from "./project-folder.js";
 /**
  * Find the nearest enclosing Flisk project root by walking up from `startDir` until a
  * `.flisk/project.json` marker is found. Stops at the filesystem root without treating the
@@ -14,19 +12,7 @@ import { FliskError } from "./flisk-error.js";
  * @returns Absolute path of the project root, or null if no `.flisk/project.json` exists on any parent
  */
 export function findProjectRoot(startDir = cwd()) {
-    let currentDir = resolve(startDir);
-    const root = resolve("/");
-    while (currentDir !== root) {
-        if (existsSync(join(currentDir, ".flisk", PROJECT_JSON))) {
-            return currentDir;
-        }
-        const parentDir = dirname(currentDir);
-        if (parentDir === currentDir) {
-            break;
-        }
-        currentDir = parentDir;
-    }
-    return null;
+    return findFolderWith(startDir, join(".flisk", PROJECT_JSON));
 }
 let packageCache = null;
 function getPackageInfo() {

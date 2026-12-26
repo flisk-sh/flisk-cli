@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { join } from "node:path";
 import chalk from "chalk";
 import { byCodeUnit } from "./compare.js";
 import { DEFAULT_STACK_NAME, QUICKSTART_DOCS_URL } from "./constants.js";
@@ -7,6 +8,7 @@ import { getContainerRuntimeStatus } from "./docker.js";
 import { FliskError, showError } from "./flisk-error.js";
 import { usesPlainErrors } from "./last-error.js";
 import { findProjectRoot } from "./paths.js";
+import { findOldLayoutRoot, OLD_OUTPUT_FOLDER, OLD_PROJECT_FOLDER } from "./project-folder.js";
 import { rankByDistance, suggestClosest } from "./suggestions.js";
 import { isTiltAvailable } from "./tilt.js";
 // The class and printer live in flisk-error.ts so paths.ts can throw a FliskError without importing this module (a cycle).
@@ -48,6 +50,20 @@ export class NotInProjectError extends FliskError {
         super(message, suggestions, exitCode);
         this.name = "NotInProjectError";
     }
+}
+/**
+ * The error for a project that still has the old project folder at `startDir` or above it, or null when there is none. The usual hint,
+ * `flisk project --yes`, would create a second, empty project next to the old one.
+ */
+export function oldLayoutError(startDir) {
+    const root = findOldLayoutRoot(startDir);
+    if (!root)
+        return null;
+    return new NotInProjectError(`${join(root, OLD_PROJECT_FOLDER)} is the old name of the .flisk folder, and Flisk no longer reads it`, [
+        `Rename it to ${join(root, ".flisk")}`,
+        `Delete the ${OLD_OUTPUT_FOLDER} folder inside it: those are old generated files`,
+        "Then run `flisk config regenerate`",
+    ]);
 }
 export class ResourceNotFoundError extends FliskError {
     code = "RESOURCE_NOT_FOUND";
@@ -239,7 +255,7 @@ export const errorFactories = {
     unknownServices: (names, validNames) => new UnknownServicesError(names, validNames),
     directoryExists: (path) => new DirectoryExistsError(path),
     invalidPath: (path) => new InvalidPathError(path),
-    notInProject: () => new NotInProjectError(),
+    notInProject: (startDir) => oldLayoutError(startDir) ?? new NotInProjectError(),
     noResources: () => new NoResourcesError(),
     interactiveTerminalRequired: (commandName = "flisk ui") => new InteractiveTerminalRequiredError(commandName),
 };

@@ -73,6 +73,16 @@ export const INTENTIONAL = [
 		reason: "pins the legacy .tdk/.tdk-out folder that flisk down must still recognise",
 	},
 	{
+		file: "cli/src/utils/project-folder.ts",
+		line: /"\.tdk(-out)?"/,
+		reason: "a project that still has the pre-rename (#2039) folder gets an error that names it and says how to move it",
+	},
+	{
+		file: "cli/src/commands/__tests__/old-layout.test.ts",
+		line: /\.tdk/,
+		reason: "pins the error for a project that still has the pre-rename folder",
+	},
+	{
 		file: "cli/src/utils/cli-command.ts",
 		line: /tdk-landscape/,
 		reason: "LEGACY_PACKAGE: the old npm package is still installed on machines, and flisk upgrade has to uninstall it",

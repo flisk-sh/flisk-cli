@@ -345,7 +345,7 @@ export const exportCommand = new Command("export")
             throw new JsonCommandError("USAGE", "--check and --force cannot be used together", ["Run without --force to check, or without --check to overwrite."], 2);
         }
         if (dir && !findProjectRoot(canonicalDir(dir)))
-            throw errorFactories.notInProject();
+            throw errorFactories.notInProject(canonicalDir(dir));
         const capture = { stdout: "", stderr: "", json: Boolean(options.json) };
         const status = await runExport(buildForwardedExportArgs(args, options), spawn, process.env, {}, capture);
         if (status !== 0)

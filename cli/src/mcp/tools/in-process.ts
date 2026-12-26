@@ -18,9 +18,10 @@ import { projectPath } from "./shared.js";
  * thrown, not printed, so the handler can answer with the CLI's error envelope (#887).
  */
 export function toolProjectRoot(value: unknown): string {
-  const root = findProjectRoot(projectPath(value) ?? cwd());
+  const start = projectPath(value) ?? cwd();
+  const root = findProjectRoot(start);
   if (!root) {
-    throw errorFactories.notInProject();
+    throw errorFactories.notInProject(start);
   }
   // The server outlives many edits of service.json, and nothing tells it about them: each call reads the files again,
   // as the child process it replaces did.
