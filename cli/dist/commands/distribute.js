@@ -63,7 +63,7 @@ const boardCommand = new Command("board")
 });
 function displayKitPath(root, file, slash = false) {
     const rel = path.relative(root, file);
-    const out = rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : file;
+    const out = rel && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel) ? rel : file;
     return slash ? out.split(path.sep).join("/") : out;
 }
 const kitCommand = new Command("kit")

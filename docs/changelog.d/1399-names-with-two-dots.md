@@ -1,0 +1,1 @@
+- A folder inside the project whose name begins with two dots, such as `..notes`, is no longer refused as "outside the project". Paths that really lead out are still refused (#1399).
