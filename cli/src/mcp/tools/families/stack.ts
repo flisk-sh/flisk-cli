@@ -110,7 +110,7 @@ function rewriteStackAssignSuggestions(result: McpToolResult): McpToolResult {
 /** The `stack_assign` row's handler: rewrites CLI-only `--move` / `--remove` hints to `move: true`. */
 export const stackAssignRun =
   (deps: { run: RunFlisk }) =>
-  async (args: Record<string, unknown>): Promise<McpToolResult> => {
-    const result = await viaCli(buildStackAssignArgs)(deps)(args);
+  async (args: Record<string, unknown>, signal?: AbortSignal): Promise<McpToolResult> => {
+    const result = await viaCli(buildStackAssignArgs)(deps)(args, signal);
     return rewriteStackAssignSuggestions(result);
   };

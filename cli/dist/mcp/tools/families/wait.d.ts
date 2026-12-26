@@ -9,4 +9,4 @@ export declare function waitCliTimeoutMs(args: Record<string, unknown>): number;
 /** The `wait` row's handler: `flisk wait --json` with a timeout sized to the requested wait window. */
 export declare const waitRun: (deps: {
     run: RunFlisk;
-}) => (args: Record<string, unknown>) => Promise<McpToolResult>;
+}) => (args: Record<string, unknown>, signal?: AbortSignal) => Promise<McpToolResult>;

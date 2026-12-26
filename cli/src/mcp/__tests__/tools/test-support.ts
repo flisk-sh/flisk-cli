@@ -51,15 +51,16 @@ export function recordingTools(
   result: Partial<FliskRun> = {},
   up?: UpDeps,
 ): {
-  seen: { args: string[]; cwd?: string; timeoutMs?: number }[];
+  seen: { args: string[]; cwd?: string; timeoutMs?: number; signal?: AbortSignal }[];
   tools: ReturnType<typeof createFliskTools>;
 } {
-  const seen: { args: string[]; cwd?: string; timeoutMs?: number }[] = [];
+  const seen: { args: string[]; cwd?: string; timeoutMs?: number; signal?: AbortSignal }[] = [];
   const tools = createFliskTools(async (args, options) => {
     seen.push({
       args,
       cwd: options?.cwd,
       ...(options?.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+      ...(options?.signal === undefined ? {} : { signal: options.signal }),
     });
     return { exitCode: 0, stdout, stderr: "", ...result };
   }, up);

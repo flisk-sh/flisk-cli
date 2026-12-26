@@ -32,4 +32,4 @@ export declare function trimStatusToUnhealthy(result: McpToolResult): McpToolRes
 /** The `status` row's handler: the plain `flisk status` run, trimmed to the broken services when `unhealthy` is set. */
 export declare const statusRun: (deps: {
     run: RunFlisk;
-}) => (args: Record<string, unknown>) => Promise<McpToolResult>;
+}) => (args: Record<string, unknown>, signal?: AbortSignal) => Promise<McpToolResult>;

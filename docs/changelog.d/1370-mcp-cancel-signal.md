@@ -1,0 +1,1 @@
+- Cancelling an MCP `wait`, `status`, `config_verify`, or `stack_assign` call now stops its underlying CLI process immediately instead of letting it keep running (#1370).

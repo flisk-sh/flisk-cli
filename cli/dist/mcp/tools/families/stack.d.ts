@@ -25,4 +25,4 @@ export declare function buildStackAssignArgs(args: Record<string, unknown>): str
 /** The `stack_assign` row's handler: rewrites CLI-only `--move` / `--remove` hints to `move: true`. */
 export declare const stackAssignRun: (deps: {
     run: RunFlisk;
-}) => (args: Record<string, unknown>) => Promise<McpToolResult>;
+}) => (args: Record<string, unknown>, signal?: AbortSignal) => Promise<McpToolResult>;

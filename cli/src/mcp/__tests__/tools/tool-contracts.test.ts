@@ -330,4 +330,92 @@ describe("the tool data table", () => {
     // need an argument).
     expect(seen.length).toBeGreaterThan(TOOL_TABLE.length / 2);
   });
+
+  it("forwards the AbortSignal to the CLI runner for every CLI-backed tool", async () => {
+    const { seen, tools } = recordingTools(
+      JSON.stringify({ schemaVersion: 1, data: { ok: true }, errors: [] }),
+      {},
+      fakeUp({ logs: [""] }).deps,
+    );
+    const inProcessOrCustomRunner = new Set([
+      "up",
+      "resource_list",
+      "stack_list",
+      "project_templates",
+    ]);
+    const validArgsByTool: Record<string, Record<string, unknown>> = {
+      resource_restart: { resource: "api" },
+      resource_run: { resource: "api", command: ["echo", "ok"], confirm: true },
+      agent_sessions: { resource: "bot" },
+      config_explain: { file: "Tiltfile" },
+      resource_create: { name: "orders-api" },
+      tool_add: { tool: "postgresql" },
+      stack_assign: { stack: "main", resources: ["api"] },
+      project_eject: { confirm: true },
+    };
+
+    const checked: string[] = [];
+    for (const tool of tools) {
+      if (inProcessOrCustomRunner.has(tool.name)) continue;
+      const controller = new AbortController();
+      const before = seen.length;
+      await tool.handler(validArgsByTool[tool.name] ?? {}, controller.signal);
+      expect(seen.length, `${tool.name} should invoke the CLI runner`).toBe(before + 1);
+      expect(seen.at(-1)?.signal, `${tool.name} must forward AbortSignal to the CLI runner`).toBe(
+        controller.signal,
+      );
+      checked.push(tool.name);
+    }
+
+    expect(checked).toContain("wait");
+    expect(checked).toContain("status");
+    expect(checked).toContain("config_verify");
+    expect(checked).toContain("stack_assign");
+  });
+
+  it("cancels an in-flight wait call via notifications/cancelled and answers ping right away", async () => {
+    const { createMcpServer } = await import("../../server.js");
+    let waitSignal: AbortSignal | undefined;
+    const tools = createFliskTools(
+      (_args, options) =>
+        new Promise((_resolve, reject) => {
+          waitSignal = options?.signal;
+          const onAbort = () => reject(new Error("flisk run was cancelled"));
+          if (options?.signal?.aborted) {
+            onAbort();
+            return;
+          }
+          options?.signal?.addEventListener("abort", onAbort, { once: true });
+        }),
+    );
+    const server = createMcpServer(tools, { name: "flisk", version: "1.0.0" });
+
+    const waitReply = server.handleLine(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "wait", arguments: { timeoutSeconds: 12 } },
+      }),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(waitSignal).toBeDefined();
+    expect(waitSignal?.aborted).toBe(false);
+
+    const cancelReply = await server.handleLine(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+        params: { requestId: 1 },
+      }),
+    );
+    expect(cancelReply).toBeNull();
+    expect(waitSignal?.aborted).toBe(true);
+    expect(await waitReply).toBeNull();
+
+    const pingLine = await server.handleLine(
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }),
+    );
+    expect(JSON.parse(pingLine as string)).toMatchObject({ id: 2, result: {} });
+  });
 });

@@ -120,7 +120,7 @@ const viaStatusCli = viaCli(buildStatusArgs);
 /** The `status` row's handler: the plain `flisk status` run, trimmed to the broken services when `unhealthy` is set. */
 export const statusRun =
   (deps: { run: RunFlisk }) =>
-  async (args: Record<string, unknown>): Promise<McpToolResult> => {
-    const result = await viaStatusCli(deps)(args);
+  async (args: Record<string, unknown>, signal?: AbortSignal): Promise<McpToolResult> => {
+    const result = await viaStatusCli(deps)(args, signal);
     return flag(args.unhealthy, "unhealthy") ? trimStatusToUnhealthy(result) : result;
   };
