@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isSemver, problems, readEntries } from "./check-package-versions.mjs";
 import { fileURLToPath } from "node:url";
+import { isSemver, problems, readEntries } from "./check-package-versions.mjs";
 
 test("isSemver accepts x.y.z and rejects the string undefined", () => {
 	assert.ok(isSemver("1.4.66"));
