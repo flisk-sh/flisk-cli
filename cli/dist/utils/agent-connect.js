@@ -186,7 +186,9 @@ function findTomlEntry(statements) {
 }
 /** The entry's settings as sorted `key=value` text, so key order, layout and comments make no difference. */
 function tomlSettings(pairs) {
-    return pairs.map((s) => `${s.path.slice(TOML_ENTRY.length).join(".")}=${s.value}`).sort();
+    return pairs
+        .map((s) => `${s.path.slice(TOML_ENTRY.length).join(".")}=${s.value}`)
+        .sort((a, b) => a.localeCompare(b));
 }
 function sameTomlEntry(pairs, block) {
     const wanted = tomlSettings(findTomlEntry(tomlStatements(block) ?? []).pairs);
