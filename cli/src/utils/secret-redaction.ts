@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { expandEnvValue } from "./env-expand.js";
 import { PROJECT_ENV_FILE_VAR } from "./env-selection.js";
 import { parseEnv } from "./env-validator.js";
@@ -30,6 +30,35 @@ export class EnvUnreadableError extends FliskError {
  */
 export const MIN_REDACTED_VALUE_LENGTH = 8;
 
+/** Options for the masking of a project's values. */
+export interface SecretValueOptions {
+  /**
+   * Leave a value out of the returned list when it is exactly the name of a resource, a stack or a folder in the project. A
+   * caller uses this list only for identity fields (see `redactOutputValue`); free text must be masked with the full list, so
+   * a `.env` line such as `API_TOKEN=storefront` still hides the word `storefront` in command output.
+   */
+  keepNames?: boolean;
+}
+
+/** The names and folder segments of the project's resources and stacks, the values `keepNames` leaves visible. */
+function projectNameValues(projectRoot: string): Set<string> {
+  const names = new Set<string>();
+  let resources: ReturnType<typeof discoverResourcesWithProblems>["resources"];
+  try {
+    resources = discoverResourcesWithProblems(projectRoot).resources;
+  } catch {
+    return names;
+  }
+  for (const resource of resources) {
+    names.add(resource.name);
+    if (resource.stack) names.add(resource.stack);
+    for (const segment of relative(projectRoot, resource.path).split(/[\\/]+/)) {
+      if (segment) names.add(segment);
+    }
+  }
+  return names;
+}
+
 /**
  * Values of the project's own .env file and of the services' env, longest first so a value that contains another is masked
  * whole. The sources are the project `.env`, the file `--env-file` selected (FLISK_ENV_FILE) and `extraEnvPaths`, each
@@ -41,8 +70,10 @@ export function envSecretValues(
   projectRoot: string,
   extraEnvPaths: readonly string[] = [],
   extraSecretValues: readonly string[] = [],
+  options: SecretValueOptions = {},
 ): string[] {
   const selected = process.env[PROJECT_ENV_FILE_VAR];
+  const names = options.keepNames === true ? projectNameValues(projectRoot) : new Set<string>();
   const values = [
     ...secretValuesOf(join(projectRoot, ".env")),
     ...extraEnvPaths.flatMap((path) => secretValuesOf(path)),
@@ -54,7 +85,9 @@ export function envSecretValues(
     ]),
     ...extraSecretValues,
   ];
-  return [...new Set(values)].sort((a, b) => b.length - a.length);
+  return [...new Set(values)]
+    .filter((value) => !names.has(value))
+    .sort((a, b) => b.length - a.length);
 }
 
 /** A variable name that says its value is a secret. */
@@ -273,6 +306,55 @@ export function redactSecretPatterns(text: string): string {
   return result;
 }
 
+/**
+ * Output keys that name a project's identity: a resource, stack, service or folder name, or its path. Only these keys may
+ * show a name that is also a secret value; every other field, free text included, stays fully masked. A key holding a list
+ * of names (`status` stacks[].resources, platformServices[].users, unassignedResources, unhealthy; `project_info` stacks)
+ * is listed too, so each name in it is shown.
+ */
+const IDENTITY_KEYS: ReadonlySet<string> = new Set([
+  "name",
+  "stack",
+  "stacks",
+  "services",
+  "resource",
+  "resources",
+  "service",
+  "unhealthy",
+  "unassignedResources",
+  "users",
+  "path",
+  "configPath",
+  "manifest",
+  "folder",
+]);
+
+/**
+ * Redacts every string in a JSON-shaped value. A string under an identity key is masked with `identitySecrets` (the values
+ * minus the project's names); every other string is masked with the full `secrets` list.
+ */
+export function redactOutputValue<T>(
+  value: T,
+  secrets: readonly string[],
+  identitySecrets: readonly string[],
+  key?: string,
+): T {
+  const list = key !== undefined && IDENTITY_KEYS.has(key) ? identitySecrets : secrets;
+  if (typeof value === "string") return redactSecrets(value, list) as T;
+  if (Array.isArray(value)) {
+    return value.map((item) => redactOutputValue(item, secrets, identitySecrets, key)) as T;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([entryKey, item]) => [
+        entryKey,
+        redactOutputValue(item, secrets, identitySecrets, entryKey),
+      ]),
+    ) as T;
+  }
+  return value;
+}
+
 /** Masks the given secret values, then the secret shapes. */
 export function redactSecrets(text: string, secrets: readonly string[]): string {
   let result = text;
@@ -361,10 +443,13 @@ export const OUTPUT_WITHHELD = "[output withheld: the project's env files could 
  * The secret values of the project that holds `startDir` (the current directory by default); empty outside a project, so the
  * secret shapes still apply. Null when an env file exists but cannot be read, because the values are then unknown.
  */
-export function projectSecretValues(startDir?: string): string[] | null {
+export function projectSecretValues(
+  startDir?: string,
+  options: SecretValueOptions = {},
+): string[] | null {
   try {
     const root = findProjectRoot(startDir);
-    return root ? envSecretValues(root) : [];
+    return root ? envSecretValues(root, [], [], options) : [];
   } catch (error) {
     if (error instanceof EnvUnreadableError) return null;
     // Anything else (a service.json that cannot be read) only loses the service values, never the .env ones.

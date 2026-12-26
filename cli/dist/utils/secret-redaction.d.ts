@@ -10,6 +10,15 @@ export declare class EnvUnreadableError extends FliskError {
  * that a short secret in .env is not masked, so keep real secrets at least this long.
  */
 export declare const MIN_REDACTED_VALUE_LENGTH = 8;
+/** Options for the masking of a project's values. */
+export interface SecretValueOptions {
+    /**
+     * Leave a value out of the returned list when it is exactly the name of a resource, a stack or a folder in the project. A
+     * caller uses this list only for identity fields (see `redactOutputValue`); free text must be masked with the full list, so
+     * a `.env` line such as `API_TOKEN=storefront` still hides the word `storefront` in command output.
+     */
+    keepNames?: boolean;
+}
 /**
  * Values of the project's own .env file and of the services' env, longest first so a value that contains another is masked
  * whole. The sources are the project `.env`, the file `--env-file` selected (FLISK_ENV_FILE) and `extraEnvPaths`, each
@@ -17,7 +26,7 @@ export declare const MIN_REDACTED_VALUE_LENGTH = 8;
  * `params` entries of a service whose name says it is a secret (PASSWORD, TOKEN, KEY ...). Throws when an env file exists but
  * cannot be read: continuing without the values would print secrets unmasked.
  */
-export declare function envSecretValues(projectRoot: string, extraEnvPaths?: readonly string[], extraSecretValues?: readonly string[]): string[];
+export declare function envSecretValues(projectRoot: string, extraEnvPaths?: readonly string[], extraSecretValues?: readonly string[], options?: SecretValueOptions): string[];
 /**
  * Secret values held by an `env`-shaped map, using the same rules as a service.json `env`/`params`:
  * only secret-looking names are masked, `${VAR}` is expanded the way the process receives it, and a
@@ -37,6 +46,11 @@ export declare const SECRET_PATTERNS: ReadonlyArray<{
 }>;
 /** Masks the secret shapes in SECRET_PATTERNS. */
 export declare function redactSecretPatterns(text: string): string;
+/**
+ * Redacts every string in a JSON-shaped value. A string under an identity key is masked with `identitySecrets` (the values
+ * minus the project's names); every other string is masked with the full `secrets` list.
+ */
+export declare function redactOutputValue<T>(value: T, secrets: readonly string[], identitySecrets: readonly string[], key?: string): T;
 /** Masks the given secret values, then the secret shapes. */
 export declare function redactSecrets(text: string, secrets: readonly string[]): string;
 /**
@@ -67,6 +81,6 @@ export declare const OUTPUT_WITHHELD = "[output withheld: the project's env file
  * The secret values of the project that holds `startDir` (the current directory by default); empty outside a project, so the
  * secret shapes still apply. Null when an env file exists but cannot be read, because the values are then unknown.
  */
-export declare function projectSecretValues(startDir?: string): string[] | null;
+export declare function projectSecretValues(startDir?: string, options?: SecretValueOptions): string[] | null;
 /** Masks text that came from an application, for the project that holds `startDir`. Never throws, never returns a secret. */
 export declare function redactProjectText(text: string, startDir?: string): string;
