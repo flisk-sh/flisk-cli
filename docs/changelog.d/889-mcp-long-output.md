@@ -1,0 +1,1 @@
+- `flisk mcp` keeps at most 10 million characters of what a command prints and says when it cut some, no longer breaks a letter such as `é` in two, and gives `down` 10 minutes instead of 2 before it stops it (#889).

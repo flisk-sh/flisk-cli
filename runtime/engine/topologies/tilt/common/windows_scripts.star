@@ -201,10 +201,10 @@ def image_retry_script():
         "$items = @(ConvertFrom-Json $env:FLISK_IMAGE_RETRY_ARGS);",
         "foreach ($item in $items) {",
         "  if (-not (Test-Path -LiteralPath ($item[0] + '.failed'))) { continue; }",
-        "  Write-Output ('[flisk] retrying ' + $item[2] + ' once, serially (transient BuildKit cache error)');",
+        "  Write-Output ('[flisk] retrying ' + $item[2] + ' once, serially, in case the failure was a BuildKit cache error');",
         "  docker build --network host --target $item[1] -f $item[0] -t $item[2] $item[3];",
         "  if ($LASTEXITCODE -eq 0) { Remove-Item -LiteralPath ($item[0] + '.failed') -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath ($item[0] + '.started') -Force -ErrorAction SilentlyContinue; New-Item -ItemType File -Path ($item[0] + '.built') -Force *> $null; }",
-        "  else { Write-Output ('[flisk] ' + $item[2] + ' failed again after the serial retry'); $failed = 1; }",
+        "  else { Write-Output ('[flisk] ' + $item[2] + ' failed again after the serial retry; see the build output above'); $failed = 1; }",
         "}",
         "exit $failed;",
     ])

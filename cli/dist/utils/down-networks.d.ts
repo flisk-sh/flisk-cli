@@ -36,9 +36,8 @@ export interface PruneNetworksPlan {
     }[];
 }
 /**
- * What {@link pruneProjectNetworks} would do, without removing anything: the same exact project network names, each
- * checked with `docker ps --filter network=<name>` for running attached containers (the reason `docker network rm`
- * refuses one). `down` stops before it prunes, so containers of the compose projects in `stoppedByDown` (this project's
+ * What {@link pruneProjectNetworks} would do, without removing anything: the same exact project network names, all
+ * checked with one `docker ps` for running attached containers (the reason `docker network rm` refuses one, #872). `down` stops before it prunes, so containers of the compose projects in `stoppedByDown` (this project's
  * stacks, from {@link projectComposeProjects}) do not count: they will be gone by the time the network is removed.
  */
 export declare function planProjectNetworkPrune(projectName: string, commandRunner?: CommandRunner, stoppedByDown?: readonly string[]): PruneNetworksPlan;

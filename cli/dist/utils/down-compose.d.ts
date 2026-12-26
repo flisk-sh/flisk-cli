@@ -55,7 +55,7 @@ export declare function probeProjectIdle(projectRoot: string, tiltfilePath: stri
  */
 export declare function composeProjectsUnder(folder: string, commandRunner?: CommandRunner): string[];
 /** Stops and removes the Compose projects of {@link composeProjectsUnder}. Volumes are kept. Never throws. */
-export declare function stopComposeProjectsUnder(folder: string, commandRunner?: CommandRunner): ComposeFallbackResult;
+export declare function stopComposeProjectsUnder(folder: string, commandRunner?: CommandRunner): Promise<ComposeFallbackResult>;
 export interface ComposeFallbackResult {
     stopped: string[];
     failed: {
@@ -67,5 +67,5 @@ export interface ComposeFallbackResult {
  * Stops and removes this project's containers with `docker compose -p <name> down`, for when `tilt down` cannot (its Tiltfile
  * fails to evaluate, #2899). Volumes are kept, as `tilt down` keeps them.
  */
-export declare function stopProjectComposeProjects(projectRoot: string, commandRunner?: CommandRunner): ComposeFallbackResult;
+export declare function stopProjectComposeProjects(projectRoot: string, commandRunner?: CommandRunner): Promise<ComposeFallbackResult>;
 export {};
