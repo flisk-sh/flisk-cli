@@ -18,7 +18,7 @@ const ACTION_COLORS = {
 function displayPath(file, projectRoot) {
     const home = homedir();
     const rel = path.relative(projectRoot, file);
-    if (!rel.startsWith("..") && !path.isAbsolute(rel))
+    if (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
         return rel;
     return file.startsWith(home) ? `~${file.slice(home.length)}` : file;
 }

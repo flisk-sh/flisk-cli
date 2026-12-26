@@ -164,6 +164,23 @@ describe("project-repos utility", () => {
       expect(validateRepoDir("services/../..", tempDir).valid).toBe(false);
     });
 
+    it("accepts a folder whose name begins with two dots, but not a way out of the project", () => {
+      const res = validateRepoDir("..notes", tempDir);
+      expect(res.valid).toBe(true);
+      expect(res.targetPath).toBe(resolve(tempDir, "..notes"));
+      expect(validateRepoDir("..", tempDir).valid).toBe(false);
+      expect(validateRepoDir("..notes/../../sibling", tempDir).valid).toBe(false);
+    });
+
+    it("checks symlinks by where they lead, also into a folder that begins with two dots", () => {
+      mkdirSync(join(tempDir, "..notes"));
+      symlinkSync(join(tempDir, "..notes"), join(tempDir, "inside-link"));
+      expect(validateRepoDir("inside-link/service", tempDir).valid).toBe(true);
+
+      symlinkSync(resolve(tempDir, ".."), join(tempDir, "parent-link"));
+      expect(validateRepoDir("parent-link/service", tempDir).valid).toBe(false);
+    });
+
     it("rejects reserved directories", () => {
       expect(validateRepoDir(".git", tempDir).valid).toBe(false);
       expect(validateRepoDir(".flisk", tempDir).valid).toBe(false);
