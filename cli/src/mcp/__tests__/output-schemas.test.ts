@@ -10,7 +10,7 @@ import { createFliskTools, type RunFlisk } from "../tools.js";
 const tools = createFliskTools();
 
 /** Runs the real CLI for the tools that start one. */
-const runCli: RunFlisk = async (args, options) => {
+const realFlisk: RunFlisk = async (args, options) => {
   const result = runFlisk(args, { cwd: options?.cwd ?? process.cwd() });
   return { exitCode: result.status, stdout: result.stdout, stderr: result.stderr };
 };
@@ -51,7 +51,7 @@ describe("MCP output schemas (#302)", () => {
       stacks: { main: { api: { appType: "backend", schemaVersion: 1, port: 4000 } } },
       resources: { loose: { appType: "backend", schemaVersion: 1, port: 4001 } },
     });
-    const tool = createFliskTools(runCli).find((candidate) => candidate.name === name);
+    const tool = createFliskTools(realFlisk).find((candidate) => candidate.name === name);
     if (!tool) throw new Error(`no tool ${name}`);
     const takesPath = "projectPath" in (tool.inputSchema.properties as object);
     const result = await tool.handler(takesPath ? { ...args, projectPath } : args);
