@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { FliskError } from "../../utils/errors.js";
+import { FliskError, oldLayoutError } from "../../utils/errors.js";
 import { JsonCommandError } from "../../utils/json-command.js";
 import { findProjectRoot } from "../../utils/paths.js";
 import { findOnPath } from "../../utils/which.js";
@@ -132,6 +132,8 @@ export function resolveOsProject(explicit: string | undefined, cwd: string): str
     const path = resolve(cwd, explicit);
     const root = findProjectRoot(path);
     if (!root) {
+      const oldLayout = oldLayoutError(path);
+      if (oldLayout) throw oldLayout;
       throw new FliskError(`No Flisk project at ${path} (no .flisk/project.json found)`, [
         "Pass the folder of a Flisk project: flisk os --project <path>",
         "Or leave --project out and FliskOS lists the projects it finds",

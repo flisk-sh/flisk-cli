@@ -1,0 +1,1 @@
+- In a project that still has the old `.tdk` folder, `flisk status` and the other commands now name that folder and say how to move it to `.flisk`. Before, they said that there is no project and suggested creating a new one.

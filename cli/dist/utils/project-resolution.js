@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import chalk from "chalk";
 import { findRunningFliskProjects } from "./down-cleanup.js";
-import { errorFactories, FliskError, NotInProjectError } from "./errors.js";
+import { errorFactories, FliskError, NotInProjectError, oldLayoutError } from "./errors.js";
 import { writeMachineError } from "./machine-output.js";
 import { shellQuote } from "./native-container.js";
 import { findProjectRoot } from "./paths.js";
@@ -91,6 +91,9 @@ export function resolveExplicitProject(commandName, project) {
     }
     const root = findProjectRoot(targetPath);
     if (!root) {
+        const oldLayout = oldLayoutError(targetPath);
+        if (oldLayout)
+            return { error: oldLayout };
         return {
             error: new FliskError(`No Flisk project at ${targetPath} (no .flisk/project.json found)`, [
                 `Pass the folder of a Flisk project: flisk ${commandName} --project <path>`,
@@ -134,6 +137,10 @@ export async function resolveCommandProject(options) {
             resolvedRoot = here;
         }
         else {
+            // A caller that takes the one running project still gets it first; the shared error below names the old folder too.
+            const oldLayout = autoSelectSingleRunning ? null : oldLayoutError();
+            if (oldLayout)
+                return fail(oldLayout);
             const running = await findRunningFliskProjects();
             if (autoSelectSingleRunning && running.length === 1) {
                 const root = running[0];
