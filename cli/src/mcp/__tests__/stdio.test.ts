@@ -6,6 +6,7 @@ import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { serveMcpStdio } from "../../commands/mcp.js";
+import { createTempProject } from "../../test-support/index.js";
 import { createMcpServer, type McpTool } from "../server.js";
 
 const cliBin = fileURLToPath(new URL("../../../bin/flisk.js", import.meta.url));
@@ -16,6 +17,19 @@ interface InitializeResponse {
   result: {
     capabilities: { tools: { listChanged: boolean } };
     serverInfo: { name: string; version: string };
+  };
+}
+
+interface ToolCallResponse {
+  jsonrpc: string;
+  id: number;
+  result?: {
+    isError?: boolean;
+    structuredContent?: {
+      schemaVersion: number;
+      data: unknown;
+      errors: { code: string }[];
+    };
   };
 }
 
@@ -243,5 +257,65 @@ describe("flisk mcp over stdio", () => {
       .split("\n")
       .map((line) => (JSON.parse(line) as { id: number }).id);
     expect(ids).toEqual([1, 3]);
+  });
+
+  it("returns NOT_IN_PROJECT for project_info outside a project (#1373)", async () => {
+    const emptyDir = createTempProject({ projectJson: null });
+    const spawned = spawn(process.execPath, [cliBin, "mcp"], {
+      cwd: emptyDir,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    child = spawned;
+    const lines = createInterface({ input: spawned.stdout });
+    const pending = new Map<number, (message: ToolCallResponse) => void>();
+    lines.on("line", (line) => {
+      const message = JSON.parse(line) as ToolCallResponse;
+      if (typeof message.id === "number") pending.get(message.id)?.(message);
+    });
+    const request = (payload: Record<string, unknown>, id: number) =>
+      new Promise<ToolCallResponse>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`timed out waiting for response ${id}`));
+        }, 15_000);
+        pending.set(id, (message) => {
+          clearTimeout(timeout);
+          pending.delete(id);
+          resolve(message);
+        });
+        spawned.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, ...payload })}\n`);
+      });
+
+    const initialized = request(
+      {
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "project-info-test", version: "1.0.0" },
+        },
+      },
+      1047,
+    );
+    await expect(initialized).resolves.toMatchObject({ id: 1047 });
+    spawned.stdin.write(
+      `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+    );
+
+    const response = await request(
+      {
+        method: "tools/call",
+        params: { name: "project_info", arguments: { projectPath: emptyDir } },
+      },
+      1048,
+    );
+    expect(response.result?.isError).toBe(true);
+    expect(response.result?.structuredContent).toEqual({
+      schemaVersion: 1,
+      data: null,
+      errors: [expect.objectContaining({ code: "NOT_IN_PROJECT" })],
+    });
+    lines.close();
   });
 });
