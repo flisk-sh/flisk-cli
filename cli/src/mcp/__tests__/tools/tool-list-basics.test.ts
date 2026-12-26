@@ -461,7 +461,7 @@ describe("tool list", () => {
     // stack_list answers in-process now (#887), so it is not in the child calls above; the other read-only tools
     // still run their --json command.
     expect(seen).toEqual([
-      { args: ["projects", "--json"], cwd: undefined },
+      { args: ["projects", "--check", "--json"], cwd: undefined },
       { args: ["networks", "--json", "--stack=shop"], cwd: undefined },
       { args: ["networks", "--json"], cwd: undefined },
       { args: ["config", "verify", "--json"], cwd: fixture.projectDir },
