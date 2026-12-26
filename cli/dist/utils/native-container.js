@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { execFileSync } from "node:child_process";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { expandEnvValue } from "./env-expand.js";
 import { INFRA_PRESETS, isInfraFramework } from "./infra-presets.js";
 import { healthCheckPathOf, isHealthCheckDisabled, readinessProbeOf, } from "./service-manifest-health.js";
@@ -186,7 +186,7 @@ export function dockerRunArgs(resource, options) {
         if (volume.source.startsWith("./") || volume.source.startsWith("../")) {
             const path = resolve(resource.path, volume.source);
             const inside = relative(options.projectRoot, path);
-            if (inside.startsWith("..") || isAbsolute(inside)) {
+            if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
                 errors.push(`service "${resource.name}": volume ${volume.source} is outside the project; bind mounts must stay inside it`);
                 continue;
             }

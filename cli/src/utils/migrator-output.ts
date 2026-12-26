@@ -11,7 +11,7 @@ import {
   statSync,
   unlinkSync,
 } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { FliskError } from "./errors.js";
 
 /** Standard subfolder under `.flisk/` where migrator outputs are stored. */
@@ -48,7 +48,7 @@ export function getMigratorOutputPath(projectRoot: string, migratorName: string)
   const dir = migratorOutputsDir(projectRoot);
   const target = resolve(dir, `${migratorName}.env`);
   const rel = relative(dir, target);
-  if (rel.startsWith("..") || isAbsolute(rel) || rel.includes("/")) {
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) || rel.includes("/")) {
     throw new FliskError(`Illegal migrator output path traversal: "${migratorName}"`, [
       "Use a migrator name without path separators or `..`",
     ]);
