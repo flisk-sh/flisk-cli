@@ -168,7 +168,8 @@ export function createFliskTools(
       annotations: spec.annotations,
       handler: async (args: Record<string, unknown>, signal?: AbortSignal) => {
         const result = await toolHandler(args, signal);
-        const secrets = projectSecretValues(projectPath(args.projectPath));
+        // Service, stack and folder names are what the client passes to the next tool, so they stay readable.
+        const secrets = projectSecretValues(projectPath(args.projectPath), { keepNames: true });
         return {
           ...result,
           data:

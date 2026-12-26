@@ -1,0 +1,1 @@
+- MCP tools (`resource_list`, `stack_list`, `status` and the others) show real service, stack and folder names when a `.env` value has the same text. Every other `.env` value stays masked (#1372).

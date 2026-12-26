@@ -234,6 +234,85 @@ describe("confirm safeguards and output masking", () => {
       rmSync(secretDir, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    ["resource_list", {}],
+    ["stack_list", { services: true }],
+    ["status", {}],
+  ])(
+    "%s shows a service name equal to a .env value, not [REDACTED] (#1372)",
+    async (name, args) => {
+      const nameDir = mkdtempSync(join(tmpdir(), "flisk-mcp-name-"));
+      try {
+        mkdirSync(join(nameDir, ".flisk"), { recursive: true });
+        writeFileSync(join(nameDir, ".flisk", "project.json"), JSON.stringify({ name: "n" }));
+        mkdirSync(join(nameDir, "services", "storefront"), { recursive: true });
+        writeFileSync(
+          join(nameDir, "services", "storefront", "service.json"),
+          JSON.stringify({ appName: "storefront", appType: "backend", port: 3020, stack: "main" }),
+        );
+        writeFileSync(join(nameDir, ".env"), "APP_NAME=storefront\n");
+        const stdout = JSON.stringify({
+          schemaVersion: 1,
+          data: { name: "storefront", path: "services/storefront" },
+          errors: [],
+        });
+        const { tools } = recordingTools(stdout);
+        const result = await tools
+          .find((t) => t.name === name)
+          ?.handler({ ...args, projectPath: nameDir });
+        const json = JSON.stringify(result);
+        expect(json).toContain("storefront");
+        expect(json).not.toContain("[REDACTED]");
+      } finally {
+        rmSync(nameDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("still masks secrets under any variable name, and keeps a service name readable in resource_run (#1372)", async () => {
+    const nameDir = mkdtempSync(join(tmpdir(), "flisk-mcp-name-"));
+    try {
+      mkdirSync(join(nameDir, ".flisk"), { recursive: true });
+      writeFileSync(join(nameDir, ".flisk", "project.json"), JSON.stringify({ name: "n" }));
+      mkdirSync(join(nameDir, "services", "main", "storefront"), { recursive: true });
+      writeFileSync(
+        join(nameDir, "services", "main", "storefront", "service.json"),
+        JSON.stringify({ appName: "storefront", appType: "backend", port: 3020, stack: "main" }),
+      );
+      writeFileSync(
+        join(nameDir, ".env"),
+        [
+          "APP_NAME=storefront",
+          "API_TOKEN=tok-abcdef123456",
+          "AUTH=auth-secret-98765",
+          "DSN=dsn-secret-55555",
+          "",
+        ].join("\n"),
+      );
+      const stdout = JSON.stringify({
+        schemaVersion: 1,
+        data: {
+          exitCode: 0,
+          stdout: "storefront tok-abcdef123456 auth-secret-98765 dsn-secret-55555\n",
+          stderr: "",
+        },
+        errors: [],
+      });
+      const { tools } = recordingTools(stdout);
+      const result = await tools
+        .find((t) => t.name === "resource_run")
+        ?.handler({ projectPath: nameDir, resource: "api", command: ["env"], confirm: true });
+      const json = JSON.stringify(result);
+      expect(json).toContain("storefront");
+      expect(json).not.toContain("tok-abcdef123456");
+      expect(json).not.toContain("auth-secret-98765");
+      expect(json).not.toContain("dsn-secret-55555");
+      expect(json).toContain("[REDACTED]");
+    } finally {
+      rmSync(nameDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("unknown arguments over the real tool registry", () => {

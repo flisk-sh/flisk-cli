@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { expandEnvValue } from "./env-expand.js";
 import { PROJECT_ENV_FILE_VAR } from "./env-selection.js";
 import { parseEnv } from "./env-validator.js";
@@ -30,6 +30,35 @@ export class EnvUnreadableError extends FliskError {
  */
 export const MIN_REDACTED_VALUE_LENGTH = 8;
 
+/** Options for the masking of a project's values. */
+export interface SecretValueOptions {
+  /**
+   * Leave a value out of the mask when it is exactly the name of a resource, a stack or a folder in the project. MCP tools
+   * print those names and paths so the client can call the next tool with them; a `.env` line such as `APP_NAME=storefront`
+   * must not hide the service `storefront`. Every other value is still masked, whatever its variable is called.
+   */
+  keepNames?: boolean;
+}
+
+/** The names and folder segments of the project's resources and stacks, the values `keepNames` leaves visible. */
+function projectNameValues(projectRoot: string): Set<string> {
+  const names = new Set<string>();
+  let resources: ReturnType<typeof discoverResourcesWithProblems>["resources"];
+  try {
+    resources = discoverResourcesWithProblems(projectRoot).resources;
+  } catch {
+    return names;
+  }
+  for (const resource of resources) {
+    names.add(resource.name);
+    if (resource.stack) names.add(resource.stack);
+    for (const segment of relative(projectRoot, resource.path).split(/[\\/]+/)) {
+      if (segment) names.add(segment);
+    }
+  }
+  return names;
+}
+
 /**
  * Values of the project's own .env file and of the services' env, longest first so a value that contains another is masked
  * whole. The sources are the project `.env`, the file `--env-file` selected (FLISK_ENV_FILE) and `extraEnvPaths`, each
@@ -41,8 +70,10 @@ export function envSecretValues(
   projectRoot: string,
   extraEnvPaths: readonly string[] = [],
   extraSecretValues: readonly string[] = [],
+  options: SecretValueOptions = {},
 ): string[] {
   const selected = process.env[PROJECT_ENV_FILE_VAR];
+  const names = options.keepNames === true ? projectNameValues(projectRoot) : new Set<string>();
   const values = [
     ...secretValuesOf(join(projectRoot, ".env")),
     ...extraEnvPaths.flatMap((path) => secretValuesOf(path)),
@@ -54,7 +85,9 @@ export function envSecretValues(
     ]),
     ...extraSecretValues,
   ];
-  return [...new Set(values)].sort((a, b) => b.length - a.length);
+  return [...new Set(values)]
+    .filter((value) => !names.has(value))
+    .sort((a, b) => b.length - a.length);
 }
 
 /** A variable name that says its value is a secret. */
@@ -361,10 +394,13 @@ export const OUTPUT_WITHHELD = "[output withheld: the project's env files could 
  * The secret values of the project that holds `startDir` (the current directory by default); empty outside a project, so the
  * secret shapes still apply. Null when an env file exists but cannot be read, because the values are then unknown.
  */
-export function projectSecretValues(startDir?: string): string[] | null {
+export function projectSecretValues(
+  startDir?: string,
+  options: SecretValueOptions = {},
+): string[] | null {
   try {
     const root = findProjectRoot(startDir);
-    return root ? envSecretValues(root) : [];
+    return root ? envSecretValues(root, [], [], options) : [];
   } catch (error) {
     if (error instanceof EnvUnreadableError) return null;
     // Anything else (a service.json that cannot be read) only loses the service values, never the .env ones.
