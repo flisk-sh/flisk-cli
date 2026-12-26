@@ -155,6 +155,16 @@ describe("flisk export", () => {
     );
   });
 
+  it.each([["vercel"], ["netlify"]])(
+    "lists %s (flisk-export 0.13.0) and needs a project for it",
+    (target) => {
+      expect(exportCommand.description()).toContain(`${target}.`);
+      const usage = exportCommand.registeredArguments[0]?.description ?? "";
+      expect(usage).toContain(`${target} [dir] --resource <name> [--out <dir>] [--force]`);
+      expect(exportProjectDir([target, "--resource", "web", "shop"], "/work")).toBe("/work/shop");
+    },
+  );
+
   it("forwards sevalla and its options unchanged to flisk-export", () => {
     const args = ["sevalla", "--resource", "api", "--location", "us-central1", "--out", "infra"];
     const forwarded = exportInvocation(args, {}, "linux").args;

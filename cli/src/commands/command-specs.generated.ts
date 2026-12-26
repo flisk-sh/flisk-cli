@@ -667,7 +667,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     name: "export",
     path: ["export"],
     description:
-      "Write render.yaml, wrangler.toml, a standalone docker-compose.yml or Sevalla Terraform files from service.json; never deploys or calls a cloud API (runs flisk-export)",
+      "Write render.yaml, wrangler.toml, vercel.json, netlify.toml, a standalone docker-compose.yml or Sevalla Terraform files from service.json; never deploys or calls a cloud API (runs flisk-export)",
     aliases: [],
     hidden: false,
     hasAction: true,
@@ -694,14 +694,14 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
       {
         name: "args",
         description:
-          "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check] | sevalla [dir] [--resource <name>] [--location <id>] [--out <dir>] [--force]",
+          "Passed to flisk-export: render [dir] [--resource <name>] [--out <dir>] [--force] | wrangler [dir] --resource <name> [--route <host>] [--out <dir>] [--allow-non-worker] [--force] | compose [dir] [--out <dir>] [--force] [--check] | sevalla [dir] [--resource <name>] [--location <id>] [--out <dir>] [--force] | vercel [dir] --resource <name> [--out <dir>] [--force] | netlify [dir] --resource <name> [--out <dir>] [--force]",
         required: false,
         variadic: true,
       },
     ],
     helpTexts: {
       after: [
-        "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out\n  flisk export sevalla --dry-run",
+        "\nNotes:\n  --check and --force cannot be used together.\n\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out\n  flisk export sevalla --dry-run\n  flisk export vercel --resource web --dry-run",
       ],
     },
     subcommands: [],
