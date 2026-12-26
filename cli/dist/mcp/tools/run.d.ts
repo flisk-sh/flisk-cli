@@ -19,6 +19,8 @@ export interface FliskRun {
 export declare function killProcessTree(child: ChildProcess, onCleanupFailure?: (error: Error) => void): void;
 /** How long a SIGTERMed child gets to exit before its group is killed outright. */
 export declare const KILL_GRACE_MS = 5000;
+/** How much of each output stream of a call is kept. The end is kept, because the JSON envelope is printed last. */
+export declare const MAX_CAPTURED_CHARS = 10000000;
 /** Runs this same CLI (`flisk <args>`) so every tool behaves exactly like its command. */
 export declare const runFliskCli: RunFlisk;
 /**

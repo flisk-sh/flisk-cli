@@ -10,7 +10,7 @@ import {
   configVerifyArgs,
   summarizeConfigVerify,
 } from "./families/config.js";
-import { buildDownArgs, downArgs } from "./families/down.js";
+import { buildDownArgs, DOWN_TIMEOUT_MS, downArgs } from "./families/down.js";
 import { buildLogsArgs, logsArgs } from "./families/logs.js";
 import {
   buildProjectEjectArgs,
@@ -114,7 +114,7 @@ export const MCP_CLI_EQUIVALENTS: Readonly<Record<string, string>> = {
   network_list: "flisk networks --json",
   project_eject: "flisk eject --json",
   project_import: "flisk import --json",
-  project_info: "flisk projects --json",
+  project_info: "flisk projects --check --json",
   project_init: "flisk project --yes --json",
   project_templates: "flisk project --list --json",
   resource_create: "flisk resource <name> --json",
@@ -160,7 +160,7 @@ export const TOOL_TABLE: readonly FliskToolSpec[] = [
       "Stop the running stack, optionally selecting its project with projectPath. It stops the running services and does not edit the project's files. Use `status` first to see whether a stack is running, set dryRun to preview, and start it again with `up`.",
     inputSchema: downArgs.inputSchema({ projectPath: true }),
     annotations: { ...WRITES_LOCALLY, destructiveHint: true, idempotentHint: true },
-    run: viaCli(buildDownArgs),
+    run: viaCli(buildDownArgs, { timeoutMs: DOWN_TIMEOUT_MS }),
   },
   {
     name: "status",

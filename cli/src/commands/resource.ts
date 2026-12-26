@@ -181,6 +181,7 @@ export {
 } from "../generator/resource-templates.js";
 
 import { enforceFliskVersionGate } from "../utils/flisk-version-gate.js";
+import { isOutsideWorkspaces } from "../utils/workspace-globs.js";
 
 const RESOURCE_COMMAND_HINTS: Record<string, string> = {
   list: "flisk resources",
@@ -2751,6 +2752,14 @@ export const resourceCommand = addProjectOption(
         updatedServiceJson !== undefined &&
         isDeepStrictEqual(existingRegistrationConfig, updatedServiceJson);
 
+      const folder = relative(projectRoot, fullPath).split(sep).join("/");
+      const workspacesNote =
+        resourceType === "sdk" &&
+        existsSync(join(fullPath, "package.json")) &&
+        isOutsideWorkspaces(projectRoot, folder)
+          ? `Services cannot import this package yet. Add "${folder}" to "workspaces" in package.json, then install again.`
+          : undefined;
+
       const report = (action: ResourceReport["action"]): { data: ResourceReport } => {
         const warnings = [
           ...(localByDefault
@@ -2759,6 +2768,7 @@ export const resourceCommand = addProjectOption(
               ]
             : []),
           ...(stackNote ? [stackNote] : []),
+          ...(workspacesNote ? [workspacesNote] : []),
           ...(isRenamingExisting && existingManifestName
             ? [
                 `Existing resource "${existingManifestName}" at ${finalResourcePath} will be renamed to "${resourceName}"`,
@@ -2930,6 +2940,7 @@ export const resourceCommand = addProjectOption(
 
       // Handle existing resource registration
       if (updatedServiceJson) {
+        if (workspacesNote) console.log(chalk.yellow(`⚠️  ${workspacesNote}`));
         if (registrationUnchanged) {
           if (options.dryRun) return preview();
           return report("unchanged");

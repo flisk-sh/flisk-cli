@@ -43,7 +43,7 @@ export async function stopDemoStack(projectDir, runDown = runFliskDown, stopTilt
 }
 async function stopContainersUnder(folder) {
     const { stopComposeProjectsUnder } = await import("./down-cleanup.js");
-    return stopComposeProjectsUnder(folder).failed.map((entry) => entry.name);
+    return (await stopComposeProjectsUnder(folder)).failed.map((entry) => entry.name);
 }
 async function stopRunningTilt(tiltfile) {
     const { stopProjectTiltUp, waitForTiltUpExit } = await import("./down-cleanup.js");

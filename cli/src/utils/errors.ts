@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { join } from "node:path";
 import chalk from "chalk";
 import { byCodeUnit } from "./compare.js";
 import { DEFAULT_STACK_NAME, QUICKSTART_DOCS_URL } from "./constants.js";
 import { type ContainerRuntimeStatus, getContainerRuntimeStatus } from "./docker.js";
 import { FliskError, showError } from "./flisk-error.js";
+import { usesPlainErrors } from "./last-error.js";
 import { findProjectRoot } from "./paths.js";
+import { findOldLayoutRoot, OLD_OUTPUT_FOLDER, OLD_PROJECT_FOLDER } from "./project-folder.js";
 import { rankByDistance, suggestClosest } from "./suggestions.js";
 import { isTiltAvailable } from "./tilt.js";
 
@@ -64,6 +67,23 @@ export class NotInProjectError extends FliskError {
     super(message, suggestions, exitCode);
     this.name = "NotInProjectError";
   }
+}
+
+/**
+ * The error for a project that still has the old project folder at `startDir` or above it, or null when there is none. The usual hint,
+ * `flisk project --yes`, would create a second, empty project next to the old one.
+ */
+export function oldLayoutError(startDir?: string): NotInProjectError | null {
+  const root = findOldLayoutRoot(startDir);
+  if (!root) return null;
+  return new NotInProjectError(
+    `${join(root, OLD_PROJECT_FOLDER)} is the old name of the .flisk folder, and Flisk no longer reads it`,
+    [
+      `Rename it to ${join(root, ".flisk")}`,
+      `Delete the ${OLD_OUTPUT_FOLDER} folder inside it: those are old generated files`,
+      "Then run `flisk config regenerate`",
+    ],
+  );
 }
 
 export class ResourceNotFoundError extends FliskError {
@@ -335,7 +355,8 @@ export const errorFactories = {
     new UnknownServicesError(names, validNames),
   directoryExists: (path: string) => new DirectoryExistsError(path),
   invalidPath: (path: string) => new InvalidPathError(path),
-  notInProject: () => new NotInProjectError(),
+  notInProject: (startDir?: string): NotInProjectError =>
+    oldLayoutError(startDir) ?? new NotInProjectError(),
   noResources: () => new NoResourcesError(),
   interactiveTerminalRequired: (commandName = "flisk ui") =>
     new InteractiveTerminalRequiredError(commandName),
@@ -417,12 +438,15 @@ export async function withTiltCheck<T>(
   }
 
   if (problems.length > 0) {
-    console.error(chalk.red(`\nFlisk can't start - missing prerequisites:\n`));
+    const isPlain = usesPlainErrors();
+    if (!isPlain) console.error(chalk.red(`\nFlisk can't start - missing prerequisites:\n`));
     problems.forEach((problem, i) => {
-      if (i > 0) console.error("");
+      if (i > 0 && !isPlain) console.error("");
       problem.display();
     });
-    console.error(chalk.gray(`\nRun \`flisk doctor\` for a full environment check.`));
+    if (!isPlain) {
+      console.error(chalk.gray(`\nRun \`flisk doctor\` for a full environment check.`));
+    }
     process.exit(1);
   }
 

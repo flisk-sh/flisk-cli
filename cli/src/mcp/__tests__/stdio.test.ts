@@ -4,8 +4,9 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { serveMcpStdio } from "../../commands/mcp.js";
+import { createTempProject } from "../../test-support/index.js";
 import { createMcpServer, type McpTool } from "../server.js";
 
 const cliBin = fileURLToPath(new URL("../../../bin/flisk.js", import.meta.url));
@@ -16,6 +17,19 @@ interface InitializeResponse {
   result: {
     capabilities: { tools: { listChanged: boolean } };
     serverInfo: { name: string; version: string };
+  };
+}
+
+interface ToolCallResponse {
+  jsonrpc: string;
+  id: number;
+  result?: {
+    isError?: boolean;
+    structuredContent?: {
+      schemaVersion: number;
+      data: unknown;
+      errors: { code: string }[];
+    };
   };
 }
 
@@ -199,6 +213,41 @@ describe("flisk mcp over stdio", () => {
     await done;
   });
 
+  it("holds a write back for an earlier read, but not for wait (#1363)", async () => {
+    const order: string[] = [];
+    const releases: (() => void)[] = [];
+    const tool = (name: string, readOnlyHint: boolean): McpTool => ({
+      name,
+      description: name,
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint },
+      handler: async () => {
+        order.push(`${name}:start`);
+        if (readOnlyHint) await new Promise<void>((resolve) => releases.push(resolve));
+        order.push(`${name}:end`);
+        return { data: {}, isError: false };
+      },
+    });
+    const server = createMcpServer(
+      [tool("wait", true), tool("verify", true), tool("regenerate", false)],
+      { name: "flisk", version: "1.0.0" },
+    );
+    const input = new PassThrough();
+    const done = serveMcpStdio(server, input, new PassThrough());
+    for (const [id, name] of ["wait", "verify", "regenerate"].entries()) {
+      const params = { name, arguments: {} };
+      input.write(`${JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params })}\n`);
+    }
+    await vi.waitFor(() => expect(order).toEqual(["wait:start", "verify:start"]));
+    releases[1]();
+    await vi.waitFor(() =>
+      expect(order.slice(2)).toEqual(["verify:end", "regenerate:start", "regenerate:end"]),
+    );
+    releases[0]();
+    input.end();
+    await done;
+  });
+
   it("does not run a request that was cancelled while it waited its turn", async () => {
     const ran: unknown[] = [];
     let release = () => {};
@@ -243,5 +292,222 @@ describe("flisk mcp over stdio", () => {
       .split("\n")
       .map((line) => (JSON.parse(line) as { id: number }).id);
     expect(ids).toEqual([1, 3]);
+  });
+
+  it("returns NOT_IN_PROJECT for project_info outside a project (#1373)", async () => {
+    const emptyDir = createTempProject({ projectJson: null });
+    const spawned = spawn(process.execPath, [cliBin, "mcp"], {
+      cwd: emptyDir,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    child = spawned;
+    const lines = createInterface({ input: spawned.stdout });
+    const pending = new Map<number, (message: ToolCallResponse) => void>();
+    lines.on("line", (line) => {
+      const message = JSON.parse(line) as ToolCallResponse;
+      if (typeof message.id === "number") pending.get(message.id)?.(message);
+    });
+    const request = (payload: Record<string, unknown>, id: number) =>
+      new Promise<ToolCallResponse>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`timed out waiting for response ${id}`));
+        }, 15_000);
+        pending.set(id, (message) => {
+          clearTimeout(timeout);
+          pending.delete(id);
+          resolve(message);
+        });
+        spawned.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, ...payload })}\n`);
+      });
+
+    const initialized = request(
+      {
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "project-info-test", version: "1.0.0" },
+        },
+      },
+      1047,
+    );
+    await expect(initialized).resolves.toMatchObject({ id: 1047 });
+    spawned.stdin.write(
+      `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
+    );
+
+    const response = await request(
+      {
+        method: "tools/call",
+        params: { name: "project_info", arguments: { projectPath: emptyDir } },
+      },
+      1048,
+    );
+    expect(response.result?.isError).toBe(true);
+    expect(response.result?.structuredContent).toEqual({
+      schemaVersion: 1,
+      data: null,
+      errors: [expect.objectContaining({ code: "NOT_IN_PROJECT" })],
+    });
+    lines.close();
+  });
+
+  /** A server on in-memory streams: send messages, then read the replies that arrived so far. */
+  function connect(tools: McpTool[]) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const replies: unknown[] = [];
+    createInterface({ input: output }).on("line", (line) => replies.push(JSON.parse(line)));
+    const done = serveMcpStdio(createMcpServer(tools, { name: "t", version: "1" }), input, output);
+    return {
+      replies,
+      send: (message: unknown) => input.write(`${JSON.stringify(message)}\n`),
+      settle: () => new Promise((resolve) => setTimeout(resolve, 20)),
+      close: async () => {
+        input.end();
+        await done;
+      },
+    };
+  }
+  const schema = { type: "object", properties: {}, additionalProperties: false };
+  const request = (id: number, method: string, params?: unknown) => ({
+    jsonrpc: "2.0",
+    id,
+    method,
+    ...(params ? { params } : {}),
+  });
+  /** A tool that answers only when `release` is called. */
+  function heldTool(name: string, readOnlyHint: boolean) {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tool: McpTool = {
+      name,
+      description: name,
+      inputSchema: schema,
+      annotations: { readOnlyHint },
+      handler: async () => {
+        await gate;
+        return { data: {}, isError: false };
+      },
+    };
+    return { tool, release: () => release() };
+  }
+  const quick = (name: string, readOnlyHint: boolean): McpTool => ({
+    name,
+    description: name,
+    inputSchema: schema,
+    annotations: { readOnlyHint },
+    handler: async () => ({ data: { name }, isError: false }),
+  });
+
+  it("answers ping and tools/list while a write runs, and holds later calls back (#1363)", async () => {
+    const write = heldTool("write", false);
+    const mcp = connect([write.tool, quick("read", true)]);
+    mcp.send(request(1, "tools/call", { name: "write" }));
+    mcp.send(request(2, "tools/call", { name: "read" }));
+    mcp.send(request(3, "ping"));
+    mcp.send(request(4, "tools/list"));
+    await mcp.settle();
+    expect(mcp.replies).toMatchObject([{ id: 3, result: {} }, { id: 4 }]);
+    write.release();
+    await mcp.settle();
+    expect(mcp.replies.slice(2)).toMatchObject([{ id: 1 }, { id: 2 }]);
+    await mcp.close();
+  });
+
+  it("runs other calls while a read such as wait is still running (#1363)", async () => {
+    const wait = heldTool("wait", true);
+    const mcp = connect([wait.tool, quick("read", true), quick("write", false)]);
+    mcp.send(request(1, "tools/call", { name: "wait" }));
+    mcp.send(request(2, "tools/call", { name: "read" }));
+    mcp.send(request(3, "tools/call", { name: "write" }));
+    await mcp.settle();
+    expect(mcp.replies).toMatchObject([{ id: 2 }, { id: 3 }]);
+    wait.release();
+    await mcp.settle();
+    expect(mcp.replies).toHaveLength(3);
+    await mcp.close();
+  });
+
+  const initialize = (protocolVersion: string) => request(1, "initialize", { protocolVersion });
+
+  it("answers a batch with one array in a 2025-03-26 session (#1364)", async () => {
+    const mcp = connect([quick("read", true)]);
+    mcp.send(initialize("2025-03-26"));
+    mcp.send([
+      request(2, "ping"),
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      request(3, "tools/call", { name: "read" }),
+      7,
+    ]);
+    mcp.send([{ jsonrpc: "2.0", method: "notifications/initialized" }]);
+    await mcp.settle();
+    expect(mcp.replies).toHaveLength(2);
+    expect(mcp.replies[1]).toMatchObject([
+      { id: 2, result: {} },
+      { id: 3 },
+      { id: null, error: { code: -32600 } },
+    ]);
+    await mcp.close();
+  });
+
+  it("drops a batched request that is cancelled while it waits its turn (#1364)", async () => {
+    const write = heldTool("write", false);
+    const mcp = connect([write.tool, quick("read", true)]);
+    mcp.send(initialize("2025-03-26"));
+    mcp.send([
+      request(2, "tools/call", { name: "write" }),
+      request(3, "tools/call", { name: "read" }),
+    ]);
+    mcp.send({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 3 } });
+    await mcp.settle();
+    write.release();
+    await mcp.settle();
+    expect(mcp.replies[1]).toMatchObject([{ id: 2 }]);
+    expect(mcp.replies[1]).toHaveLength(1);
+    await mcp.close();
+  });
+
+  it("refuses a batch in a 2025-06-18 session and an empty one in any (#1364)", async () => {
+    for (const [version, batch] of [
+      ["2025-06-18", [request(2, "ping")]],
+      ["2025-03-26", []],
+    ] as const) {
+      const mcp = connect([]);
+      mcp.send(initialize(version));
+      mcp.send(batch);
+      await mcp.settle();
+      expect(mcp.replies, version).toContainEqual({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Invalid request" },
+      });
+      await mcp.close();
+    }
+  });
+
+  it("neither answers nor runs a message without an id (#1365)", async () => {
+    let calls = 0;
+    const mcp = connect([
+      {
+        ...quick("write", false),
+        handler: async () => {
+          calls += 1;
+          return { data: {}, isError: false };
+        },
+      },
+    ]);
+    for (const method of ["ping", "initialize", "tools/list", "no/such"]) {
+      mcp.send({ jsonrpc: "2.0", method });
+    }
+    mcp.send({ jsonrpc: "2.0", method: "tools/call", params: { name: "write" } });
+    await mcp.settle();
+    expect(mcp.replies).toEqual([]);
+    expect(calls).toBe(0);
+    await mcp.close();
   });
 });

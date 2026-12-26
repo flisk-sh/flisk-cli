@@ -1,0 +1,1 @@
+- `flisk mcp` accepts JSON-RPC batches in a session that uses protocol version 2025-03-26 (#1364).

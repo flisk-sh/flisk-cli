@@ -405,7 +405,8 @@ export const exportCommand = new Command("export")
             2,
           );
         }
-        if (dir && !findProjectRoot(canonicalDir(dir))) throw errorFactories.notInProject();
+        if (dir && !findProjectRoot(canonicalDir(dir)))
+          throw errorFactories.notInProject(canonicalDir(dir));
         const capture = { stdout: "", stderr: "", json: Boolean(options.json) };
         const status = await runExport(
           buildForwardedExportArgs(args, options),

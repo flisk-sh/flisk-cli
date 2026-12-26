@@ -11,7 +11,7 @@ import { formatCount, showAllSatisfyCondition, showCommandHeader, showDetail, sh
 import { runJsonCommand } from "../utils/json-command.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { validateStackName } from "../utils/validation.js";
-import { writeStackAssignments } from "./stack/assign.js";
+import { finishBeforeStopping, writeStackAssignments } from "./stack/assign.js";
 import { confirmStackUpdate, promptForResources, promptForStackName } from "./stack/prompt.js";
 import { assertCompatibleStackOptions, assertJsonStackMode, assertNoExtraStackArguments, assertNonInteractiveInputs, isBareStackListRequest, planNamedResourceUpdates, } from "./stack/validate.js";
 export { parseStackResourceConfig } from "./stack/assign.js";
@@ -148,14 +148,14 @@ export const stackCommand = addYesOption(new Command("stack"))
             : `\nWill set "stack": "${targetStack}" on ${formatCount(selectedResources.length, "resource")}.`, 0);
         if (!(await confirmStackUpdate(options)))
             return report([], targetStack);
-        const { assigned, changedPaths } = await writeStackAssignments({
+        const { assigned, changedPaths } = await finishBeforeStopping(() => writeStackAssignments({
             selectedPaths: selectedResources,
             relocations,
             resources: discovery.resources,
             projectRoot,
             targetStack,
             remove: options.remove,
-        });
+        }));
         console.log();
         showSuccess(`Updated ${formatCount(assigned.length, "resource")}.`);
         if (!options.remove)
@@ -163,7 +163,7 @@ export const stackCommand = addYesOption(new Command("stack"))
         return report(assigned, targetStack, changedPaths);
     };
     if (options.json) {
-        await runJsonCommand("STACK_FAILED", "flisk stack", action);
+        await runJsonCommand("STACK_FAILED", "flisk stack", action, { hasScreen: true });
         return;
     }
     await runCommand(action);

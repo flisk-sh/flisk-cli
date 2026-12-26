@@ -14,6 +14,11 @@ export declare class NotInProjectError extends FliskError {
     readonly code: "NOT_IN_PROJECT";
     constructor(message?: string, suggestions?: string[], exitCode?: number);
 }
+/**
+ * The error for a project that still has the old project folder at `startDir` or above it, or null when there is none. The usual hint,
+ * `flisk project --yes`, would create a second, empty project next to the old one.
+ */
+export declare function oldLayoutError(startDir?: string): NotInProjectError | null;
 export declare class ResourceNotFoundError extends FliskError {
     readonly code: "RESOURCE_NOT_FOUND";
     constructor(name: string, resourceNames?: readonly string[], suggestions?: string[]);
@@ -87,7 +92,7 @@ export declare const errorFactories: {
     unknownServices: (names: readonly string[], validNames: readonly string[]) => UnknownServicesError;
     directoryExists: (path: string) => DirectoryExistsError;
     invalidPath: (path: string) => InvalidPathError;
-    notInProject: () => NotInProjectError;
+    notInProject: (startDir?: string) => NotInProjectError;
     noResources: () => NoResourcesError;
     interactiveTerminalRequired: (commandName?: string) => InteractiveTerminalRequiredError;
 };

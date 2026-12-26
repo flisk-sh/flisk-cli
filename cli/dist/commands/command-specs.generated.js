@@ -1519,6 +1519,10 @@ export const COMMAND_SPECS = [
                         description: "Emit a machine-readable verification report",
                     },
                     {
+                        flags: "-q, --quiet",
+                        description: "Print nothing when all files are in sync, and only what is wrong otherwise",
+                    },
+                    {
                         flags: "--diff <file>",
                         description: "Include a capped diff for this reported file (repeatable, max 200 lines per file)",
                     },
@@ -1526,7 +1530,7 @@ export const COMMAND_SPECS = [
                 arguments: [],
                 helpTexts: {
                     after: [
-                        "\nExamples:\n  flisk config verify\n  flisk config verify --json\n  flisk config verify --diff Tiltfile --json",
+                        "\nExamples:\n  flisk config verify\n  flisk config verify --json\n  flisk config verify --quiet\n  flisk config verify --diff Tiltfile --json",
                     ],
                 },
                 subcommands: [],

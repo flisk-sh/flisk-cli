@@ -18,6 +18,8 @@ export interface McpTool {
     title?: string;
     description: string;
     inputSchema: Record<string, unknown>;
+    /** The JSON Schema of the result's structuredContent (MCP 2025-06-18; older clients ignore it). */
+    outputSchema?: Record<string, unknown>;
     annotations?: McpToolAnnotations;
     /** `signal` aborts when the client cancels the request or closes stdin; a tool should stop its work then. */
     handler: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<McpToolResult>;
@@ -40,7 +42,17 @@ export declare function closestArgument(unknown: string, accepted: readonly stri
  * does not list is refused with the accepted names and the closest match. Returns the message, or undefined when all fit.
  */
 export declare function unknownArgumentsMessage(inputSchema: Record<string, unknown>, args: Record<string, unknown>): string | undefined;
+/**
+ * When a message may run. `now`: it touches no project, so it is answered at once, even while a tool runs. `read`: it waits
+ * for the writes sent before it. `write`: it waits for the reads and writes sent before it. `watch`: a read that can last
+ * for minutes, so no write waits for it.
+ */
+export type McpMessageOrder = "now" | "read" | "write" | "watch";
 export interface McpServer {
+    /** How the transport must order this message against the tool calls sent before it. */
+    orderOf(message: unknown): McpMessageOrder;
+    /** Whether the session agreed on a protocol version that has JSON-RPC batches (only 2025-03-26 does). */
+    acceptsBatches(): boolean;
     /** Handle one line from the client; returns the line to send back, or null for notifications. */
     handleLine(line: string): Promise<string | null>;
     /** Abort every in-flight tool call, for example when the client closed stdin. */

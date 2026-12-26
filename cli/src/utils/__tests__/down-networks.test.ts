@@ -203,13 +203,8 @@ describe("planProjectNetworkPrune", () => {
       calls.push(args);
       if (args[1] === "ls")
         return "bridge\r\nshop_backend\r\nshop_database\r\nother_backend\r\nshop_proxy\n";
-      if (args[0] === "ps") {
-        const network = args[args.indexOf("--filter") + 1];
-        // An unlabelled container prints just the prefix.
-        if (network === "network=shop_database") return "c:pgadmin\r\nc:\n";
-        if (network === "network=shop_proxy") return "c:other\n";
-        return "";
-      }
+      // The last container has no compose project.
+      if (args[0] === "ps") return "shop_database,shop_proxy\tpgadmin\r\nbridge,shop_database\t\n";
       throw new Error(`unexpected docker ${args.join(" ")}`);
     });
     const plan = planProjectNetworkPrune("shop", runner);
@@ -218,23 +213,26 @@ describe("planProjectNetworkPrune", () => {
       { name: "shop_database", reason: "2 containers are attached" },
       { name: "shop_proxy", reason: "1 container is attached" },
     ]);
-    expect(calls.some((a) => a[1] === "rm")).toBe(false);
-    const checked = calls.filter((a) => a[0] === "ps").map((a) => a[a.indexOf("--filter") + 1]);
-    expect(checked).not.toContain("network=other_backend");
-    expect(checked).not.toContain("network=bridge");
+    // Two docker calls, however many networks there are (#872).
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.filter((arg) => arg.startsWith("network="))).toEqual([
+      "network=shop_backend",
+      "network=shop_database",
+      "network=shop_proxy",
+    ]);
+  });
+
+  it("does not ask for containers when no network of this project exists", () => {
+    const runner = vi.fn(() => "bridge\nother_backend\n");
+    expect(planProjectNetworkPrune("shop", runner)).toEqual({ remove: [], keep: [] });
+    expect(runner).toHaveBeenCalledTimes(1);
   });
 
   it("does not count containers of the stacks down stops first (#3875)", () => {
     const runner = vi.fn((_cmd: string, args: string[]) => {
       if (args[1] === "ls") return "shop_backend\nshop_database\nshop_proxy\n";
-      const network = args[args.indexOf("--filter") + 1];
-      // Only this project's stacks are attached: down removes them, so the network goes too.
-      if (network === "network=shop_backend") return "c:shop_api\nc:shop_web\n";
-      // A container of another compose project stays attached after down.
-      if (network === "network=shop_database") return "c:shop_api\nc:pgadmin\n";
-      // So does a container that is not part of any compose project.
-      if (network === "network=shop_proxy") return "c:\n";
-      return "";
+      // This project's stacks go with down. A container of another compose project, or of none, stays attached.
+      return "shop_backend,shop_database\tshop_api\nshop_backend\tshop_web\nshop_database\tpgadmin\nshop_proxy\t\n";
     });
     expect(planProjectNetworkPrune("shop", runner, ["shop_api", "shop_web"])).toEqual({
       remove: ["shop_backend"],
@@ -245,14 +243,17 @@ describe("planProjectNetworkPrune", () => {
     });
   });
 
-  it("keeps a network Docker cannot inspect, with the first stderr line as the reason", () => {
+  it("keeps the networks Docker cannot inspect, with the first stderr line as the reason", () => {
     const runner = vi.fn((_cmd: string, args: string[]) => {
-      if (args[1] === "ls") return "shop_backend\n";
+      if (args[1] === "ls") return "shop_backend\nshop_proxy\n";
       throw Object.assign(new Error("err"), { stderr: Buffer.from("permission denied\nmore\n") });
     });
     expect(planProjectNetworkPrune("shop", runner)).toEqual({
       remove: [],
-      keep: [{ name: "shop_backend", reason: "permission denied" }],
+      keep: [
+        { name: "shop_backend", reason: "permission denied" },
+        { name: "shop_proxy", reason: "permission denied" },
+      ],
     });
   });
 });
