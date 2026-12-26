@@ -19,7 +19,7 @@ import {
 import { runJsonCommand } from "../utils/json-command.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { validateStackName } from "../utils/validation.js";
-import { writeStackAssignments } from "./stack/assign.js";
+import { finishBeforeStopping, writeStackAssignments } from "./stack/assign.js";
 import { confirmStackUpdate, promptForResources, promptForStackName } from "./stack/prompt.js";
 import {
   assertCompatibleStackOptions,
@@ -227,14 +227,16 @@ export const stackCommand = addYesOption(new Command("stack"))
 
       if (!(await confirmStackUpdate(options))) return report([], targetStack);
 
-      const { assigned, changedPaths } = await writeStackAssignments({
-        selectedPaths: selectedResources,
-        relocations,
-        resources: discovery.resources,
-        projectRoot,
-        targetStack,
-        remove: options.remove,
-      });
+      const { assigned, changedPaths } = await finishBeforeStopping(() =>
+        writeStackAssignments({
+          selectedPaths: selectedResources,
+          relocations,
+          resources: discovery.resources,
+          projectRoot,
+          targetStack,
+          remove: options.remove,
+        }),
+      );
 
       console.log();
       showSuccess(`Updated ${formatCount(assigned.length, "resource")}.`);
