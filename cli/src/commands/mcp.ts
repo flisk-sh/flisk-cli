@@ -8,26 +8,29 @@ import { createFliskTools } from "../mcp/tools.js";
 import { getPackageVersion } from "../utils/paths.js";
 import { createMcpCheckCommand } from "./mcp-check.js";
 
-/** The line as a JSON-RPC 2.0 message, or undefined: the server answers a broken line itself. */
-function parseMessage(line: string) {
+/** The fields of a JSON-RPC message that decide when it runs; the server validates the rest. */
+interface IncomingMessage {
+  jsonrpc?: unknown;
+  method?: unknown;
+  id?: unknown;
+  params?: { requestId?: unknown };
+}
+
+/** The parsed line, or undefined for broken JSON: the server answers a broken line itself. */
+function parseLine(line: string): unknown {
   try {
-    const parsed = JSON.parse(line) as {
-      jsonrpc?: unknown;
-      method?: unknown;
-      id?: unknown;
-      params?: { requestId?: unknown };
-    } | null;
-    return parsed?.jsonrpc === "2.0" ? parsed : undefined;
+    return JSON.parse(line);
   } catch {
     return undefined;
   }
 }
 
 /**
- * Read newline-delimited JSON-RPC messages from `input` and write responses to `output`. Regular requests are
- * serialized in arrival order so pipelined mutating calls (e.g. `resource_create` followed by `agent_list`) never
- * race, while `notifications/cancelled` runs immediately: it aborts in-flight work and drops a request that is still
- * waiting its turn.
+ * Read newline-delimited JSON-RPC messages from `input` and write responses to `output`. A tool call waits for the writes
+ * sent before it, and a write also for the reads, so a pipelined `resource_create` followed by `agent_list` never races
+ * (#1208). Everything else (ping, tools/list, a cancel) is answered at once, and `wait` holds nothing up (#1363). `notifications/cancelled`
+ * aborts in-flight work and drops a request that is still waiting its turn. A batch is answered with one array once all its
+ * requests are done.
  */
 export async function serveMcpStdio(
   server: McpServer,
@@ -37,36 +40,53 @@ export async function serveMcpStdio(
   const lines = createInterface({ input });
   const pending = new Set<Promise<void>>();
   let closed = false;
-  let queue: Promise<void> = Promise.resolve();
+  /** Settles when every write received so far is done. */
+  let writes: Promise<unknown> = Promise.resolve();
+  /** The reads that are not done yet; a write waits for them. */
+  const reads = new Set<Promise<unknown>>();
 
   // Requests that have not started yet. The server cannot abort what it has not seen, so a cancel is noted here.
   const waiting = new Set<{ key: string; cancelled: boolean }>();
 
-  lines.on("line", (line) => {
-    const message = parseMessage(line);
-    const cancels = message?.method === "notifications/cancelled";
-    // JSON keeps the number 1 and the string "1" apart, as the server does.
-    const entry = { key: JSON.stringify(message?.id) ?? "", cancelled: false };
-    if (cancels) {
-      const target = JSON.stringify(message?.params?.requestId);
+  /** Runs one message when its turn comes and returns the response line, or null when there is none. */
+  const answer = (line: string, parsed: unknown): Promise<string | null> => {
+    const message = (parsed ?? {}) as IncomingMessage;
+    if (message.jsonrpc === "2.0" && message.method === "notifications/cancelled") {
+      const target = JSON.stringify(message.params?.requestId);
       for (const queued of waiting) if (queued.key === target) queued.cancelled = true;
-    } else if (entry.key) {
-      waiting.add(entry);
     }
-    const run = async () => {
+    const order = server.orderOf(parsed);
+    if (order === "now") return server.handleLine(line);
+    // JSON keeps the number 1 and the string "1" apart, as the server does.
+    const entry = { key: JSON.stringify(message.id) ?? "", cancelled: false };
+    waiting.add(entry);
+    const run = async (): Promise<string | null> => {
       waiting.delete(entry);
       // A cancelled request gets no reply and must not run.
-      if (closed || entry.cancelled) return;
-      const response = await server.handleLine(line);
-      if (response && !closed) output.write(`${response}\n`);
+      return closed || entry.cancelled ? null : server.handleLine(line);
     };
-    let task: Promise<void>;
-    if (cancels) {
-      task = run();
-    } else {
-      queue = queue.then(run, run);
-      task = queue;
+    const before = order === "write" ? [writes, ...reads] : [writes];
+    const task = Promise.allSettled(before).then(run);
+    if (order === "write") writes = task;
+    if (order === "read") {
+      reads.add(task);
+      void task.finally(() => reads.delete(task));
     }
+    return task;
+  };
+
+  const answerBatch = async (batch: unknown[]): Promise<string | null> => {
+    const replies = await Promise.all(batch.map((item) => answer(JSON.stringify(item), item)));
+    const sent = replies.filter((reply) => reply !== null);
+    return sent.length > 0 ? `[${sent.join(",")}]` : null;
+  };
+
+  lines.on("line", (line) => {
+    const parsed = parseLine(line);
+    const isBatch = Array.isArray(parsed) && parsed.length > 0 && server.acceptsBatches();
+    const task = (isBatch ? answerBatch(parsed) : answer(line, parsed)).then((response) => {
+      if (response && !closed) output.write(`${response}\n`);
+    });
     pending.add(task);
     void task.finally(() => pending.delete(task));
   });

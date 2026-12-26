@@ -156,7 +156,21 @@ export function unknownArgumentsMessage(
   return lines.join("\n");
 }
 
+/**
+ * When a message may run. `now`: it touches no project, so it is answered at once, even while a tool runs. `read`: it waits
+ * for the writes sent before it. `write`: it waits for the reads and writes sent before it. `watch`: a read that can last
+ * for minutes, so no write waits for it.
+ */
+export type McpMessageOrder = "now" | "read" | "write" | "watch";
+
+/** The tools that wait for the project to change, so holding back a write for them would block the session (#1363). */
+const WATCH_TOOLS = new Set(["wait"]);
+
 export interface McpServer {
+  /** How the transport must order this message against the tool calls sent before it. */
+  orderOf(message: unknown): McpMessageOrder;
+  /** Whether the session agreed on a protocol version that has JSON-RPC batches (only 2025-03-26 does). */
+  acceptsBatches(): boolean;
   /** Handle one line from the client; returns the line to send back, or null for notifications. */
   handleLine(line: string): Promise<string | null>;
   /** Abort every in-flight tool call, for example when the client closed stdin. */
@@ -197,6 +211,7 @@ export function createMcpServer(
   // The controllers of the in-flight tools/call requests, keyed by the JSON-RPC id as sent (JSON, so the number 1 and
   // the string "1" are different requests). A Set per key keeps a repeated id from overwriting the first controller.
   const inFlight = new Map<string, Set<AbortController>>();
+  let negotiatedVersion: string | undefined;
   const callKey = (id: unknown): string => JSON.stringify(id);
 
   async function handle(message: JsonRpcRequest): Promise<string | null> {
@@ -215,6 +230,7 @@ export function createMcpServer(
         )
           ? requested
           : SUPPORTED_PROTOCOL_VERSIONS[0];
+        negotiatedVersion = protocolVersion;
         return reply(message.id, {
           protocolVersion,
           capabilities: { tools: { listChanged: false } },
@@ -318,14 +334,21 @@ export function createMcpServer(
         }
       }
       default:
-        // Notifications such as notifications/initialized need no reply; unknown requests do.
-        return isNotification
-          ? null
-          : fail(message.id, ERROR.methodNotFound, `Method not found: ${message.method}`);
+        return fail(message.id, ERROR.methodNotFound, `Method not found: ${message.method}`);
     }
   }
 
   return {
+    orderOf(message) {
+      const { id, method, params } = (message ?? {}) as JsonRpcRequest;
+      if (method !== "tools/call" || id === undefined) return "now";
+      const tool = byName.get(String(params?.name));
+      if (tool && WATCH_TOOLS.has(tool.name)) return "watch";
+      // An unknown or refused tool runs nothing.
+      if (!tool || tool.annotations?.readOnlyHint === true) return "read";
+      return "write";
+    },
+    acceptsBatches: () => negotiatedVersion === "2025-03-26",
     async handleLine(line) {
       if (!line.trim()) return null;
       let parsed: unknown;
