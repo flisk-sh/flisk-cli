@@ -96,6 +96,8 @@ export function unknownArgumentsMessage(inputSchema, args) {
     }
     return lines.join("\n");
 }
+/** The tools that wait for the project to change, so holding back a write for them would block the session (#1363). */
+const WATCH_TOOLS = new Set(["wait"]);
 export function createMcpServer(allTools, info, policy) {
     const tools = policy ? allTools.filter((tool) => policy.isAllowed(tool)) : allTools;
     const byName = new Map();
@@ -117,6 +119,7 @@ export function createMcpServer(allTools, info, policy) {
     // The controllers of the in-flight tools/call requests, keyed by the JSON-RPC id as sent (JSON, so the number 1 and
     // the string "1" are different requests). A Set per key keeps a repeated id from overwriting the first controller.
     const inFlight = new Map();
+    let negotiatedVersion;
     const callKey = (id) => JSON.stringify(id);
     async function handle(message) {
         const isNotification = message.id === undefined;
@@ -133,6 +136,7 @@ export function createMcpServer(allTools, info, policy) {
                 const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
                     ? requested
                     : SUPPORTED_PROTOCOL_VERSIONS[0];
+                negotiatedVersion = protocolVersion;
                 return reply(message.id, {
                     protocolVersion,
                     capabilities: { tools: { listChanged: false } },
@@ -229,13 +233,23 @@ export function createMcpServer(allTools, info, policy) {
                 }
             }
             default:
-                // Notifications such as notifications/initialized need no reply; unknown requests do.
-                return isNotification
-                    ? null
-                    : fail(message.id, ERROR.methodNotFound, `Method not found: ${message.method}`);
+                return fail(message.id, ERROR.methodNotFound, `Method not found: ${message.method}`);
         }
     }
     return {
+        orderOf(message) {
+            const { id, method, params } = (message ?? {});
+            if (method !== "tools/call" || id === undefined)
+                return "now";
+            const tool = byName.get(String(params?.name));
+            if (tool && WATCH_TOOLS.has(tool.name))
+                return "watch";
+            // An unknown or refused tool runs nothing.
+            if (!tool || tool.annotations?.readOnlyHint === true)
+                return "read";
+            return "write";
+        },
+        acceptsBatches: () => negotiatedVersion === "2025-03-26",
         async handleLine(line) {
             if (!line.trim())
                 return null;

@@ -14,6 +14,11 @@ export interface StackAssignment {
     changedPaths: Set<string>;
 }
 /**
+ * Runs `work` to its end even when the process is asked to stop (SIGTERM, which a cancelled MCP call sends). A stop halfway
+ * would leave a moved service with stale generated files, and running the command again would not see it (#1370).
+ */
+export declare function finishBeforeStopping<T>(work: () => Promise<T>): Promise<T>;
+/**
  * Write the stack field onto each selected service.json, relocating the folder
  * when a planned move takes `services/<stack>/<name>` to a different stack's
  * folder, then regenerate the stack wiring when anything relocated.

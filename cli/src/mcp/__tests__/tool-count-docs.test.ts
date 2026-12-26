@@ -53,7 +53,19 @@ describe("the documented MCP tool counts match the server (#132)", () => {
     // Compare only the sentence that lists the read-only tools, not every mention in the guide.
     const match = guide.match(/^The read-only ones change nothing: ([^.]+)\./m);
     expect(match, "read-only tool list sentence is present").not.toBeNull();
-    const listed = [...(match?.[1] ?? "").matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
+    const listed = [...(match?.[1] ?? "").matchAll(/`([^`]+)`/g)]
+      .map((m) => m[1])
+      .sort((a, b) => a.localeCompare(b));
     expect(listed).toEqual([...readOnlyNames].sort());
+  });
+
+  it("keeps the read-only list in the setup guide exact (#1376)", () => {
+    const guide = read("docs/agent-tooling/flisk-mcp-setup.md");
+    const match = guide.match(/runs only the tools annotated `readOnlyHint`: ([^.]+)\./);
+    const listed = [...(match?.[1] ?? "").matchAll(/`([^`]+)`/g)]
+      .map((m) => m[1])
+      .sort((a, b) => a.localeCompare(b));
+    const names = TOOL_TABLE.filter((tool) => tool.annotations.readOnlyHint === true);
+    expect(listed).toEqual(names.map((tool) => tool.name).sort((a, b) => a.localeCompare(b)));
   });
 });
