@@ -138,7 +138,7 @@ Keep each answer under 80 words. Link, do not paste long docs.
 
 **What does it send over the network?**
 
-> No telemetry. Outbound calls are `flisk upgrade` (only when you run it), an optional premium fetch that needs a license key, and the health ping from `flisk doctor` to your local services. The full table is in docs/security.md under "What Flisk sends over the network", and it is reproducible from `cli/src`. Related question: #563.
+> Nothing by default. Telemetry is opt-in: after a yes, one number a week, how many projects had a healthy stack. The other outbound calls are `flisk upgrade` (only when you run it), an optional premium fetch that needs a license key, and the health ping from `flisk doctor` to your local services. The full table is in docs/security.md under "What Flisk sends over the network", and it is reproducible from `cli/src`. Related question: #563.
 
 **License / premium?**
 

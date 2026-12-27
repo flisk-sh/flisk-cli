@@ -7,7 +7,7 @@
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FqMu5Xn8Kaq%3Fwith_counts%3Dtrue&query=%24%5B%27approximate_presence_count%27%2C%27approximate_member_count%27%5D&label=Discord&suffix=%20(online%2C%20total)&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/qMu5Xn8Kaq)
 [![npm version](https://img.shields.io/npm/v/@flisk-sh/flisk.svg?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![npm weekly downloads](https://img.shields.io/npm/dw/@flisk-sh/flisk?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![GitHub stars](https://img.shields.io/github/stars/flisk-sh/flisk-cli?style=flat&logo=github)](https://github.com/flisk-sh/flisk-cli) [![README score](https://readme.flisk.si/badge/flisk-sh/flisk-cli.svg)](https://readme.flisk.si/flisk-sh/flisk-cli) [![Help us explore more](https://img.shields.io/badge/help_us-explore_more-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/flisk-sh)
 
-<sub>MIT ([license boundary](docs/project/GOVERNANCE.md#license-boundary-and-donation-scope)) · no telemetry · [releases signed with Sigstore, and how to check one](docs/security.md#releases) · [what Flisk does not do](docs/scope.md) · [security notes](docs/security.md) · [support terms](.github/SUPPORT.md) · [governance](docs/project/GOVERNANCE.md) · [maintainers](docs/project/MAINTAINERS.md) · [adopters](docs/project/ADOPTERS.md) · [due diligence](docs/project/TRUST.md)</sub>
+<sub>MIT ([license boundary](docs/project/GOVERNANCE.md#license-boundary-and-donation-scope)) · [telemetry off by default](docs/project-overview.md#telemetry) · [releases signed with Sigstore, and how to check one](docs/security.md#releases) · [what Flisk does not do](docs/scope.md) · [security notes](docs/security.md) · [support terms](.github/SUPPORT.md) · [governance](docs/project/GOVERNANCE.md) · [maintainers](docs/project/MAINTAINERS.md) · [adopters](docs/project/ADOPTERS.md) · [due diligence](docs/project/TRUST.md)</sub>
 
 **[What is Flisk?](#what-is-flisk) · [Key features](#key-features) · [Quick start](#quick-start) · [Commands](#commands) · [Configuration](#configuration) · [With your AI agent](#use-flisk-with-your-ai-agent) · [FAQ](#faq) · [Docs](#docs)**
 
@@ -610,6 +610,7 @@ The commands you will use every day:
 | Restart one service | Restarts it in the running stack | `flisk restart <name>` |
 | Stop everything | Stops every service in the stack | `flisk down` |
 | Keep Flisk current | Upgrades the CLI in place | `flisk upgrade` |
+| See or change telemetry | Shows the weekly count, which is off until you say yes | [`flisk telemetry`](docs/project-overview.md#telemetry) |
 | Check an MCP server | Reports whether an MCP endpoint passes the protocol checks | [`flisk mcp check`](docs/reference/flisk-mcp-check.md) |
 | Check MAINTAINERS.md | Reports whether the maintainer table passes the gate | [`flisk maintainers`](docs/reference/flisk-maintainers.md) |
 | Report which CLI you ran | Prints the installed version, with build commit and JSON options | [`flisk version`](docs/cheat-sheet.md#flisk-version-alias-v) |

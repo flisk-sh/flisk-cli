@@ -179,6 +179,7 @@ import { explainFailures, machineProblemFixes, withLoggedReasons } from "../util
 import { buildStartupReport, isStartupStalled } from "../utils/startup-report.js";
 import { formatFailureDetail, formatStartupReport } from "../utils/startup-report-format.js";
 import { rankByDistance } from "../utils/suggestions.js";
+import { askTelemetryOnce, recordHealthyStack } from "../utils/telemetry.js";
 import { buildTiltUpArgs, runTilt } from "../utils/tilt.js";
 import { pruneSupersededTiltImages } from "../utils/tilt-images.js";
 import {
@@ -863,6 +864,7 @@ async function tryFastNoopUp(
   if (!result) return false;
   beforeEmit?.();
   printFastNoopResult(result, options, emit);
+  await recordHealthyStack(root);
   return true;
 }
 
@@ -1516,6 +1518,14 @@ async function upFastNoop(run: UpRun): Promise<void> {
     );
     if (fastResult) run.didFinish = true;
   }
+}
+
+/**
+ * The one telemetry question. It waits for an earlier healthy stack, so it never slows down the first run, and it comes
+ * before anything starts, because afterwards Tilt or the services own the terminal.
+ */
+async function upTelemetryQuestion(): Promise<void> {
+  if (!(await askTelemetryOnce())) process.exit(130);
 }
 
 /**
@@ -3264,6 +3274,11 @@ export const upSteps: readonly UpStep[] = [
   { name: "tilt-port", run: upTiltPort },
   { name: "fast-noop", run: upFastNoop },
   { name: "version-floor", run: upVersionFloor },
+  {
+    name: "telemetry-question",
+    guard: (run) => isRealRun(run) && !run.options.json && !run.options.quiet,
+    run: upTelemetryQuestion,
+  },
   { name: "clone-repos", guard: isRealRun, run: upCloneDeclaredRepos },
   { name: "inferred-node", run: upInferredNodeProject },
   { name: "native-run", run: upNativeRun },
@@ -3339,6 +3354,11 @@ export const startupSteps: readonly UpStep[] = [
     run: startupEmitReady,
   },
   { name: "record-run", run: startupRecordRun },
+  {
+    name: "telemetry-count",
+    guard: (run) => run.uiReady && !run.startupFailed && !run.smokeFailed,
+    run: (run) => recordHealthyStack(run.projectRoot),
+  },
   {
     name: "signal-failure",
     guard: (run) => run.startupFailed,

@@ -2,7 +2,7 @@
 
 This page argues why Flisk's security requirements are met. It covers the threat model, the trust boundaries, the secure design principles applied, and the common implementation weaknesses that have been countered. Claims point to the code, tests or PRs that back them. Anything not checked is marked **Not audited**.
 
-The security requirements are in [security.md](security.md): Flisk is a local development tool, it sends no telemetry, and it makes outbound calls only for `flisk upgrade`, the premium fetch and the service health ping.
+The security requirements are in [security.md](security.md): Flisk is a local development tool, it sends no telemetry unless the user says yes, and it makes outbound calls only for `flisk upgrade`, the premium fetch, the service health ping and that opt-in telemetry.
 
 ## Threat model
 
@@ -21,7 +21,7 @@ Flisk runs on a developer's machine. It reads a `service.json` for each service,
 ## Trust boundaries
 
 1. **The user's `service.json` and project files.** These come from the user or from a repository they cloned. They are validated before any file is generated.
-2. **The network.** Outbound calls are listed in [security.md](security.md#what-flisk-sends-over-the-network). Without a licence key and without `flisk upgrade`, the CLI makes no outbound request of its own.
+2. **The network.** Outbound calls are listed in [security.md](security.md#what-flisk-sends-over-the-network). Without a licence key, without a yes to telemetry and without `flisk upgrade`, the CLI makes no outbound request of its own.
 3. **Docker and the container images.** Images are pulled by Docker from registries. Generated `Dockerfile` lines pin a digest as well as a tag; the `flisk resource` infra presets are tags only, so a registry could move those (`docs/security.md#images`). The prebuilt golden images are signed (cosign, keyless) and attested by the publish workflow, and `flisk up` verifies the signature only when `cosign` is installed (`FLISK_GOLDEN_VERIFY=require` makes it mandatory); without cosign the pull is unchecked.
 4. **The release channel.** npm, GitHub release assets, and the Sigstore signature checked by `cosign` against the workflow identity.
 
@@ -31,7 +31,7 @@ Flisk runs on a developer's machine. It reads a `service.json` for each service,
 - **Fail-safe defaults.** An unknown `service.json` value is rejected before a resource is written.
 - **Secrets are not part of the generated output.** Generated files reference secret names, not values.
 - **Separation of duties in the build.** CI jobs use least-privilege tokens, and GitHub Actions are pinned to commit SHAs.
-- **Keep the design small.** The CLI has no telemetry and no startup update check.
+- **Keep the design small.** Telemetry is off by default and is one number a week, and there is no startup update check.
 
 ## Common implementation weaknesses countered
 

@@ -4,15 +4,16 @@ Answers for a security reviewer. Each line says what was checked in the source a
 
 ## What Flisk sends over the network
 
-Flisk has no telemetry or analytics ([project overview](project-overview.md#telemetry)). Searching `cli/src` for HTTP clients finds these outbound calls, and no others:
+Telemetry is off by default and sends nothing until you say yes ([project overview](project-overview.md#telemetry)). Searching `cli/src` for HTTP clients finds these outbound calls, and no others:
 
 | Call | When | Goes to | Sends |
 | --- | --- | --- | --- |
 | `flisk upgrade` version check and download | Only when you run `flisk upgrade` | `api.github.com` releases, GitHub release assets, and on Windows `registry.npmjs.org` | An ordinary unauthenticated request. `checksums.txt` is first verified against the release's Sigstore bundle, then the binary and the bundled engine are checked against it, all before the installed copy is replaced (read in `upgrade.ts`; see Releases below). |
 | Premium extension fetch | Only when `FLISK_LICENSE_KEY` is set and a premium feature is used | `FLISK_PREMIUM_ENDPOINT`, default a Cloudflare Worker (`tdk-extension-dist.oranguman.workers.dev`) | The license key as a bearer token, the resource name and a random per-project id stored in `.flisk/`. A bundle is cached under `~/.flisk/cache/`. |
 | `flisk doctor` service ping, and the `smoke` checks that `flisk up` runs for services that declare them | When services are running; `flisk doctor --no-ping` skips the ping | `<project>.localhost` (or `FLISK_SERVICE_BASE_URL`) | A GET to each service's health endpoint. |
+| Telemetry | Only after you said yes to the question or ran `flisk telemetry on`: at most once a week, when a stack is healthy | `analytics.flisk.si` | The week and the number of projects that had a healthy stack, for example `{"week":"2026-W52","healthyStacks":2}`. No name, path or ID. |
 
-Without a licence key, and without running `flisk upgrade`, the CLI makes no outbound request of its own. There is no update check on startup.
+Without a licence key, without a yes to telemetry, and without running `flisk upgrade`, the CLI makes no outbound request of its own. There is no update check on startup.
 
 `flisk up` itself pulls container images and, inside image builds, package-manager dependencies (for example `bun install`). Those requests come from Docker and from your own `package.json`, not from the CLI. See [corporate proxy and private registry](faq-teams.md#corporate-proxy-vpn-private-registry-custom-ca) for what is not tested yet.
 

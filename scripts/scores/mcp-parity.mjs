@@ -35,6 +35,7 @@ export const HUMAN_ONLY = {
   export:
     "writes deploy files (render.yaml, wrangler.toml) for a person to review and commit; the export scope agreed in AGENTS.md keeps it opt-in and off MCP",
   distribute: "writes listing text and a channel grid that a person reviews and submits by hand",
+  telemetry: "a yes to telemetry has to come from a person, never from an agent",
   repos: "clones external git repositories; an opt-in developer action or run by flisk up",
 };
 

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Help us track how easy Flisk is to use. Rate each statement from 1 (strongly disagree) to 7 (strongly agree). No telemetry or automated survey is collected — this is manual and optional.
+        Help us track how easy Flisk is to use. Rate each statement from 1 (strongly disagree) to 7 (strongly agree). This form is manual and optional: Flisk never fills it in or sends a rating by itself.
   - type: dropdown
     id: capabilities
     attributes:

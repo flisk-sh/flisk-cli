@@ -24,7 +24,7 @@ export const DEMO_DISCORD_URL = "discord.gg/qMu5Xn8Kaq";
  * What the finished frame says about trust, next to the version. Each claim is in the repo: the license file, the
  * telemetry statement and the signed-release steps in docs/security.md. The frame has a fixed height, so it is one row.
  */
-export const DEMO_PROOF = "MIT \u00b7 no telemetry \u00b7 signed release: docs/security.md";
+export const DEMO_PROOF = "MIT \u00b7 opt-in telemetry \u00b7 signed release: docs/security.md";
 
 /** The narrowest frame that still reads. Below this the labels are truncated to nothing. */
 const MIN_FRAME_WIDTH = 24;

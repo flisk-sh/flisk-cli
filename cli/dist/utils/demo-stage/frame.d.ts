@@ -13,7 +13,7 @@ export declare const DEMO_DISCORD_URL = "discord.gg/qMu5Xn8Kaq";
  * What the finished frame says about trust, next to the version. Each claim is in the repo: the license file, the
  * telemetry statement and the signed-release steps in docs/security.md. The frame has a fixed height, so it is one row.
  */
-export declare const DEMO_PROOF = "MIT \u00B7 no telemetry \u00B7 signed release: docs/security.md";
+export declare const DEMO_PROOF = "MIT \u00B7 opt-in telemetry \u00B7 signed release: docs/security.md";
 export type DemoPhaseStatus = "pending" | "active" | "done" | "failed";
 export type DemoPhase = {
     id: string;

@@ -1,0 +1,1 @@
+- New: opt-in telemetry, off by default. `flisk up` asks once, after a stack has been healthy, if you want to share one number a week: how many projects had a healthy stack. `flisk telemetry` shows it and turns it on or off.

@@ -69,6 +69,16 @@ flisk upgrade --force --yes   # reinstall even if already on latest, no prompt
 flisk version                 # aliases: flisk v, flisk -v, flisk --version
 ```
 
+### `flisk telemetry [on|off]`
+
+Off until you say yes. When on, Flisk sends one number a week: how many projects had a healthy stack ([what is sent](project-overview.md#telemetry)).
+
+```bash
+flisk telemetry               # on or off, and what is counted this week
+flisk telemetry off           # stop and delete the list
+flisk telemetry --json
+```
+
 ## 🌐 Global options
 
 | Flag | Effect |
@@ -123,6 +133,7 @@ Show the command list with `flisk help` or get command-specific options with `fl
 | `flisk export <subcommand>` | | Write `render.yaml`, `wrangler.toml` or a standalone `docker-compose.yml` from `service.json`; never deploys or calls a cloud API |
 | `flisk completion [shell]` | | Shell completion scripts |
 | `flisk upgrade` | `update` | Self-update |
+| `flisk telemetry [on\|off]` | | Show or change the weekly count of healthy stacks (off by default, `--json`) |
 | `flisk version` | `v` | Print the version |
 | `flisk maintainers check [file]` | | Check `MAINTAINERS.md` |
 

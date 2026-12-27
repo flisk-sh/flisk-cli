@@ -193,7 +193,7 @@ describe("renderDemoFrame", () => {
     );
     const versionRow = rows.find((row) => row.includes("flisk 1.4.20"));
     expect(versionRow).toContain("MIT");
-    expect(versionRow).toContain("no telemetry");
+    expect(versionRow).toContain("opt-in telemetry");
     expect(versionRow).toContain("docs/security.md");
     expect(rows).toHaveLength(FRAME_ROWS);
   });

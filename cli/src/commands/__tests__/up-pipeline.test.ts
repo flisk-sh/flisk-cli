@@ -98,6 +98,7 @@ describe("up pipeline step order (#4862)", () => {
       "tilt-port",
       "fast-noop",
       "version-floor",
+      "telemetry-question",
       "clone-repos",
       "inferred-node",
       "native-run",
@@ -146,6 +147,7 @@ describe("up pipeline step order (#4862)", () => {
       "smoke",
       "emit-ready",
       "record-run",
+      "telemetry-count",
       "signal-failure",
     ]);
   });

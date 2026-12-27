@@ -35,4 +35,18 @@ The CLI, engine, and repository are MIT-licensed. Some optional features require
 
 ## Telemetry
 
-Flisk has no telemetry or analytics. The CLI connects to the network only when you ask it to, such as upgrading or fetching licensed extensions.
+Telemetry is off by default. `flisk up` asks you once in a terminal, after a run in which your stack was healthy, and Enter means no. Without a yes, nothing is counted and nothing is sent.
+
+If you say yes, Flisk sends one number a week to `analytics.flisk.si`: in how many project folders `flisk up` had a healthy stack on this computer. This is the whole message:
+
+```json
+{"week":"2026-W52","healthyStacks":2}
+```
+
+It holds no name, project name, path or ID. As with every request, the server sees your IP address while it answers.
+
+- `flisk telemetry` shows your answer and what is counted this week. The folders stay in `~/.config/flisk/telemetry.json`.
+- `flisk telemetry off` stops it and deletes that list. `flisk telemetry on` turns it on.
+- `DO_NOT_TRACK=1`, `FLISK_TELEMETRY=0`, `FLISK_OFFLINE=1` and CI keep it off, whatever you answered.
+
+Apart from that, the CLI connects to the network only when you ask it to, such as upgrading or fetching licensed extensions. Why it works this way: [the decision record](design/adr-opt-in-telemetry.md).

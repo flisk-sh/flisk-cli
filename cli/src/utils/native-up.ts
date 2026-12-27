@@ -60,6 +60,7 @@ import { runDatabaseUses, writeRunDatabases } from "./run-databases.js";
 import { applyServiceLocalOverrides } from "./service-local-overrides.js";
 import { clearDiscoveryResultCache, discoverResourcesWithProblems } from "./services.js";
 import { databaseResourceNames, namesSharedPlatformPostgres } from "./shared-platform-postgres.js";
+import { recordHealthyStack } from "./telemetry.js";
 import { describeToolchainFinding, findToolchainMismatches } from "./toolchain.js";
 import { classifyUpFailure, withUpFailureCodes } from "./up-failure-codes.js";
 import { attachedUpInCiWarning } from "./up-hints.js";
@@ -1097,6 +1098,7 @@ export async function nativeUpStart(run: NativeUpRun): Promise<void> {
     const ciWarning = attachedUpInCiWarning(process.env);
     if (ciWarning) console.log(chalk.yellow(ciWarning));
   }
+  await recordHealthyStack(projectRoot);
   // The services keep the process alive; `flisk up` ends when it is stopped.
   await new Promise<void>(() => {});
 }

@@ -350,6 +350,7 @@ exit code zero. Invalid context values exit with usage code 2. The MCP `logs` to
 | `flisk runtime` | 🧰 Check the packaged runtime assets are complete (`--check-assets`, `--json`; [reference](#flisk-runtime)) |
 | `flisk completion --install` | ⌨️ Install shell completions (`--shell bash\|zsh\|fish\|powershell`); setup steps in the [cheat sheet](../docs/cheat-sheet.md#flisk-completion-shell) |
 | `flisk upgrade` | ⬆️ Self-update to the latest version (`--dry-run`, `--dry-run --json`, `--force`, `--all`) |
+| `flisk telemetry` | 📊 Show, turn `on` or turn `off` the weekly count of healthy stacks; off by default (`--json`) |
 | `flisk version` | ℹ️ Show version (`--verbose`, `--json`) |
 | `flisk --help` | ❓ Show help |
 

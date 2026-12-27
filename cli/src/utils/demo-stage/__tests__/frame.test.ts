@@ -107,7 +107,7 @@ describe("renderDemoFrame golden frames", () => {
       " ──────────────────────────────────────────────────────────────────────────── ",
       " 6 services · Postgres · Traefik                                              ",
       " Edit a file — the browser updates.                                           ",
-      " flisk 1.4.72 · MIT · no telemetry · signed release: docs/security.md         ",
+      " flisk 1.4.72 · MIT · opt-in telemetry · signed release: docs/security.md     ",
       " Questions? Join us on Discord: discord.gg/qMu5Xn8Kaq                         ",
       " Like it? A star helps: github.com/flisk-sh/flisk-cli                         ",
     ]);
@@ -132,7 +132,7 @@ describe("renderDemoFrame golden frames", () => {
       " 2 services                                                                   ",
       " Edit a file.                                                                 ",
       "                                                                              ",
-      " flisk 1.4.20 · MIT · no telemetry · signed release: docs/security.md         ",
+      " flisk 1.4.20 · MIT · opt-in telemetry · signed release: docs/security.md     ",
       "                                                                              ",
       "                                                                              ",
     ]);

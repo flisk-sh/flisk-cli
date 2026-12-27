@@ -349,6 +349,8 @@ const EXEMPT: Record<string, string> = {
     "blocks until services are ready (or the timeout passes) and needs Tilt or a running stack, so a matrix run would wait for a timeout; wait-inprocess.test.ts covers the envelope and exit codes with in-process doubles",
   "version --json":
     "prints the version envelope and works outside a project, so the matrix's project-required rows do not fit; version.test.ts covers the envelope",
+  "telemetry --json":
+    "reads the person's own answer and works outside a project, so the matrix's project-required rows do not fit; telemetry.test.ts covers the envelope",
   "tool list --json":
     "lists the static tool catalogue and works outside a project, so the matrix's project-required rows do not fit; tool-add.test.ts covers the envelope",
   "open --json":

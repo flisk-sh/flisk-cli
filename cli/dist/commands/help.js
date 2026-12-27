@@ -164,6 +164,11 @@ export const COMMAND_GROUPS = [
             },
             { name: "completion", desc: "Generate shell completions", alias: "--install --shell zsh" },
             { name: "upgrade, update", desc: "Self-update to latest version", alias: "--force --all" },
+            {
+                name: "telemetry",
+                desc: "Show or change the weekly count of healthy stacks (off by default)",
+                alias: "on, off",
+            },
             { name: "version, -v", desc: "Show the version number", alias: "" },
             { name: "help", desc: "Show help for a command", alias: "[command]" },
         ],

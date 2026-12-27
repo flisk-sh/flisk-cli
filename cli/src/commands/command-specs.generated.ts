@@ -2110,6 +2110,40 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     subcommands: [],
   },
   {
+    name: "telemetry",
+    path: ["telemetry"],
+    description: "Show, turn on or turn off the weekly count of healthy stacks (off by default)",
+    aliases: [],
+    hidden: false,
+    hasAction: true,
+    allowUnknown: false,
+    passThrough: false,
+    positionalOptions: false,
+    allowExcessArguments: false,
+    options: [
+      {
+        flags: "--json",
+        description: "Print one JSON envelope on stdout",
+        defaultValue: false,
+      },
+    ],
+    arguments: [
+      {
+        name: "state",
+        description: "Turn it on or off",
+        required: false,
+        variadic: false,
+        argChoices: ["on", "off"],
+      },
+    ],
+    helpTexts: {
+      after: [
+        "\nOff until you say yes. When on, Flisk sends one number a week: how many projects had a healthy stack on this computer.\nDO_NOT_TRACK=1, FLISK_TELEMETRY=0, FLISK_OFFLINE=1 and CI keep it off whatever you chose.\n\nExamples:\n  flisk telemetry\n  flisk telemetry off",
+      ],
+    },
+    subcommands: [],
+  },
+  {
     name: "networks",
     path: ["networks"],
     description:

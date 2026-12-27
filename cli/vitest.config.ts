@@ -18,6 +18,8 @@ export default defineConfig({
     // FLISK_LICENSE_KEY made one suite run send about 1,900 requests and use up the key's project limit. A test that
     // needs a key or an endpoint sets its own; extension-fetch.live.test.ts does so when FLISK_E2E_LIVE=1.
     env: {
+      // A test run must not count as a healthy stack of the developer who runs it.
+      FLISK_TELEMETRY: "0",
       FLISK_LICENSE_KEY: "",
       FLISK_PREMIUM_ENDPOINT: "http://127.0.0.1:9/premium-disabled-in-tests",
     },

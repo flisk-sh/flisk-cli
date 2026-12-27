@@ -409,7 +409,7 @@
 			"flisk": {
 				"status": "out-of-scope",
 				"scope": "out",
-				"reason": "Ranking public skills by usage needs a hosted service and install telemetry; Flisk is local-only and deliberately collects none."
+				"reason": "Ranking public skills by usage needs a hosted service and install telemetry; Flisk is local-only and collects no install data."
 			}
 		},
 		{
@@ -426,12 +426,12 @@
 			"flisk": {
 				"status": "covered",
 				"scope": "in",
-				"reason": "Flisk goes further than an opt-out: the CLI sends no telemetry at all.",
+				"reason": "Flisk goes further than an opt-out: telemetry is off until the user says yes.",
 				"evidence": [
 					{
 						"text": {
 							"file": "docs/security.md",
-							"contains": "Flisk has no telemetry or analytics"
+							"contains": "Telemetry is off by default and sends nothing until you say yes"
 						}
 					}
 				]

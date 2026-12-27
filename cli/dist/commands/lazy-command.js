@@ -33,6 +33,7 @@ export const LAZY_COMMANDS = {
     doctor: { module: "./doctor.js", exportName: "doctorCommand" },
     completion: { module: "./completion.js", exportName: "completionCommand" },
     upgrade: { module: "./upgrade.js", exportName: "upgradeCommand" },
+    telemetry: { module: "./telemetry.js", exportName: "telemetryCommand" },
     networks: { module: "./networks.js", exportName: "networksCommand" },
     agent: { module: "./agent.js", exportName: "agentCommand" },
     restart: { module: "./restart.js", exportName: "restartCommand" },
@@ -139,6 +140,8 @@ export async function importLazyModule(name, path) {
             return await import("./completion.js");
         case "upgrade":
             return await import("./upgrade.js");
+        case "telemetry":
+            return await import("./telemetry.js");
         case "networks":
             return await import("./networks.js");
         case "agent":

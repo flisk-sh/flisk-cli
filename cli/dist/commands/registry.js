@@ -26,6 +26,7 @@ import { runtimeCommand } from "./runtime.js";
 import { stackCommand } from "./stack.js";
 import { stacksCommand } from "./stacks.js";
 import { statusCommand } from "./status.js";
+import { telemetryCommand } from "./telemetry.js";
 import { toolCommand } from "./tool.js";
 import { uiCommand } from "./ui-command.js";
 import { upCommand } from "./up.js";
@@ -63,6 +64,7 @@ export function getRegisteredCommands() {
         doctorCommand,
         completionCommand,
         upgradeCommand,
+        telemetryCommand,
         networksCommand,
         agentCommand,
         restartCommand,

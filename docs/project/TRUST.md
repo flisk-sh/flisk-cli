@@ -11,7 +11,7 @@ Flisk is a command-line tool for **local development**. It starts an app's servi
 | Question | Answer | Evidence |
 | --- | --- | --- |
 | Does it run production or critical workloads? | No. Local development only; production stays with your own deployment tools. | [scope.md](../scope.md), [README](../../README.md) |
-| Does it collect data? | No telemetry or analytics. The CLI calls the network only for actions you ask for (upgrade, licensed extensions, image pulls). | [project-overview.md#telemetry](../project-overview.md#telemetry), [security.md](../security.md) |
+| Does it collect data? | Not by default. If you say yes to one question, it sends one number a week: how many projects had a healthy stack. Otherwise the CLI calls the network only for actions you ask for (upgrade, licensed extensions, image pulls). | [project-overview.md#telemetry](../project-overview.md#telemetry), [security.md](../security.md) |
 | What does it need on the machine? | Docker and Tilt for container stacks; neither for plain local processes. | [run-without-docker.md](../run-without-docker.md) |
 
 ## Who runs it
