@@ -56,6 +56,42 @@ describe("explainConfigFile", () => {
     expect(() => explainConfigFile(dir, resolved)).toThrow(message);
   });
 
+  it("reports a deleted Flisk-generated master file as generated with regenerate guidance", () => {
+    expectShape(
+      ".flisk/.flisk-out/Tiltfile",
+      {
+        ownership: "generated",
+        source: null,
+        driftOnUp: "none",
+        next: ["Run `flisk config regenerate` to recreate this file."],
+      },
+      "generated",
+    );
+  });
+
+  it("reports a deleted spec.master as generated with regenerate guidance", () => {
+    expectShape(
+      ".flisk/.flisk-out/spec.master",
+      { ownership: "generated", source: null, driftOnUp: "none" },
+      "generated",
+    );
+  });
+
+  it("reports a deleted Tiltfile as generated with regenerate guidance", () => {
+    expectShape(
+      "Tiltfile",
+      { ownership: "generated", source: null, driftOnUp: "none" },
+      "generated",
+    );
+  });
+
+  it("still throws File not found for an unknown missing path", () => {
+    expect(() => explainConfigFile(dir, join(dir, "missing.txt"))).toThrow(FliskError);
+    expect(() => explainConfigFile(dir, join(dir, "missing.txt"))).toThrow(
+      "File not found: missing.txt",
+    );
+  });
+
   it("reports a plain file like README.md as user-owned", () => {
     writeProjectFile("README.md", "# Notes\n");
     expectShape("README.md", {
