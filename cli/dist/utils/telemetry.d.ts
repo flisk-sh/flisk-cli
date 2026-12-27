@@ -37,7 +37,7 @@ export declare function readTelemetryState(file?: string): TelemetryState;
 /** Saves the answer. A no also deletes the list of this week. */
 export declare function setTelemetryAnswer(answer: "yes" | "no", file?: string): void;
 /**
- * Called when every service of a stack is healthy. After a yes it adds the project to this week's list, and the first
+ * Called when a stack is healthy: a service whose health check is optional does not hold it back. After a yes it adds the project to this week's list, and the first
  * healthy stack of a new week sends the count of the week before.
  */
 export declare function recordHealthyStack(projectRoot: string, options?: TelemetryOptions): Promise<void>;

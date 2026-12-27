@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "commander";
@@ -48,6 +48,31 @@ describe("flisk telemetry", () => {
     const output = await runTelemetry("on");
     expect(output).toContain("Telemetry is off.");
     expect(output).toContain("DO_NOT_TRACK keeps it off here");
+  });
+
+  it("prints an error envelope when the answer cannot be saved", async () => {
+    writeFileSync(join(home, ".config"), "a file, not a folder");
+    const exit = vi.spyOn(process, "exit").mockImplementation((code) => {
+      throw new Error(`exit ${code}`);
+    });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      vi.resetModules();
+      const { telemetryCommand } = await import("../telemetry.js");
+      const program = new Command().exitOverride().addCommand(telemetryCommand);
+      await expect(
+        program.parseAsync(["telemetry", "off", "--json"], { from: "user" }),
+      ).rejects.toThrow("exit 1");
+      const { data, errors } = JSON.parse(String(log.mock.calls[0]?.[0]));
+      expect(data).toBeNull();
+      expect(errors[0].message).toContain("telemetry.json");
+      expect(errors[0].suggestions[0]).toContain("FLISK_TELEMETRY=0");
+    } finally {
+      exit.mockRestore();
+      log.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it("prints one envelope with --json", async () => {

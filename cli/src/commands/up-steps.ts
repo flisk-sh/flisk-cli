@@ -2692,6 +2692,7 @@ async function containerAttachRunning(run: UpRun): Promise<void> {
           ...(urls.length > 0 ? { advertisedUrls: urls } : {}),
           ...(attachedUrlChecks.length > 0 ? { urls: attachedUrlChecks } : {}),
         });
+        await recordHealthyStack(run.projectRoot);
       } else {
         clearFastNoopState(run.projectRoot);
         emit({ ok: false, alreadyRunning: true, tiltUrl, failures }, [
@@ -2730,6 +2731,7 @@ async function containerAttachRunning(run: UpRun): Promise<void> {
       }
       console.log(`Tilt UI: ${tiltUrl}`);
     }
+    if (current?.ready) await recordHealthyStack(run.projectRoot);
     run.didFinish = true;
   }
 }

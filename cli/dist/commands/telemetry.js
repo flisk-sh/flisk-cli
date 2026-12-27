@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** `flisk telemetry [on|off]`: shows or changes the answer to the telemetry question. */
 import { Argument, Command } from "commander";
-import { createMachineEnvelope } from "../utils/machine-output.js";
+import { FliskError, getErrorMessage } from "../utils/errors.js";
+import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { readTelemetryState, setTelemetryAnswer, TELEMETRY_URL, telemetryBlockedBy, telemetryFile, } from "../utils/telemetry.js";
 export const telemetryCommand = new Command("telemetry")
     .description("Show, turn on or turn off the weekly count of healthy stacks (off by default)")
@@ -12,9 +13,18 @@ export const telemetryCommand = new Command("telemetry")
     "\nDO_NOT_TRACK=1, FLISK_TELEMETRY=0, FLISK_OFFLINE=1 and CI keep it off whatever you chose." +
     "\n\nExamples:\n  flisk telemetry\n  flisk telemetry off")
     .action((state, options) => {
-    if (state)
-        setTelemetryAnswer(state === "on" ? "yes" : "no");
     const file = telemetryFile();
+    if (state) {
+        try {
+            setTelemetryAnswer(state === "on" ? "yes" : "no", file);
+        }
+        catch (cause) {
+            const error = new FliskError(`Cannot save the answer in ${file}: ${getErrorMessage(cause)}`, ["Set FLISK_TELEMETRY=0 to keep telemetry off without the file."]);
+            if (options.json)
+                writeMachineError(error);
+            throw error;
+        }
+    }
     const { answer, week = null, projects = [] } = readTelemetryState(file);
     const blockedBy = telemetryBlockedBy();
     const isOn = answer === "yes" && blockedBy === null;

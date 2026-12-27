@@ -35,6 +35,7 @@ import {
 } from "./host-port-plan.js";
 import type { JsonEmitter, JsonError } from "./json-output.js";
 import { isDockerRunning } from "./native-container.js";
+import { isNativeDemoFolder } from "./native-demo.js";
 import {
   dependencyWaves,
   findMissingPrograms,
@@ -1098,7 +1099,8 @@ export async function nativeUpStart(run: NativeUpRun): Promise<void> {
     const ciWarning = attachedUpInCiWarning(process.env);
     if (ciWarning) console.log(chalk.yellow(ciWarning));
   }
-  await recordHealthyStack(projectRoot);
+  // `flisk demo` without Docker comes through here too, and it is not somebody's project.
+  if (!isNativeDemoFolder(projectRoot)) await recordHealthyStack(projectRoot);
   // The services keep the process alive; `flisk up` ends when it is stopped.
   await new Promise<void>(() => {});
 }

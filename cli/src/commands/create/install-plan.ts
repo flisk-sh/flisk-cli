@@ -559,7 +559,9 @@ export function startProject(
   const upArgs = answers.runtime === "docker" ? ["up", CREATE_STACK] : ["up"];
   const [command, ...prefix] = invocation;
   const stdio: StdioOptions = options.json ? ["inherit", 2, 2] : "inherit";
-  const up = spawnSync(command, [...prefix, ...upArgs], { cwd: projectDir, stdio });
+  // A script reads the envelope, so nobody is there to answer the telemetry question.
+  const env = options.json ? { ...process.env, FLISK_TELEMETRY: "0" } : process.env;
+  const up = spawnSync(command, [...prefix, ...upArgs], { cwd: projectDir, stdio, env });
   if (up.status !== 0) {
     throw new FliskError(`"flisk ${upArgs.join(" ")}" did not finish.`, [
       `The project is created. Run "flisk doctor" in ${projectDir} to see what is missing, then flisk ${upArgs.join(" ")}.`,

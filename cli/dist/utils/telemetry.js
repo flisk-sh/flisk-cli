@@ -24,8 +24,11 @@ export function telemetryFile(home = homedir()) {
 const isSet = (value) => value !== undefined && value !== "" && value !== "0" && value.toLowerCase() !== "false";
 /** The environment variable that keeps telemetry off here whatever the person answered, or null. */
 export function telemetryBlockedBy(env = process.env) {
-    if (env.FLISK_TELEMETRY !== undefined && !isSet(env.FLISK_TELEMETRY))
+    // Someone who sets it to "off", "no" or anything else we do not know wants it off.
+    const { FLISK_TELEMETRY: own } = env;
+    if (own !== undefined && !["1", "true", "yes", "on"].includes(own.toLowerCase())) {
         return "FLISK_TELEMETRY";
+    }
     return ["DO_NOT_TRACK", "CI", "FLISK_OFFLINE"].find((name) => isSet(env[name])) ?? null;
 }
 /** The ISO 8601 week of a moment, in UTC: weeks start on Monday, and week 1 holds the first Thursday of the year. */
@@ -77,7 +80,7 @@ async function sendReport(report, fetchFn) {
     });
 }
 /**
- * Called when every service of a stack is healthy. After a yes it adds the project to this week's list, and the first
+ * Called when a stack is healthy: a service whose health check is optional does not hold it back. After a yes it adds the project to this week's list, and the first
  * healthy stack of a new week sends the count of the week before.
  */
 export async function recordHealthyStack(projectRoot, options = {}) {

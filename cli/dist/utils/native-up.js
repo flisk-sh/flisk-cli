@@ -14,6 +14,7 @@ import { formatCount } from "./formatting.js";
 import { ensureGeneratedSecrets } from "./generated-secrets.js";
 import { applyChosenNativePorts, perCheckoutName, remapNativeServicePorts, } from "./host-port-plan.js";
 import { isDockerRunning } from "./native-container.js";
+import { isNativeDemoFolder } from "./native-demo.js";
 import { dependencyWaves, findMissingPrograms, formatPrefix, isPortListening, isProcessAlive, NATIVE_DIR, NativeSupervisor, nativeRunStatePath, nativeServiceStates, planNativeRun, readNativeLogLines, readNativeRunState, stopNativeRun, } from "./native-runtime.js";
 import { installGuidance } from "./package-script-programs.js";
 import { findPortOccupant } from "./port-occupant.js";
@@ -786,7 +787,9 @@ export async function nativeUpStart(run) {
         if (ciWarning)
             console.log(chalk.yellow(ciWarning));
     }
-    await recordHealthyStack(projectRoot);
+    // `flisk demo` without Docker comes through here too, and it is not somebody's project.
+    if (!isNativeDemoFolder(projectRoot))
+        await recordHealthyStack(projectRoot);
     // The services keep the process alive; `flisk up` ends when it is stopped.
     await new Promise(() => { });
 }

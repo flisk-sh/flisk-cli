@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 /** `flisk telemetry [on|off]`: shows or changes the answer to the telemetry question. */
 import { Argument, Command } from "commander";
-import { createMachineEnvelope } from "../utils/machine-output.js";
+import { FliskError, getErrorMessage } from "../utils/errors.js";
+import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import {
   readTelemetryState,
   setTelemetryAnswer,
@@ -22,8 +23,19 @@ export const telemetryCommand = new Command("telemetry")
       "\n\nExamples:\n  flisk telemetry\n  flisk telemetry off",
   )
   .action((state: "on" | "off" | undefined, options: { json?: boolean }) => {
-    if (state) setTelemetryAnswer(state === "on" ? "yes" : "no");
     const file = telemetryFile();
+    if (state) {
+      try {
+        setTelemetryAnswer(state === "on" ? "yes" : "no", file);
+      } catch (cause) {
+        const error = new FliskError(
+          `Cannot save the answer in ${file}: ${getErrorMessage(cause)}`,
+          ["Set FLISK_TELEMETRY=0 to keep telemetry off without the file."],
+        );
+        if (options.json) writeMachineError(error);
+        throw error;
+      }
+    }
     const { answer, week = null, projects = [] } = readTelemetryState(file);
     const blockedBy = telemetryBlockedBy();
     const isOn = answer === "yes" && blockedBy === null;

@@ -432,4 +432,20 @@ describe("startProject", () => {
       startProject([process.execPath, join(dir, "exit9.mjs")], dir, localApp, []),
     ).toThrowError(/flisk up" did not finish/);
   });
+
+  it("asks no telemetry question under --json, where a script reads the output", () => {
+    writeFileSync(
+      join(dir, "env.mjs"),
+      'process.exit(process.env.FLISK_TELEMETRY === "0" ? 0 : 9)\n',
+    );
+    const start = (json: boolean) =>
+      startProject([process.execPath, join(dir, "env.mjs")], dir, localApp, [], { json });
+    vi.stubEnv("FLISK_TELEMETRY", undefined);
+    try {
+      expect(() => start(true)).not.toThrow();
+      expect(() => start(false)).toThrowError(/did not finish/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

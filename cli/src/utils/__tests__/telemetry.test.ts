@@ -50,6 +50,10 @@ describe("telemetryBlockedBy", () => {
     [{ FLISK_OFFLINE: "1" }, "FLISK_OFFLINE"],
     [{ FLISK_TELEMETRY: "0" }, "FLISK_TELEMETRY"],
     [{ FLISK_TELEMETRY: "false" }, "FLISK_TELEMETRY"],
+    [{ FLISK_TELEMETRY: "off" }, "FLISK_TELEMETRY"],
+    [{ FLISK_TELEMETRY: "no" }, "FLISK_TELEMETRY"],
+    [{ FLISK_TELEMETRY: "" }, "FLISK_TELEMETRY"],
+    [{ FLISK_TELEMETRY: "on" }, null],
     [{ FLISK_TELEMETRY: "1", CI: "false", DO_NOT_TRACK: "0" }, null],
     [{}, null],
   ])("%j gives %s", (env, expected) => {
