@@ -2,6 +2,14 @@
 	"$comment": "Every CI job, its tier and whether branch protection requires it. Checked by scripts/check-ci-inventory.mjs. Tracker: #1279; this file: #1281.",
 	"jobs": [
 		{
+			"workflow": "adopter-trial.yml",
+			"job": "mike",
+			"tier": "e2e",
+			"required": false,
+			"reason": "Daily trial of one pinned outside project (import, up, smoke); not an adopter, blocks nothing",
+			"owner": "maintainers"
+		},
+		{
 			"workflow": "ai-conflict-buttons.yml",
 			"job": "comment",
 			"tier": "bot",

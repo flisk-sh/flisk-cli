@@ -14,6 +14,7 @@ keeps both lists honest: the active list must equal the files in
 
 The files currently live in `.github/workflows/` are:
 
+- `adopter-trial.yml` — Once a day, imports and starts one outside project on trial (not an adopter). Blocks nothing.
 - `cancel-ci-on-merge.yml` — Cancels the CI runs still going for a pull request once it is merged.
 - `ci.yml` — PR checks (quick checks, tests, PR summary review). It provides the
   required checks "PR summary review" and "Summary".

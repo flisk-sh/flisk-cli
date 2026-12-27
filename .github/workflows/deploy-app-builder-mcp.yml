@@ -23,7 +23,7 @@ permissions:
 jobs:
   deploy:
     name: 🚀 Deploy Build Me an App worker
-    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@f2d707a473084ae01a01ac0704029fa1d85dbf3a # v1.5.0 (+1320d44)
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@d091e2fdb5fcc7346cec2b4a6c051cee2949e468 # v1.5.0 (+d091e2f)
     with:
       url: https://build.flisk.si
       checks: |

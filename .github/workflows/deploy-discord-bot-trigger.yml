@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@f2d707a473084ae01a01ac0704029fa1d85dbf3a # v1.5.0 (+1320d44)
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@d091e2fdb5fcc7346cec2b4a6c051cee2949e468 # v1.5.0 (+d091e2f)
     with:
       url: https://badges.flisk.si
       # The token is in this environment, which only main can use: people outside the maintainers can write here.

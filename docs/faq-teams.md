@@ -79,4 +79,4 @@ The [adoption guide](adopt-flisk.md) is the one-page path: `flisk doctor`, `flis
 
 ## Support and response time
 
-Questions are public issues; we aim to reply within one working day. There is no paid support contract. Premium is a feature key, not an SLA. What the history actually shows, who maintains the project and what premium covers are in [SUPPORT.md](../.github/SUPPORT.md).
+Questions are public issues; we aim to reply within one working day. There is no support contract; the one paid service is [a setup call for $99](https://flisk.sh/setup/). Premium is a feature key, not an SLA. What the history actually shows, who maintains the project and what premium covers are in [SUPPORT.md](../.github/SUPPORT.md).
