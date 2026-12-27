@@ -1,6 +1,6 @@
 # ADR: Opt-in telemetry, one number a week
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-27
 
 ## Context
@@ -20,7 +20,7 @@ Flisk has said "no telemetry" in public. Whatever changes that must be asked for
 
 ## Where the count goes
 
-To `https://analytics.flisk.si/cli`, an address of Flisk Analytics. **It is not live yet**: it is a draft in [analytics#290](https://github.com/flisk-sh/analytics/pull/290). This change must not be released before that one is merged. The address:
+To `https://analytics.flisk.si/cli`, an address of Flisk Analytics. It has been live since December 27, 2026 ([analytics#290](https://github.com/flisk-sh/analytics/pull/290)). The address:
 
 - writes the week and the count as one Analytics Engine record, and nothing else. The address for page views (`/e`) is not used: it also stores the city, the network and a visitor code made from the IP address
 - uses no D1 table and no Durable Object, because their daily limits have run out before
