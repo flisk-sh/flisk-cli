@@ -20,13 +20,14 @@ Flisk has said "no telemetry" in public. Whatever changes that must be asked for
 
 ## Where the count goes
 
-To `https://analytics.flisk.si/cli`, an address of Flisk Analytics. **It does not exist yet**, and it is separate work in `flisk-sh/analytics`. This change must not be released before it does. It has to:
+To `https://analytics.flisk.si/cli`, an address of Flisk Analytics. **It is not live yet**: it is a draft in [analytics#290](https://github.com/flisk-sh/analytics/pull/290). This change must not be released before that one is merged. The address:
 
-- write the week and the count as one Analytics Engine record, and nothing else. The address for page views (`/e`) cannot be used: it also stores the city, the network and a visitor code made from the IP address
-- use no D1 table and no Durable Object, because their daily limits have run out before
-- refuse anything that is not a recent week and a small whole number
-- be left out of GEL's bot check, which would otherwise answer the CLI with a challenge
-- be described in the privacy page of Flisk Analytics
+- writes the week and the count as one Analytics Engine record, and nothing else. The address for page views (`/e`) is not used: it also stores the city, the network and a visitor code made from the IP address
+- uses no D1 table and no Durable Object, because their daily limits have run out before
+- refuses anything that is not a recent week and a small whole number
+- is described in the privacy page of Flisk Analytics
+
+GEL's bot check cannot stop it: that check never covers analytics.flisk.si, and it meets only `GET` requests.
 
 Cloudflare sees the IP address of every request while it handles it. That cannot be avoided, so the documentation says so.
 
