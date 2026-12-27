@@ -58,6 +58,20 @@ export function explainConfigFile(projectRoot: string, file: string): ConfigFile
     throw new FliskError(`${file} is outside the project`, ["Pass a file inside the project root"]);
   }
   if (!existsSync(absolute)) {
+    // A missing file that Flisk itself generates is still explainable: report its
+    // ownership and how to get it back instead of a dead-end "File not found".
+    if (isFliskGeneratedPath(rel)) {
+      const isEditedNow = isHandEditedNow(projectRoot, rel);
+      return {
+        file: rel,
+        ownership: "generated",
+        reason: "This Flisk-generated file is missing on disk.",
+        source: null,
+        driftOnUp: "none",
+        isEditedNow,
+        next: ["Run `flisk config regenerate` to recreate this file."],
+      };
+    }
     const resource =
       rel === file
         ? discoverResourcesFromRoot(projectRoot).find((item) => item.name === file)
