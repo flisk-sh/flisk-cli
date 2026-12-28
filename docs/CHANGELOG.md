@@ -4,6 +4,14 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.102 (2026-12-28)
+
+- A bring-your-own resource takes Compose's `working_dir`, `hostname`, `tty` and `platform` as `container.workingDir`,
+  `container.hostname`, `container.tty` and `container.platform`, in `flisk up` (with Tilt and without).
+- `flisk export` now runs flisk-export 0.14.0: `flisk export compose` writes `working_dir`, `hostname`, `tty` and `platform`. For a service that sets one of them, `flisk export compose --check` can report a committed file as out of date: run `flisk export compose --force` and commit the result.
+- `flisk import` uses flisk-import 0.21.0: it keeps more of a Compose project (variables, `extends`, profiles, limits, web addresses, `working_dir`, `hostname`, `tty`, `platform`, more volume forms) and no longer writes files that Flisk refuses.
+- `flisk import` now lists a credential that Compose takes from your environment (such as `${SECRET_KEY_BASE}`) under `secrets.required`: set it in the project `.env` before `flisk up`. Where a service read it under another name, the container and `flisk export compose` also get it under its own name.
+
 ## 1.4.101 (2026-12-28)
 
 - `flisk config verify --json` no longer creates `.flisk/.project-id` (#1410).

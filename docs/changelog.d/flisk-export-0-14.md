@@ -1,1 +1,0 @@
-- `flisk export` now runs flisk-export 0.14.0: `flisk export compose` writes `working_dir`, `hostname`, `tty` and `platform`. For a service that sets one of them, `flisk export compose --check` can report a committed file as out of date: run `flisk export compose --force` and commit the result.
