@@ -156,7 +156,7 @@ describe("flisk export", () => {
   });
 
   it.each([["vercel"], ["netlify"]])(
-    "lists %s (flisk-export 0.13.0) and needs a project for it",
+    "lists %s (flisk-export 0.14.0) and needs a project for it",
     (target) => {
       expect(exportCommand.description()).toContain(`${target}.`);
       const usage = exportCommand.registeredArguments[0]?.description ?? "";

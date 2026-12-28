@@ -32,7 +32,7 @@ import { checkCircularDependencies } from "../utils/service-config-checks.js";
  * from npm at a pinned version so a push to its main branch cannot change what `flisk export` does. Move the pin
  * when a new version is published. `FLISK_EXPORT_PACKAGE` overrides the package spec.
  */
-export const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.13.0";
+export const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.14.0";
 
 type SpawnFn = (command: string, args: string[], options: SpawnOptions) => ReturnType<typeof spawn>;
 

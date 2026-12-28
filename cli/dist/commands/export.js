@@ -23,7 +23,7 @@ import { checkCircularDependencies } from "../utils/service-config-checks.js";
  * from npm at a pinned version so a push to its main branch cannot change what `flisk export` does. Move the pin
  * when a new version is published. `FLISK_EXPORT_PACKAGE` overrides the package spec.
  */
-export const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.13.0";
+export const EXPORT_PACKAGE = "@flisk-sh/flisk-export@0.14.0";
 export function exportInvocation(args, env = process.env, platform = process.platform, runtime = {}) {
     const pkg = safePackageSpec(env.FLISK_EXPORT_PACKAGE, EXPORT_PACKAGE);
     const invocation = packageRunnerInvocation([pkg, ...args], {

@@ -1,2 +1,2 @@
-- `flisk import` uses flisk-import 0.20.0: it keeps more of a Compose project (variables, `extends`, profiles, limits, web addresses, more volume forms) and no longer writes files that Flisk refuses.
+- `flisk import` uses flisk-import 0.21.0: it keeps more of a Compose project (variables, `extends`, profiles, limits, web addresses, `working_dir`, `hostname`, `tty`, `platform`, more volume forms) and no longer writes files that Flisk refuses.
 - `flisk import` now lists a credential that Compose takes from your environment (such as `${SECRET_KEY_BASE}`) under `secrets.required`: set it in the project `.env` before `flisk up`. Where a service read it under another name, the container and `flisk export compose` also get it under its own name.
