@@ -75,7 +75,9 @@ describe("completion table core", () => {
       const rows = [table.stackEntries, table.resourceEntries, table.commandNameEntries].filter(
         (row) => row.includes(entry),
       );
-      expect(rows.length > 0 || entry.positional === "hosts", entry.path).toBe(true);
+      expect(rows.length > 0 || table.positionalValueEntries.includes(entry), entry.path).toBe(
+        true,
+      );
     }
   });
 

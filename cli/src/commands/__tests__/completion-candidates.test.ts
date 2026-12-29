@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { BACKEND_FRAMEWORKS } from "../../backend-frameworks/registry.js";
 import { BACKEND_LANGUAGES } from "../../backend-languages/registry.js";
@@ -7,7 +8,9 @@ import { FRONTEND_FRAMEWORKS } from "../../frontend-frameworks/registry.js";
 import { createProgram } from "../../program.js";
 import { RESOURCE_CREATE_TYPE_VALUES, RESOURCE_FILTER_TYPE_VALUES } from "../../types/index.js";
 import { CONNECT_HOSTS } from "../../utils/agent-connect.js";
+import { OPTIONAL_INFRA_SERVICES } from "../../utils/constants.js";
 import { PROJECT_TEMPLATES } from "../../utils/project-templates.js";
+import { addableToolIds } from "../../utils/tool-catalog.js";
 import { renderCompletionScript } from "../completion.js";
 import { buildCompletionCandidates } from "../completion-candidates.js";
 import { SUPPORTED_SHELLS } from "../completion-shells.js";
@@ -57,7 +60,12 @@ function bashShape(source: string): ShellShape {
   const subcommands: Record<string, string[]> = {};
   for (const match of source.matchAll(/^\s*([\w-]+)\) words="([^"]*)" ;;$/gm)) {
     // The project values and the fixed values of a positional argument are not command names.
-    if (match[2].includes("${") || match[2].includes("$(") || match[1] === "connect") continue;
+    if (
+      match[2].includes("${") ||
+      match[2].includes("$(") ||
+      candidates.commands.some((entry) => entry.name === match[1] && entry.positionalValues)
+    )
+      continue;
     subcommands[match[1]] = match[2].split(/\s+/).filter(Boolean);
   }
   const defaultValues: Record<string, string[]> = {};
@@ -447,6 +455,72 @@ describe("shell completion candidates", () => {
     expect(connectHostsOf(shell)).toEqual([...CONNECT_HOSTS]);
     expect(connectHostsOf(shell)).toContain("gemini");
   });
+
+  it("uses the command's own definitions for fixed positional values", () => {
+    const telemetry = candidates.commands.find((entry) => entry.name === "telemetry");
+    const config = candidates.commands.find((entry) => entry.name === "config");
+    const tool = candidates.commands.find((entry) => entry.name === "tool");
+    expect(telemetry?.positionalValues).toEqual(["on", "off"]);
+    for (const name of ["enable-infra", "disable-infra"]) {
+      expect(config?.subcommands.find((entry) => entry.name === name)?.positionalValues).toEqual([
+        ...OPTIONAL_INFRA_SERVICES,
+      ]);
+    }
+    expect(tool?.subcommands.find((entry) => entry.name === "add")?.positionalValues).toEqual(
+      addableToolIds(),
+    );
+    for (const name of ["run", "wait", "open"]) {
+      expect(candidates.commands.find((entry) => entry.name === name)?.positional).toBe(
+        "resources",
+      );
+    }
+  });
+
+  describe.skipIf(spawnSync("bash", ["--version"], { stdio: "ignore" }).status !== 0)(
+    "Bash positional candidates",
+    () => {
+      function complete(words: string[]): string[] {
+        const script = `${renderCompletionScript("bash", candidates)}
+_flisk_resources() { printf '%s\\n' api web; }
+COMP_WORDS=(${words.map((word) => JSON.stringify(word)).join(" ")})
+COMP_CWORD=${words.length - 1}
+_flisk_completions
+printf '%s\\n' "\${COMPREPLY[@]}"`;
+        const result = spawnSync("bash", ["-s"], { input: script, encoding: "utf-8" });
+        if (result.status !== 0 || result.error) throw result.error ?? new Error(result.stderr);
+        return result.stdout.trim().split(/\s+/).filter(Boolean);
+      }
+
+      it.each([
+        [
+          ["flisk", "telemetry", ""],
+          ["on", "off"],
+        ],
+        [["flisk", "config", "enable-infra", ""], [...OPTIONAL_INFRA_SERVICES]],
+        [["flisk", "config", "disable-infra", ""], [...OPTIONAL_INFRA_SERVICES]],
+        [["flisk", "tool", "add", ""], addableToolIds()],
+        [
+          ["flisk", "run", ""],
+          ["api", "web"],
+        ],
+        [
+          ["flisk", "wait", ""],
+          ["api", "web"],
+        ],
+        [
+          ["flisk", "open", ""],
+          ["api", "web"],
+        ],
+      ])("offers values for %j", (command, expected) => {
+        expect(complete(command).sort()).toEqual([...expected].sort());
+      });
+
+      it("does not leak Flisk's candidates into the command after run --", () => {
+        expect(complete(["flisk", "run", "api", "--", ""])).toEqual([]);
+        expect(complete(["flisk", "run", "api", "--", "app", "--only", ""])).toEqual([]);
+      });
+    },
+  );
 
   it("offers the frameworks of the type of the command line", () => {
     for (const shell of SHELLS) {
