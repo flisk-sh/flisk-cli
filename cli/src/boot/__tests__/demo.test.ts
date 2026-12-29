@@ -221,6 +221,30 @@ describe("runDemoBootstrap", () => {
   const input = (overrides: Partial<DemoBootstrapInput> = {}): DemoBootstrapInput =>
     baseInput({ home: () => home, cwd: () => workdir, ...overrides });
 
+  it.each([
+    { args: ["demo", "--rset"] },
+    { args: ["demo", "extra"] },
+    { args: ["saas", "--bogus"] },
+    { args: ["saas", "extra"] },
+    { args: ["saas", "--", "extra"] },
+  ])("rejects $args before any setup", async ({ args }) => {
+    const argv = ["node", "flisk", ...args];
+    vi.mocked(writeFileSync).mockClear();
+    vi.mocked(mkdirSync).mockClear();
+    expect(await runDemoBootstrap(input({ argv, rootOptions: parseDemoRootOptions(argv) }))).toBe(
+      2,
+    );
+    expect(mocks.staleVersionNotice).not.toHaveBeenCalled();
+    expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+    expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+    expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+    expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
+    expect(mocks.runStackQuiet).not.toHaveBeenCalled();
+    expect(mocks.stopDemoStack).not.toHaveBeenCalled();
+    expect(mkdirSync).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+  });
+
   it("continues boot when the root options carry no template", async () => {
     expect(await runDemoBootstrap(input())).toBeUndefined();
     expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
@@ -594,11 +618,11 @@ describe("runDemoBootstrap --reset", () => {
   });
 
   it.each([
-    { args: ["--reset", "--bogus"], error: "unknown option '--bogus'" },
-    { args: ["--reset", "junk"], error: "too many arguments" },
-    { args: ["--reset", "--", "junk"], error: "too many arguments" },
-    { args: ["--reset", "--project"], error: "--project needs a directory" },
-  ])("rejects $args before deleting the demo", async ({ args, error }) => {
+    { args: ["--reset", "--bogus"], error: "Unknown option '--bogus'", code: 2 },
+    { args: ["--reset", "junk"], error: "Too many arguments", code: 2 },
+    { args: ["--reset", "--", "junk"], error: "Too many arguments", code: 2 },
+    { args: ["--reset", "--project"], error: "--project needs a directory", code: 1 },
+  ])("rejects $args before deleting the demo", async ({ args, error, code }) => {
     vi.spyOn(process, "stdin", "get").mockReturnValue(
       Object.create(process.stdin, { isTTY: { value: false } }),
     );
@@ -607,7 +631,7 @@ describe("runDemoBootstrap --reset", () => {
 
     expect(
       await runDemoBootstrap(resetInput({ argv, rootOptions: parseDemoRootOptions(argv) })),
-    ).toBe(1);
+    ).toBe(code);
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining(error));
     expect(existsSync(native)).toBe(true);
   });

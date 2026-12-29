@@ -68,15 +68,17 @@ describe("cli.ts boot", () => {
     const errors = captureConsole("error");
     throwOnExit();
 
-    expect(await importCli("demo", "--dry-run")).toBe(1);
-    expect(errors.join("\n")).toContain("error: unknown option '--dry-run'");
+    expect(await importCli("demo", "--dry-run")).toBe(2);
+    expect(errors.join("\n")).toContain("❌ Unknown option '--dry-run'");
+    expect(errors.join("\n")).toContain("flisk demo --help");
   });
 
   it("rejects an extra demo argument before setup", async () => {
     const errors = captureConsole("error");
     throwOnExit();
-    expect(await importCli("demo", "extra-arg")).toBe(1);
-    expect(errors.join("\n")).toContain("too many arguments for demo");
+    expect(await importCli("demo", "extra-arg")).toBe(2);
+    expect(errors.join("\n")).toContain("Too many arguments for demo");
+    expect(errors.join("\n")).toContain("flisk demo --help");
   });
 
   it("answers `demo --help` without starting setup", async () => {
