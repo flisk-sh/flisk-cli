@@ -354,6 +354,34 @@ describe("installServices", () => {
     }
   });
 
+  it.each([
+    { label: "project root", relativeDir: "", absolute: true },
+    { label: "absolute service directory", relativeDir: "services/main/my api", absolute: true },
+    { label: "relative service directory", relativeDir: "services/main/api", absolute: false },
+  ])(
+    "prints the correct Docker retry path for $label (#1430)",
+    async ({ relativeDir, absolute }) => {
+      const dockerApp: CreateAnswers = { ...localApp, runtime: "docker" };
+      const installDir = join(dir, relativeDir);
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+      try {
+        oneCommand.installServiceDependencies.mockResolvedValueOnce([
+          { ok: false, dir: absolute ? installDir : relativeDir, output: "install failed" },
+        ]);
+        await expect(installServices(dir, dockerApp, [])).rejects.toMatchObject({
+          message: "1 of 1 services could not install.",
+          suggestions: expect.arrayContaining([
+            `Fix that cause, then run "bun install" in ${installDir} and flisk up main in ${dir}.`,
+          ]),
+        });
+      } finally {
+        write.mockRestore();
+        log.mockRestore();
+      }
+    },
+  );
+
   it("the Docker route installs through the shared installer and reports the failures", async () => {
     const dockerApp: CreateAnswers = { ...localApp, runtime: "docker" };
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
