@@ -97,6 +97,13 @@ ${positionalValueLines.join("\n")}
   }
   $commandPath = $path -join ' '
 
+  # After run's delimiter, arguments belong to the child command, not Flisk.
+  $completed = $typed
+  if ($wordToComplete -ne '' -and $typed.Count -gt 0) {
+    $completed = @($typed | Select-Object -First ($typed.Count - 1))
+  }
+  if ($commandPath -eq 'run' -and $completed -contains '--') { return }
+
 ${POWERSHELL_TYPE}
 
   # The value of the flag before the cursor.

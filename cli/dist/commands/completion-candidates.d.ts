@@ -17,8 +17,8 @@ export type CompletionPositional =
  | "stacks-and-resources"
 /** The names of the other commands (`flisk help <command>`). */
  | "commands"
-/** The agent hosts `flisk connect` accepts. */
- | "hosts";
+/** The fixed values a command accepts (for example, agent hosts or telemetry state). */
+ | "fixed-values";
 /** A flag a command accepts. */
 export interface CompletionOption {
     /** The long flag, for example `--json`. */

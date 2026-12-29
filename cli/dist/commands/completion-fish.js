@@ -32,6 +32,10 @@ function fishTypeValues(arms) {
 }
 /** The fish condition that holds while the user is in a command. */
 function fishCondition(entry) {
+    if (entry.path === "run") {
+        // Arguments after the separator are passed through to the child command.
+        return "__fish_seen_subcommand_from run; and not contains -- -- (commandline -opc)";
+    }
     return entry.parent === ""
         ? `__fish_seen_subcommand_from ${entry.name}`
         : `__fish_seen_subcommand_from ${entry.parent}; and __fish_seen_subcommand_from ${entry.name}`;
