@@ -38,6 +38,7 @@ const PAGE = `<!doctype html>
 body{font:400 16px/1.25 "Flisk Sans",ui-sans-serif,system-ui,sans-serif;letter-spacing:normal;color:#1c1c1c;background:#fcfbf8;color-scheme:light}
 a{color:inherit;text-decoration:none}
 header{position:absolute;z-index:2;top:12px;left:53px;right:53px;height:32px;display:flex;align-items:center;justify-content:space-between}
+flisk-bar~header{top:77px}
 .logo{display:flex;align-items:center;gap:5px;font-weight:600;font-size:22px;letter-spacing:-.016em}
 nav{position:absolute;left:50%;transform:translateX(-50%);display:flex;font-size:14px;color:#2f2e2c;white-space:nowrap}
 nav a{padding:0 12px;line-height:32px}
