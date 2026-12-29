@@ -5,6 +5,7 @@ import chalk from "chalk";
 import type { Command } from "commander";
 import { showDemoHelp, showHelp } from "../commands/help.js";
 import type { DemoRootOptions } from "../utils/demo-args.js";
+import { showError } from "../utils/flisk-error.js";
 import { resolveHelpTarget } from "../utils/help-command.js";
 import { createMachineEnvelope } from "../utils/machine-output.js";
 import { getBuildCommit, getPackageVersion } from "../utils/paths.js";
@@ -21,8 +22,9 @@ import { getBuildCommit, getPackageVersion } from "../utils/paths.js";
  * @returns The exit code when a gate ended the run, or `undefined` to continue booting.
  */
 export function checkRootOptionGates(rootOptions: DemoRootOptions): number | undefined {
-  const { template, reset, help, unknownOption, unexpectedOperand, projectError } = rootOptions;
-  if (!template && !reset) return undefined;
+  const { template, reset, help, unknownOption, unexpectedOperand, projectError, templateError } =
+    rootOptions;
+  if (!template && !reset && !templateError) return undefined;
   if (help) {
     if (reset || template === "demo") showDemoHelp();
     else showHelp();
@@ -39,6 +41,10 @@ export function checkRootOptionGates(rootOptions: DemoRootOptions): number | und
       ),
     );
     return 1;
+  }
+  if (templateError) {
+    showError(templateError);
+    return 2;
   }
   if (projectError) {
     console.error(chalk.red(`❌ ${projectError}`));
