@@ -1,0 +1,1 @@
+- `flisk create --runtime docker --start` now suggests the actual directory to retry a failed dependency install, instead of doubling the path (#1430).
