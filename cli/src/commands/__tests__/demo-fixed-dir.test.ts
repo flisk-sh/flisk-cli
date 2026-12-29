@@ -300,9 +300,9 @@ describe("flisk demo fixed directory", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     stackMocks.runStackQuiet.mockClear();
 
-    expect(await importCli("demo", "--dry-run")).toBe(1);
+    expect(await importCli("demo", "--dry-run")).toBe(2);
 
-    expect(errors).toHaveBeenCalledWith(expect.stringContaining("unknown option '--dry-run'"));
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining("Unknown option '--dry-run'"));
     expect(existsSync(demoDir)).toBe(false);
     expect(stackMocks.runStackQuiet).not.toHaveBeenCalled();
     expect(stackMocks.stopDemoStack).not.toHaveBeenCalled();
