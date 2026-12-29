@@ -216,7 +216,7 @@ export function showDemoHelp(): void {
   );
   console.log(chalk.gray("  The CLI is installed globally if it is not on your PATH yet.\n"));
   console.log(chalk.gray("  Modes: a Docker/Tilt stack by default; without Docker (or with"));
-  console.log(chalk.gray("  --no-docker) the small two-service demo runs as local processes.\n"));
+  console.log(chalk.gray("  --no-docker) the small three-service demo runs as local processes.\n"));
   console.log(
     chalk.gray("  Writes ~/.flisk/flisk-demo by default, or the --dir <path> folder instead.\n"),
   );
