@@ -164,8 +164,6 @@ function readValue(binding, raw) {
     const { row, as } = binding;
     const arg = binding.arg;
     let value = raw;
-    if (as === "number" && typeof value !== "number")
-        value = undefined;
     if (value === undefined)
         value = row.default;
     if (value === undefined) {
@@ -175,8 +173,23 @@ function readValue(binding, raw) {
     }
     switch (as) {
         case "raw":
-        case "number":
             break;
+        case "number": {
+            if (typeof value !== "number" ||
+                !Number.isFinite(value) ||
+                (row.min !== undefined && value < row.min) ||
+                (row.max !== undefined && value > row.max)) {
+                const bounds = row.min !== undefined && row.max !== undefined
+                    ? ` from ${row.min} to ${row.max}`
+                    : row.min !== undefined
+                        ? ` of at least ${row.min}`
+                        : row.max !== undefined
+                            ? ` of at most ${row.max}`
+                            : "";
+                throw new JsonCommandError("USAGE", row.invalid ?? `${arg} must be a number${bounds}`, [...(row.suggestions ?? [])], 2);
+            }
+            break;
+        }
         case "name":
             value = optionalName(value, arg);
             break;

@@ -29,7 +29,7 @@ export declare function parseOptionFlags(flags: string): SpecOptionFlags;
  *   path      a non-empty path that does not start with "-"
  *   port      an integer from 1 to 65535
  *   int       an integer within `min`/`max` when set
- *   number    a number; a non-number falls back to `default`
+ *   number    a finite number within `min`/`max` when set; refused when it is not a number
  *   duration  a duration string such as 30s, 5m or 1h
  *   cursor    a non-negative integer cursor, as a string or number
  *   choice    one of `choices` (or the spec element's own argChoices)
@@ -66,7 +66,7 @@ export interface ArgFields {
     when?: boolean;
     /** The value used when the argument is omitted (boolean flags: also the flag's fallback). */
     default?: unknown;
-    /** "int" bounds; they also land in the schema as minimum/maximum. */
+    /** "int" and "number" bounds; they also land in the schema as minimum/maximum. */
     min?: number;
     max?: number;
     /** Minimum list length for "names" and "strings". */

@@ -25,8 +25,13 @@ export declare const agentSessionsArgs: import("../../spec-args.js").ArgSpec;
 export declare function buildAgentSessionsArgs(args: Record<string, unknown>): string[];
 /** The `resource_restart` tool's arguments, bound to the `flisk restart` spec. */
 export declare const resourceRestartArgs: import("../../spec-args.js").ArgSpec;
-/** `flisk restart <resource> --json`; the waitSeconds bound is clamped where the handler runs it. */
+/** `flisk restart <resource> --json`; waitSeconds is checked by the argument table and the handler. */
 export declare function buildResourceRestartArgs(args: Record<string, unknown>): string[];
+/**
+ * The seconds `resource_restart` waits: the default (60) when omitted, and refused unless it is a
+ * number from 0 to 300, so a string or a negative never restarts the service.
+ */
+export declare function restartWaitSeconds(value: unknown): number;
 /** The `resource_restart` row's handler: a `flisk restart` whose CLI timeout follows the resource's stop grace period. */
 export declare const resourceRestartRun: ({ run }: {
     run: RunFlisk;
