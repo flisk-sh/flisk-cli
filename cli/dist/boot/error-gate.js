@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
 import { showDemoHelp, showHelp } from "../commands/help.js";
+import { showError } from "../utils/flisk-error.js";
 import { resolveHelpTarget } from "../utils/help-command.js";
 import { createMachineEnvelope } from "../utils/machine-output.js";
 import { getBuildCommit, getPackageVersion } from "../utils/paths.js";
@@ -17,8 +18,8 @@ import { getBuildCommit, getPackageVersion } from "../utils/paths.js";
  * @returns The exit code when a gate ended the run, or `undefined` to continue booting.
  */
 export function checkRootOptionGates(rootOptions) {
-    const { template, reset, help, unknownOption, unexpectedOperand, projectError } = rootOptions;
-    if (!template && !reset)
+    const { template, reset, help, unknownOption, unexpectedOperand, projectError, templateError } = rootOptions;
+    if (!template && !reset && !templateError)
         return undefined;
     if (help) {
         if (reset || template === "demo")
@@ -34,6 +35,10 @@ export function checkRootOptionGates(rootOptions) {
     if (unexpectedOperand !== undefined) {
         console.error(chalk.red(`error: too many arguments for ${reset ? "--reset" : "demo"} (unexpected '${unexpectedOperand}')`));
         return 1;
+    }
+    if (templateError) {
+        showError(templateError);
+        return 2;
     }
     if (projectError) {
         console.error(chalk.red(`❌ ${projectError}`));
