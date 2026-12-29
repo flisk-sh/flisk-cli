@@ -6,7 +6,7 @@
       "id": "vue",
       "folder": "create-vue",
       "repository": "flisk-sh/flisk-template-vue",
-      "tag": "v1.1.1",
+      "tag": "v1.1.2",
       "port": 3000,
       "healthCheckPath": "/",
       "upstream": "npm create vue@latest",
