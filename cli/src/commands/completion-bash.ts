@@ -148,8 +148,11 @@ _flisk_completions() {
     COMPREPLY=()
     cur="\${COMP_WORDS[COMP_CWORD]}"
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
-    cmd="\${COMP_WORDS[1]}"
-    sub="\${COMP_WORDS[2]}"
+    # The word at the cursor is a prefix, not yet part of the command path.
+    cmd=""
+    sub=""
+    if (( COMP_CWORD > 1 )); then cmd="\${COMP_WORDS[1]}"; fi
+    if (( COMP_CWORD > 2 )); then sub="\${COMP_WORDS[2]}"; fi
 
     # The path of the command the cursor is in, for example "config verify".
     path="\${cmd}"
