@@ -1,0 +1,1 @@
+- Bash completion now suggests command names, subcommands and project values while you type a partial word (#1495).
