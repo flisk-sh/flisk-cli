@@ -227,6 +227,26 @@ describe("runDemoBootstrap", () => {
     expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["demo", "--template", "nonexistent"],
+    ["demo", "--template=saas"],
+    ["demo", "--template"],
+    ["--template"],
+  ])("rejects invalid template selection before native or full setup: %j", async (...args) => {
+    const argv = ["node", "flisk", ...args];
+    vi.mocked(writeFileSync).mockClear();
+    expect(await runDemoBootstrap(input({ argv, rootOptions: parseDemoRootOptions(argv) }))).toBe(
+      2,
+    );
+    expect(mocks.staleVersionNotice).not.toHaveBeenCalled();
+    expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+    expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+    expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+    expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
+    expect(mocks.runStackQuiet).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+  });
+
   it.each(
     [
       { template: "demo", reason: null, absolute: false },

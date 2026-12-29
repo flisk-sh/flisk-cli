@@ -4,7 +4,7 @@
 import type { Command } from "commander";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { showDemoHelp, showHelp } from "../../commands/help.js";
-import type { DemoRootOptions } from "../../utils/demo-args.js";
+import { type DemoRootOptions, parseDemoRootOptions } from "../../utils/demo-args.js";
 import {
   checkColimaGate,
   checkHelpGates,
@@ -77,6 +77,29 @@ describe("checkRootOptionGates", () => {
       checkRootOptionGates(rootOptions({ template: "demo", projectError: "needs a directory" })),
     ).toBe(1);
     expect(errors.join("\n")).toContain("needs a directory");
+  });
+
+  it.each([
+    ["demo", "--template", "saas"],
+    ["demo", "--template=nonexistent"],
+    ["demo", "--template"],
+    ["--template"],
+  ])("rejects invalid template options before setup: %j", (...args) => {
+    const errors: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    });
+    expect(checkRootOptionGates(parseDemoRootOptions(["node", "flisk", ...args]))).toBe(2);
+    expect(errors.join("\n")).toContain("--template");
+  });
+
+  it("prints help before rejecting a conflicting template", () => {
+    expect(
+      checkRootOptionGates(
+        parseDemoRootOptions(["node", "flisk", "demo", "--template=saas", "--help"]),
+      ),
+    ).toBe(0);
+    expect(showDemoHelp).toHaveBeenCalledTimes(1);
   });
 
   it("continues into the demo for a template with valid options", () => {
