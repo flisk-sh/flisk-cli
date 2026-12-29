@@ -14,6 +14,36 @@ describe("parseDemoRootOptions", () => {
     expect(parseDemoRootOptions(argv("demo", "--keep")).keep).toBe(true);
   });
 
+  it.each([
+    ["demo", "--template", "nonexistent"],
+    ["demo", "--template=saas"],
+    ["--template=demo", "--template=saas"],
+    ["saas", "--template=demo"],
+  ])("reports conflicting template selections in %j", (...args) => {
+    expect(parseDemoRootOptions(argv(...args)).templateError).toContain("conflicts");
+  });
+
+  it.each([
+    ["demo", "--template"],
+    ["demo", "--template="],
+    ["demo", "--template", "--yes"],
+    ["demo", "--template=--yes"],
+    ["--template"],
+  ])("reports a missing or invalid template value in %j", (...args) => {
+    expect(parseDemoRootOptions(argv(...args)).templateError).toContain(
+      "--template needs a template name",
+    );
+  });
+
+  it("allows the same template twice and retains unrelated flags", () => {
+    const options = parseDemoRootOptions(
+      argv("demo", "--template", "demo", "--yes", "--no-docker"),
+    );
+    expect(options.template).toBe("demo");
+    expect(options.templateError).toBeUndefined();
+    expect(options.yes).toBe(true);
+  });
+
   it("ignores --template after a subcommand or after --", () => {
     expect(parseDemoRootOptions(argv("run", "x", "--", "tool", "--template=demo")).template).toBe(
       undefined,
