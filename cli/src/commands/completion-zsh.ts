@@ -58,8 +58,8 @@ function zshPositionalSpecs(entry: CommandEntry): string[] {
       return ["'1:target:_flisk_stacks'"];
     case "commands":
       return ["'1:command:_flisk_commands'"];
-    case "hosts":
-      return [`'1:${entry.argument ?? "host"}:(${(entry.positionalValues ?? []).join(" ")})'`];
+    case "fixed-values":
+      return [`'1:${entry.argument ?? "value"}:(${(entry.positionalValues ?? []).join(" ")})'`];
     default:
       break;
   }
