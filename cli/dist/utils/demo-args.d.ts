@@ -11,6 +11,8 @@ export interface DemoRootOptions {
     reset?: boolean;
     help: boolean;
     yes: boolean;
+    /** Set when `--template` is missing its name or conflicts with an earlier template selection. */
+    templateError?: string;
     /** Set when `--dir` (or `--project`) is present but its value cannot be a directory. */
     projectError?: string;
     /** The first root option the one-command flow does not know, without any `=value`. */

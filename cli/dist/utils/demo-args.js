@@ -78,8 +78,15 @@ export function parseDemoRootOptions(argv) {
                     value = "";
             }
             if (name === "--template") {
-                if (!result.template && value)
+                if (!value?.trim() || value.startsWith("-")) {
+                    result.templateError ??= "--template needs a template name, for example --template=demo.";
+                }
+                else if (result.template && result.template !== value) {
+                    result.templateError ??= `--template "${value}" conflicts with "${result.template}". Choose one template.`;
+                }
+                else {
                     result.template = value;
+                }
             }
             else {
                 const flag = name === "--dir" ? "--dir" : "--project";
