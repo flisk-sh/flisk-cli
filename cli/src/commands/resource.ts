@@ -31,6 +31,7 @@ import {
 } from "../backend-languages/registry.js";
 import {
   DEFAULT_FRONTEND_FRAMEWORK,
+  FRAMEWORK_RESOURCE_TYPES,
   FRONTEND_FRAMEWORKS,
   listFrontendFrameworks,
   resolveFrontendFramework,
@@ -1317,7 +1318,7 @@ function printFrameworkInventory(
   const listing = frameworkListing(options);
   if (!isTypeExplicit && listing.type === DEFAULT_RESOURCE_TYPE) {
     console.error(
-      `Listing ${DEFAULT_RESOURCE_TYPE} frameworks (the default). Other types: --type frontend|database|queue|storage|mail|payment.`,
+      `Listing ${DEFAULT_RESOURCE_TYPE} frameworks (the default). Other types: --type ${FRAMEWORK_RESOURCE_TYPES.filter((type) => type !== DEFAULT_RESOURCE_TYPE).join("|")}.`,
     );
   }
   if (listing.type === "frontend") {
@@ -1402,7 +1403,7 @@ function frameworkListing(options: {
   }
   if (resourceType !== "frontend" && resourceType !== "backend") {
     throw new FliskError(`No frameworks are registered for --type ${requestedType}.`, [
-      `Use --type ${["frontend", "backend", "database", ...Object.keys(PRESET_RESOURCE_TYPES)].join(", ").replace(/, ([^,]+)$/, " or $1")} to list frameworks`,
+      `Use --type ${FRAMEWORK_RESOURCE_TYPES.join(", ").replace(/, ([^,]+)$/, " or $1")} to list frameworks`,
       `Omit --type to list the ${DEFAULT_RESOURCE_TYPE} frameworks`,
     ]);
   }
@@ -1607,7 +1608,7 @@ export const resourceCommand = addProjectOption(
   )
   .option(
     "--frameworks",
-    "List registered frameworks for the resource type and exit (--type frontend, --type backend, --type database, --type queue, --type storage, --type mail, --type payment)",
+    `List registered frameworks for the resource type and exit (${FRAMEWORK_RESOURCE_TYPES.map((type) => `--type ${type}`).join(", ")})`,
   )
   .option(
     "--language <id>",
