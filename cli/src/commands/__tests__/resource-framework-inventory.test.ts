@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { dirname, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { BACKEND_FRAMEWORKS } from "../../backend-frameworks/registry.js";
 import { FRONTEND_FRAMEWORKS, listFrontendFrameworks } from "../../frontend-frameworks/registry.js";
-import { runFlisk } from "../../test-support/index.js";
+import { createTempProject, projectJsonFixture, runFlisk } from "../../test-support/index.js";
+import { RESOURCE_CREATE_TYPE_VALUES } from "../../types/index.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -144,6 +146,30 @@ describe("flisk resource --frameworks", () => {
       );
     }
   });
+
+  it("suggests the same resource types that have a framework inventory and creates nothing (#1497)", () => {
+    const supportedTypes = RESOURCE_CREATE_TYPE_VALUES.filter(
+      (type) => flisk(["resource", "--type", type, "--frameworks"]).status === 0,
+    );
+    expect(supportedTypes).toContain("database");
+    expect(supportedTypes).toContain("payment");
+    const cwd = createTempProject({ projectJson: projectJsonFixture("framework-hint") });
+    const args = ["resource", "jobs", "--type", "worker", "--framework", "postgres", "--yes"];
+    const result = runFlisk(args, { cwd, env: { FLISK_EXTENSION_SOURCE: repoRoot } });
+    expect(result.status, result.stderr).toBe(1);
+    const output = `${result.stdout}${result.stderr}`;
+    const message = output
+      .split("\n")
+      .find((line) => line.includes("--framework can only be used"));
+    const suggestion = output.split("\n").find((line) => line.includes("drop --framework"));
+    for (const type of supportedTypes) {
+      expect(message, output).toContain(`--type ${type}`);
+      expect(suggestion, output).toContain(`--type ${type}`);
+    }
+    expect(message).not.toContain("--type worker");
+    expect(suggestion).not.toContain("--type worker");
+    expect(existsSync(join(cwd, "services"))).toBe(false);
+  }, 30_000);
 
   it("fails for an unknown type or language", () => {
     const unknownType = flisk(["resource", "--type", "not-a-type", "--frameworks"]);

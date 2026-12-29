@@ -443,7 +443,7 @@ describe.concurrent("flisk resource --framework on a backend", () => {
       projectRoot,
     );
     expect(worker.status).not.toBe(0);
-    expect(`${worker.stdout}${worker.stderr}`).toMatch(/only be used with --type frontend or/);
+    expect(`${worker.stdout}${worker.stderr}`).toMatch(/only be used with --type frontend,/);
     expect(existsSync(dir("job"))).toBe(false);
   }, 15000);
 });

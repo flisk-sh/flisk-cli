@@ -256,7 +256,7 @@ describe("interactive backend framework choice", () => {
       "shop",
     ]);
     expect(worker.status).toBe(1);
-    expect(worker.stderr).toContain("only be used with --type frontend or --type backend");
+    expect(worker.stderr).toContain("only be used with --type frontend, --type backend");
 
     const unknown = await runResource([
       "api",
