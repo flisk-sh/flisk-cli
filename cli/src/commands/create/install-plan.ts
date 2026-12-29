@@ -8,7 +8,7 @@
 
 import { type StdioOptions, spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, writeFileSync } from "node:fs";
-import { dirname, join, win32 } from "node:path";
+import { dirname, join, resolve, win32 } from "node:path";
 import chalk from "chalk";
 import { DEFAULT_BACKEND_LANGUAGE, getBackendLanguage } from "../../backend-languages/registry.js";
 import type { JsonCommandResult } from "../../types/index.js";
@@ -536,7 +536,7 @@ export async function installServices(
     if (tail) console.log(tail);
     throw new FliskError(`${failed.length} of ${installs.length} services could not install.`, [
       "The project is created, but the install failed for the reason shown above.",
-      `Fix that cause, then run "${defaultInstall}" in ${join(projectDir, failed[0]?.dir ?? "")} and flisk up ${CREATE_STACK} in ${projectDir}.`,
+      `Fix that cause, then run "${defaultInstall}" in ${resolve(projectDir, failed[0]?.dir ?? "")} and flisk up ${CREATE_STACK} in ${projectDir}.`,
     ]);
   }
   console.log(chalk.green("done"));
