@@ -374,6 +374,30 @@ describe("extraPortsOf with publish", () => {
       ],
     });
     expect(extraPortsOf(required, lookupOf({}))).toEqual([]);
+    expect(extraPortsOf(required, lookupOf({ WEB_PORT: "" }))).toEqual([]);
+    const prefixedRequired = resource("web", "bring-your-own", 80, {
+      extraPorts: [{ port: 80, publish: "${A:?msg}80" }],
+    });
+    expect(extraPortsOf(prefixedRequired, lookupOf({}))).toEqual([]);
+    expect(extraPortsOf(prefixedRequired, lookupOf({ A: "" }))).toEqual([]);
+    const prefixedUnsetOnly = resource("web", "bring-your-own", 80, {
+      extraPorts: [{ port: 80, publish: "${A?msg}80" }],
+    });
+    expect(extraPortsOf(prefixedUnsetOnly, lookupOf({}))).toEqual([]);
+    expect(extraPortsOf(prefixedUnsetOnly, lookupOf({ A: "" }))).toEqual([
+      {
+        containerPort: 80,
+        hostPort: 80,
+        protocol: "tcp",
+        bind: "0.0.0.0",
+        address: "0.0.0.0:80/tcp",
+        publish: {
+          template: "${A?msg}80",
+          source: "default",
+          variables: ["A"],
+        },
+      },
+    ]);
     expect(extraPortsOf(required, lookupOf({ WEB_PORT: "8080" }))).toEqual([
       {
         containerPort: 80,

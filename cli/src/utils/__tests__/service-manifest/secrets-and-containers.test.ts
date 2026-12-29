@@ -480,7 +480,13 @@ describe("extraPortsErrors publish", () => {
     expect(substitutePublish("${A-8080}", lookup({ A: "9090" }))).toBe("9090");
     expect(substitutePublish("${A-8080}", lookup({ A: "" }))).toBe("");
     expect(substitutePublish("${A:-8080}", lookup({ A: "" }))).toBe("8080");
-    expect(substitutePublish("${WEB_PORT:?missing WEB_PORT}", lookup({}))).toBe("");
+    expect(substitutePublish("${WEB_PORT:?missing WEB_PORT}", lookup({}))).toBe(
+      "${WEB_PORT:?missing WEB_PORT}",
+    );
+    expect(substitutePublish("${A:?msg}80", lookup({}))).toBe("${A:?msg}80");
+    expect(substitutePublish("${A:?msg}80", lookup({ A: "" }))).toBe("${A:?msg}80");
+    expect(substitutePublish("${A?msg}80", lookup({}))).toBe("${A?msg}80");
+    expect(substitutePublish("${A?msg}80", lookup({ A: "" }))).toBe("80");
     expect(substitutePublish("${WEB_PORT:?missing WEB_PORT}", lookup({ WEB_PORT: "8080" }))).toBe(
       "8080",
     );

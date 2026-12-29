@@ -84,7 +84,8 @@ export function publishVariables(publish: string): PublishVariable[] | string {
 
 /**
  * Substitutes each variable like Compose: `${VAR:-default}` with `lookup(name)` when it is non-empty, `${VAR-default}` when it
- * is set at all, and otherwise with the default.
+ * is set at all, and otherwise with the default. Unsatisfied required expressions (`:?` when unset or empty, `?` when unset)
+ * stay unresolved so callers do not treat surrounding digits as a valid host port.
  */
 export function substitutePublish(
   publish: string,
@@ -92,9 +93,11 @@ export function substitutePublish(
 ): string {
   return publish.replace(
     /\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?])([^}]*))?\}/g,
-    (_match, name: string, operator: string | undefined, fallback: string | undefined) => {
+    (match, name: string, operator: string | undefined, fallback: string | undefined) => {
       const value = lookup(name);
-      if (operator === undefined || operator === "?" || operator === ":?") return value ?? "";
+      if (operator === undefined) return value ?? "";
+      if (operator === "?") return value !== undefined ? value : match;
+      if (operator === ":?") return value ? value : match;
       if (operator === "-") return value !== undefined ? value : (fallback ?? "");
       return value ? value : (fallback ?? "");
     },
