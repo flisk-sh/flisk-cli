@@ -9,7 +9,7 @@ import { DEFAULT_AGENT_RUNTIME, resolveAgentDurability, resolveAgentRuntime, } f
 import { backendFrameworkAliasLanguage, DEFAULT_BACKEND_FRAMEWORK, defaultLanguageFramework, listBackendFrameworkAliases, listBackendFrameworks, resolveBackendFramework, } from "../backend-frameworks/registry.js";
 import { getBackendIndexTemplate, getDrizzleBackendIndexTemplate, } from "../backend-languages/bun.js";
 import { DEFAULT_BACKEND_LANGUAGE, findLanguageFramework, resolveBackendLanguage, } from "../backend-languages/registry.js";
-import { DEFAULT_FRONTEND_FRAMEWORK, FRONTEND_FRAMEWORKS, listFrontendFrameworks, resolveFrontendFramework, } from "../frontend-frameworks/registry.js";
+import { DEFAULT_FRONTEND_FRAMEWORK, FRAMEWORK_RESOURCE_TYPES, FRONTEND_FRAMEWORKS, listFrontendFrameworks, resolveFrontendFramework, } from "../frontend-frameworks/registry.js";
 import { hasDddLicense } from "../generator/extension-fetch.js";
 import { getBackendTestTemplate, getDockerfileTemplate, getTestTemplate, getWorkerIndexTemplate, } from "../generator/resource-templates.js";
 import { areMasterFilesStale, generateMasterConfigs } from "../generator/template-engine.js";
@@ -948,7 +948,7 @@ const DEFAULT_RESOURCE_TYPE = "backend";
 function printFrameworkInventory(options, isTypeExplicit) {
     const listing = frameworkListing(options);
     if (!isTypeExplicit && listing.type === DEFAULT_RESOURCE_TYPE) {
-        console.error(`Listing ${DEFAULT_RESOURCE_TYPE} frameworks (the default). Other types: --type frontend|database|queue|storage|mail|payment.`);
+        console.error(`Listing ${DEFAULT_RESOURCE_TYPE} frameworks (the default). Other types: --type ${FRAMEWORK_RESOURCE_TYPES.filter((type) => type !== DEFAULT_RESOURCE_TYPE).join("|")}.`);
     }
     if (listing.type === "frontend") {
         printFrontendFrameworks();
@@ -1015,7 +1015,7 @@ function frameworkListing(options) {
     }
     if (resourceType !== "frontend" && resourceType !== "backend") {
         throw new FliskError(`No frameworks are registered for --type ${requestedType}.`, [
-            `Use --type ${["frontend", "backend", "database", ...Object.keys(PRESET_RESOURCE_TYPES)].join(", ").replace(/, ([^,]+)$/, " or $1")} to list frameworks`,
+            `Use --type ${FRAMEWORK_RESOURCE_TYPES.join(", ").replace(/, ([^,]+)$/, " or $1")} to list frameworks`,
             `Omit --type to list the ${DEFAULT_RESOURCE_TYPE} frameworks`,
         ]);
     }
@@ -1154,7 +1154,7 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
     .argument("[name]", "Resource name (kebab-case)")
     .option("-t, --type <type>", `Resource type: ${formatCreatableResourceTypes()}`, DEFAULT_RESOURCE_TYPE)
     .option("--framework <id>", "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3, fastapi (the Python backend), quarkus or spring-boot (the Java backends) (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq; storage minio (default); mail mailpit (default); payment stripe-mock (default)")
-    .option("--frameworks", "List registered frameworks for the resource type and exit (--type frontend, --type backend, --type database, --type queue, --type storage, --type mail, --type payment)")
+    .option("--frameworks", `List registered frameworks for the resource type and exit (${FRAMEWORK_RESOURCE_TYPES.map((type) => `--type ${type}`).join(", ")})`)
     .option("--language <id>", "Backend language: bun (default), python, go, rust, node, rattle, java (java also for --type worker, mcp and agent)")
     .option("-s, --stack <stack>", `Stack to assign resource to (default: "${DEFAULT_STACK_NAME}" for a new project)`)
     .option("-p, --path <path>", "Custom path for resource directory")
