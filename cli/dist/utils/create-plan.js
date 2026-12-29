@@ -10,6 +10,7 @@
  *  - **docker**: containers behind one gateway, for databases, queues and the rest of Flisk's infrastructure.
  */
 import { execFileSync } from "node:child_process";
+import { nodeBackendProvider } from "../backend-languages/node.js";
 import { DEFAULT_BACKEND_LANGUAGE } from "../backend-languages/registry.js";
 import { DATABASE_FRAMEWORK, DATABASE_RESOURCE_TYPE } from "../types/index.js";
 import { DEFAULT_STACK_NAME } from "./constants.js";
@@ -193,10 +194,10 @@ export function missingPrograms(answers, onPath = () => true) {
 export function requiresNodeRuntime(answers, onPath = () => true) {
     if (answers.starter || answers.runtime === "docker")
         return false;
-    if (answers.backend?.language === "node")
+    if (answers.backend?.language === nodeBackendProvider.id)
         return true;
     const programs = localRequirements({ frontend: answers.frontend, language: answers.backend?.language }, onPath);
-    return programs.includes("node") || programs.includes("npm");
+    return programs.includes(nodeBackendProvider.id) || programs.includes("npm");
 }
 function readNodeVersionAt(nodePath) {
     try {
@@ -218,7 +219,7 @@ export function unsupportedNodeVersion(answers, options = {}) {
     const lookup = options.onPath ?? findOnPath;
     if (!requiresNodeRuntime(answers, (program) => lookup(program) !== null))
         return undefined;
-    const nodePath = lookup("node");
+    const nodePath = lookup(nodeBackendProvider.id);
     if (!nodePath)
         return undefined;
     const raw = (options.readNodeVersion ?? readNodeVersionAt)(nodePath);
