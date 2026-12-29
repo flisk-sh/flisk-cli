@@ -1,0 +1,1 @@
+- Shell completions now suggest telemetry states, optional infrastructure services, addable tools and project resources for run, wait and open (#1503).
