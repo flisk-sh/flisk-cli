@@ -37,6 +37,8 @@ export interface DemoRootOptions {
   reset?: boolean;
   help: boolean;
   yes: boolean;
+  /** Set when `--template` is missing its name or conflicts with an earlier template selection. */
+  templateError?: string;
   /** Set when `--dir` (or `--project`) is present but its value cannot be a directory. */
   projectError?: string;
   /** The first root option the one-command flow does not know, without any `=value`. */
@@ -95,7 +97,13 @@ export function parseDemoRootOptions(argv: string[]): DemoRootOptions {
         else if (value?.startsWith("-")) value = "";
       }
       if (name === "--template") {
-        if (!result.template && value) result.template = value;
+        if (!value?.trim() || value.startsWith("-")) {
+          result.templateError ??= "--template needs a template name, for example --template=demo.";
+        } else if (result.template && result.template !== value) {
+          result.templateError ??= `--template "${value}" conflicts with "${result.template}". Choose one template.`;
+        } else {
+          result.template = value;
+        }
       } else {
         const flag: "--dir" | "--project" = name === "--dir" ? "--dir" : "--project";
         if (flag === "--dir") sawDir = true;
