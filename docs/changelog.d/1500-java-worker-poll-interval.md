@@ -1,0 +1,1 @@
+- Newly generated Java workers use the default five-second poll interval when WORKER_POLL_INTERVAL is missing or invalid, instead of crashing or busy-looping (#1500).
