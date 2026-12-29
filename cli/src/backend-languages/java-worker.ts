@@ -83,7 +83,7 @@ public class Worker {
 
     record Job(String id, String type) {}
 
-    private static final long POLL_MILLIS = Long.parseLong(System.getenv().getOrDefault("WORKER_POLL_INTERVAL", "5000"));
+    private static final long POLL_MILLIS = pollInterval(System.getenv("WORKER_POLL_INTERVAL"));
 
     private static boolean demoJobSent;
 
@@ -102,6 +102,15 @@ public class Worker {
                     System.err.println("Job " + job.id() + " failed: " + error);
                 }
             }
+        }
+    }
+
+    static long pollInterval(String configured) {
+        try {
+            long value = Long.parseLong(configured);
+            return value > 0 ? value : 5000;
+        } catch (NumberFormatException e) {
+            return 5000;
         }
     }
 
@@ -132,6 +141,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 
 class WorkerTest {
+
+    @Test
+    void fallsBackToFiveSecondsWhenPollIntervalIsMissingOrInvalid() {
+        assertEquals(5000, Worker.pollInterval(null));
+        for (String invalid : new String[]{"", "5s", "0", "-1", "1.5", "9223372036854775808"}) {
+            assertEquals(5000, Worker.pollInterval(invalid));
+        }
+    }
+
+    @Test
+    void acceptsPositivePollIntervals() {
+        assertEquals(1, Worker.pollInterval("1"));
+        assertEquals(1000, Worker.pollInterval("1000"));
+    }
 
     @Test
     void handsOutTheDemoJobOnce() {
