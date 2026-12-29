@@ -40,7 +40,7 @@ describe("frontend framework providers", () => {
   it("rejects framework selection for resources that take no framework", () => {
     for (const resourceType of ["worker", "sdk"]) {
       expect(() => resolveFrontendFramework(resourceType, "react")).toThrow(
-        /only be used with --type frontend or --type backend/,
+        /only be used with --type frontend, --type backend/,
       );
     }
   });
