@@ -1,0 +1,1 @@
+- Demo and starter commands refuse conflicting or missing `--template` values before starting setup (#1422).
