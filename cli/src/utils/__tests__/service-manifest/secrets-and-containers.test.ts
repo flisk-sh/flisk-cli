@@ -428,6 +428,10 @@ describe("extraPortsErrors publish", () => {
     "${CODECOV_PORT-8080}",
     "${REDIS_PORT}",
     "127.0.0.1:${REDIS_PORT}",
+    "${WEB_PORT:?[Config Error] Missing required WEB_PORT in backend/.env}",
+    "${WEB_PORT?missing}",
+    "127.0.0.1:${WEB_PORT:?set web-port}",
+    "${WEB_PORT:?}",
     "${A:-80}${B}",
     "127.0.0.1:${CODECOV_PORT-8080}",
     "8080",
@@ -449,6 +453,12 @@ describe("extraPortsErrors publish", () => {
     ["${A:-300.0.0.1:80}", "must give a port or address:port"],
     ["${A:-1.2.3:80}", "must give a port or address:port"],
     ["${A:-1:2:3}", "must give a port or address:port"],
+    ['${A:?bad"quote}', "unsupported characters"],
+    ["${A:?a\nb}", "unsupported characters"],
+    ["${A:?a\\b}", "unsupported characters"],
+    ["${A:?$B}", "unsupported characters"],
+    ["${A:?a{b}", "unsupported characters"],
+    ["${A:?msg}:65536", "host port above 65535"],
     ["[::1]:80", "digits, '.', ':'"],
     ['0.0.0.0:80"\nprivileged: true', "digits, '.', ':'"],
     ["0.0.0.0:80\\", "digits, '.', ':'"],
@@ -470,6 +480,13 @@ describe("extraPortsErrors publish", () => {
     expect(substitutePublish("${A-8080}", lookup({ A: "9090" }))).toBe("9090");
     expect(substitutePublish("${A-8080}", lookup({ A: "" }))).toBe("");
     expect(substitutePublish("${A:-8080}", lookup({ A: "" }))).toBe("8080");
+    expect(substitutePublish("${WEB_PORT:?missing WEB_PORT}", lookup({}))).toBe("");
+    expect(substitutePublish("${WEB_PORT:?missing WEB_PORT}", lookup({ WEB_PORT: "8080" }))).toBe(
+      "8080",
+    );
+    expect(substitutePublish("${WEB_PORT?missing WEB_PORT}", lookup({ WEB_PORT: "8081" }))).toBe(
+      "8081",
+    );
     expect(substitutePublish("127.0.0.1:${A-80}:${B:-81}", lookup({}))).toBe("127.0.0.1:80:81");
   });
 
@@ -487,6 +504,18 @@ describe("extraPortsErrors publish", () => {
       ],
     };
     expect(extraPortsErrors(manifest, file)[0]).toContain("80/tcp is published twice");
+    expect(
+      extraPortsErrors(
+        {
+          appType: "bring-your-own",
+          extraPorts: [
+            { port: 80, publish: "${HOST:?missing host}:80" },
+            { port: 8080, hostPort: 80 },
+          ],
+        },
+        file,
+      )[0],
+    ).toContain("80/tcp is published twice");
     // A port that comes from a variable cannot be compared.
     expect(
       extraPortsErrors(

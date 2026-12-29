@@ -364,6 +364,32 @@ describe("extraPortsOf with publish", () => {
     expect(extraPortsOf(bad, lookupOf({}))).toEqual([]);
   });
 
+  it("resolves a required-variable publish template when set and skips when unset", () => {
+    const required = resource("web", "bring-your-own", 80, {
+      extraPorts: [
+        {
+          port: 80,
+          publish: "${WEB_PORT:?[Config Error] Missing required WEB_PORT in backend/.env}",
+        },
+      ],
+    });
+    expect(extraPortsOf(required, lookupOf({}))).toEqual([]);
+    expect(extraPortsOf(required, lookupOf({ WEB_PORT: "8080" }))).toEqual([
+      {
+        containerPort: 80,
+        hostPort: 8080,
+        protocol: "tcp",
+        bind: "0.0.0.0",
+        address: "0.0.0.0:8080/tcp",
+        publish: {
+          template: "${WEB_PORT:?[Config Error] Missing required WEB_PORT in backend/.env}",
+          source: "environment",
+          variables: ["WEB_PORT"],
+        },
+      },
+    ]);
+  });
+
   it("buildServicePorts passes the lookup through", () => {
     const ports = buildServicePorts(
       caddy,
