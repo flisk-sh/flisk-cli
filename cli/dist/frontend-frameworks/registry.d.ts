@@ -1,4 +1,6 @@
 import type { FrontendFrameworkProvider } from "./types.js";
+/** Resource types with framework inventories, shared with the resource command's error and help. */
+export declare const FRAMEWORK_RESOURCE_TYPES: string[];
 export declare const DEFAULT_FRONTEND_FRAMEWORK = "react";
 export declare const FRONTEND_FRAMEWORKS: Record<string, FrontendFrameworkProvider>;
 export declare const META_FRAMEWORK_IDS: readonly ["nuxt", "sveltekit", "astro", "angular", "remix", "tanstack-start"];

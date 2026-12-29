@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { DATABASE_RESOURCE_TYPE, PRESET_RESOURCE_TYPES } from "../types/index.js";
 import { FliskError } from "../utils/errors.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import { litFrontendProvider } from "./lit.js";
@@ -12,6 +13,16 @@ import { svelteFrontendProvider } from "./svelte.js";
 import { tanstackRouterFrontendProvider } from "./tanstack-router.js";
 import { vanillaFrontendProvider } from "./vanilla.js";
 import { vueFrontendProvider } from "./vue.js";
+/** Resource types with framework inventories, shared with the resource command's error and help. */
+export const FRAMEWORK_RESOURCE_TYPES = [
+    "frontend",
+    "backend",
+    DATABASE_RESOURCE_TYPE,
+    ...Object.keys(PRESET_RESOURCE_TYPES),
+];
+const FRAMEWORK_TYPE_OPTIONS = FRAMEWORK_RESOURCE_TYPES.map((type) => `--type ${type}`)
+    .join(", ")
+    .replace(/, ([^,]+)$/, " or $1");
 export const DEFAULT_FRONTEND_FRAMEWORK = "react";
 export const FRONTEND_FRAMEWORKS = {
     react: reactFrontendProvider,
@@ -77,8 +88,8 @@ export function resolveFrontendFramework(resourceType, frameworkId, resourceName
     if (resourceType !== "frontend") {
         // Backends take their own framework ids (see backend-frameworks/registry.ts).
         if (frameworkId !== undefined && resourceType !== "backend") {
-            throw new FliskError("--framework can only be used with --type frontend or --type backend.", [
-                "Add --type frontend or --type backend, or drop --framework for this resource type",
+            throw new FliskError(`--framework can only be used with ${FRAMEWORK_TYPE_OPTIONS}.`, [
+                `Add ${FRAMEWORK_TYPE_OPTIONS}, or drop --framework for this resource type`,
             ]);
         }
         return undefined;
