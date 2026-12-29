@@ -5,6 +5,7 @@ import chalk from "chalk";
 import type { Command } from "commander";
 import { showDemoHelp, showHelp } from "../commands/help.js";
 import type { DemoRootOptions } from "../utils/demo-args.js";
+import { showError } from "../utils/flisk-error.js";
 import { resolveHelpTarget } from "../utils/help-command.js";
 import { createMachineEnvelope } from "../utils/machine-output.js";
 import { getBuildCommit, getPackageVersion } from "../utils/paths.js";
@@ -28,17 +29,19 @@ export function checkRootOptionGates(rootOptions: DemoRootOptions): number | und
     else showHelp();
     return 0;
   }
+  const invocation = `flisk ${template ?? "demo"}`;
+  const suggestions = [`Run \`${invocation} --help\`.`];
   if (unknownOption) {
-    console.error(chalk.red(`error: unknown option '${unknownOption}'`));
-    return 1;
+    showError(`Unknown option '${unknownOption}'`, `In ${invocation}`, suggestions);
+    return 2;
   }
   if (unexpectedOperand !== undefined) {
-    console.error(
-      chalk.red(
-        `error: too many arguments for ${reset ? "--reset" : "demo"} (unexpected '${unexpectedOperand}')`,
-      ),
+    showError(
+      `Too many arguments for ${reset ? "--reset" : template} (unexpected '${unexpectedOperand}')`,
+      `In ${invocation}`,
+      suggestions,
     );
-    return 1;
+    return 2;
   }
   if (projectError) {
     console.error(chalk.red(`❌ ${projectError}`));
