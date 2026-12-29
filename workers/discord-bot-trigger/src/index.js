@@ -5,8 +5,8 @@
 // without firing, so this Worker starts the runs instead.
 // - Every 5 hours (UTC hours 0, 5, 10, 15, 20) it starts the Discord badge bot, which handles
 //   new claims and syncs tier and belt roles in the same run.
-// - Every hour it starts the Cilytics collect (https://cilytics.flisk.si/), whose hourly
-//   schedule in flisk-sh/cilytics went a whole afternoon without one run.
+// - Every 6 hours (UTC hours 0, 6, 12, 18) it starts the Cilytics collect (https://cilytics.flisk.si/).
+//   It is the only timer for it: GitHub's schedule in flisk-sh/cilytics went a whole afternoon without one run.
 // - Every 6 hours (UTC hours 0, 6, 12, 18) it starts the build of https://badges.flisk.si/, so a badge made
 //   public on Flisk Learn appears within about 6 hours. GitHub's schedule there left 6.5 hours between runs in the middle
 //   and 21 at worst; it stays as the second chance (flisk-sh/learn ADR 0016).
@@ -48,8 +48,13 @@ export async function startBot(scheduledTime, token, fetchImpl = fetch) {
   return true;
 }
 
-export async function startCilytics(token, fetchImpl = fetch) {
+export const CILYTICS_EVERY_HOURS = 6;
+
+// Returns false when this hour is not a Cilytics hour, as startBot does.
+export async function startCilytics(scheduledTime, token, fetchImpl = fetch) {
+  if (new Date(scheduledTime).getUTCHours() % CILYTICS_EVERY_HOURS !== 0) return false;
   await dispatch(CILYTICS, token, { ref: "main" }, fetchImpl);
+  return true;
 }
 
 export const BADGES_EVERY_HOURS = 6;
@@ -74,7 +79,7 @@ export default {
   scheduled(controller, env, ctx) {
     // Separate promises: one failure never stops the others, and each error shows on its own.
     ctx.waitUntil(startBot(controller.scheduledTime, env.GITHUB_DISPATCH_TOKEN));
-    ctx.waitUntil(startCilytics(env.GITHUB_DISPATCH_TOKEN));
+    ctx.waitUntil(startCilytics(controller.scheduledTime, env.GITHUB_DISPATCH_TOKEN));
     ctx.waitUntil(startBadges(controller.scheduledTime, env.GITHUB_DISPATCH_TOKEN));
     ctx.waitUntil(startVideos(controller.scheduledTime, env.GITHUB_DISPATCH_TOKEN));
   },

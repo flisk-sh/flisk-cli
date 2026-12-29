@@ -44,9 +44,19 @@ test("a GitHub error fails the run with its status", async () => {
   await assert.rejects(startBot(at(10), "tok", fetchImpl), /GitHub answered 403: nope/);
 });
 
+test("Cilytics starts once every 6 hours, at UTC hours 0, 6, 12 and 18", async () => {
+  const hours = [];
+  for (let hour = 0; hour < 24; hour++) {
+    const { calls, fetchImpl } = recorder();
+    if (await startCilytics(at(hour), "tok", fetchImpl)) hours.push(hour);
+    else assert.equal(calls.length, 0);
+  }
+  assert.deepEqual(hours, [0, 6, 12, 18]);
+});
+
 test("Cilytics starts on its main branch", async () => {
   const { calls, fetchImpl } = recorder();
-  await startCilytics("tok", fetchImpl);
+  assert.equal(await startCilytics(at(6), "tok", fetchImpl), true);
   assert.match(calls[0].url, /repos\/flisk-sh\/cilytics\/actions\/workflows\/cilytics\.yml\/dispatches$/);
   assert.deepEqual(calls[0].body, { ref: "main" });
 });
@@ -94,10 +104,10 @@ test("a badges error fails its own promise with the status", async () => {
 
 test("a Cilytics error fails its own promise with the status", async () => {
   const { fetchImpl } = recorder(404, "Not Found");
-  await assert.rejects(startCilytics("tok", fetchImpl), /GitHub answered 404: Not Found/);
+  await assert.rejects(startCilytics(at(6), "tok", fetchImpl), /GitHub answered 404: Not Found/);
 });
 
-for (const [hour, expected] of [[11, 1], [15, 2], [0, 4]]) {
+for (const [hour, expected] of [[11, 0], [15, 1], [12, 3], [0, 4]]) {
   test(`the scheduled handler waits for every start at hour ${hour}`, async () => {
     const waited = [];
     const urls = [];
@@ -127,7 +137,7 @@ test("a failing Cilytics start does not stop the other starts", async () => {
     return url.includes("cilytics") ? new Response("Not Found", { status: 404 }) : new Response(null, { status: 204 });
   };
   try {
-    worker.scheduled({ scheduledTime: at(15) }, { GITHUB_DISPATCH_TOKEN: "tok" }, { waitUntil: (p) => waited.push(p) });
+    worker.scheduled({ scheduledTime: at(0) }, { GITHUB_DISPATCH_TOKEN: "tok" }, { waitUntil: (p) => waited.push(p) });
     const results = await Promise.allSettled(waited);
     assert.deepEqual(results.map((r) => r.status), ["fulfilled", "rejected", "fulfilled", "fulfilled"]);
     assert.equal(urls.filter((u) => u.includes("discord-founding-role")).length, 1);
