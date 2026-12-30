@@ -84,7 +84,9 @@ export declare class NativeSupervisor {
      * Stops every service, dependents before what they depend on, and removes the run state. Services of one wave do not depend
      * on each other, so they get their SIGTERM grace period at the same time (#3811).
      */
-    stop(): Promise<void>;
+    stop(options?: {
+        keepRunState?: boolean;
+    }): Promise<void>;
     /** The current process id of a service, for tests and diagnostics. */
     pidOf(name: string): number | undefined;
     /** HTTP readiness status codes recorded per service during startup. */

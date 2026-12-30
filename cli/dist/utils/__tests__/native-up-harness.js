@@ -38,8 +38,8 @@ export async function nativeRuntimeModuleMock(importOriginal) {
         start() {
             return runtimeMocks.supervisorStart();
         }
-        stop() {
-            return runtimeMocks.supervisorStop();
+        stop(options) {
+            return runtimeMocks.supervisorStop(options);
         }
     }
     return {

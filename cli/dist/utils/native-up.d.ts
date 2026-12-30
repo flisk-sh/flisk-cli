@@ -165,6 +165,8 @@ export interface NativeUpRun {
     supervisor?: NativeSupervisor;
     /** Held from the already-running check until the supervisor has written run state, so two starts cannot race (#3727). */
     upLock?: UpLock;
+    /** Set when the start failed: the run record stays on disk so `flisk status` can report the failed services (#1542). */
+    keepRunState?: boolean;
 }
 /** Build the run `nativeUpSteps` fills in: the input, the report/exit plumbing, and empty products. */
 export declare function createNativeUpRun(input: NativeUpInput): NativeUpRun;

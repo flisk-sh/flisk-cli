@@ -61,8 +61,8 @@ export async function nativeRuntimeModuleMock(
     start() {
       return runtimeMocks.supervisorStart();
     }
-    stop() {
-      return runtimeMocks.supervisorStop();
+    stop(options?: { keepRunState?: boolean }) {
+      return (runtimeMocks.supervisorStop as Mock<(options?: unknown) => unknown>)(options);
     }
   }
   return {

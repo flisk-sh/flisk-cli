@@ -8,7 +8,13 @@ import { createTempDir, makeResource } from "../../../test-support/index.js";
 import { processStartTime } from "../../process-identity.js";
 import { planNativeRun } from "../plan.js";
 import { STARTUP_ERROR_REASON } from "../startup-error.js";
-import { nativeRunStatePath, nativeServiceStates, readNativeRunState } from "../state.js";
+import {
+  nativeRunStatePath,
+  nativeServiceStates,
+  readNativeRunState,
+  writeNativeRunState,
+} from "../state.js";
+import { stopNativeRun } from "../supervision.js";
 import { NativeSupervisor } from "../supervisor.js";
 
 const NODE = JSON.stringify(process.execPath);
@@ -60,6 +66,62 @@ describe("NativeSupervisor seam", () => {
     });
 
     await supervisor.stop();
+    expect(existsSync(nativeRunStatePath(root))).toBe(false);
+  });
+});
+
+describe("a failed start's run record", () => {
+  it("keeps the record when stopped with keepRunState, with the failed service's exit code", async () => {
+    const root = createTempDir();
+    const plan = planNativeRun(
+      [
+        nativeService(root, "api", {
+          appType: "backend",
+          command: `${NODE} -e "console.error('boom: missing API_KEY'); process.exit(3)"`,
+          port: await freePort(),
+        }),
+      ],
+      {},
+      root,
+    );
+    expect(plan.errors).toEqual([]);
+    const supervisor = new NativeSupervisor(
+      root,
+      plan.services,
+      {},
+      { readyTimeoutMs: 5_000, restartDelayMs: 10 },
+    );
+    supervisors.push(supervisor);
+
+    expect(await supervisor.start()).toMatchObject([{ name: "api" }]);
+    // The supervisor records the exit code and the failed flag once it gives up after its quick crashes.
+    await vi.waitFor(
+      () =>
+        expect(readNativeRunState(root)?.services.api).toMatchObject({
+          failed: true,
+          lastExitCode: 3,
+        }),
+      { timeout: 20_000 },
+    );
+    await supervisor.stop({ keepRunState: true });
+
+    expect(existsSync(nativeRunStatePath(root))).toBe(true);
+    expect(readNativeRunState(root)?.services.api).toMatchObject({
+      failed: true,
+      lastExitCode: 3,
+    });
+  });
+
+  it("is cleared when down stops the run", async () => {
+    const root = createTempDir();
+    writeNativeRunState(root, {
+      pid: 4_000_000_000,
+      startedAt: new Date().toISOString(),
+      services: { api: { pid: 4_000_000_001, failed: true, restartCount: 8, lastExitCode: 3 } },
+    });
+    expect(existsSync(nativeRunStatePath(root))).toBe(true);
+
+    await stopNativeRun(root, { timeoutMs: 1000 });
     expect(existsSync(nativeRunStatePath(root))).toBe(false);
   });
 });

@@ -493,6 +493,8 @@ export interface NativeUpRun {
   supervisor?: NativeSupervisor;
   /** Held from the already-running check until the supervisor has written run state, so two starts cannot race (#3727). */
   upLock?: UpLock;
+  /** Set when the start failed: the run record stays on disk so `flisk status` can report the failed services (#1542). */
+  keepRunState?: boolean;
 }
 
 /** Build the run `nativeUpSteps` fills in: the input, the report/exit plumbing, and empty products. */
@@ -969,7 +971,7 @@ export function nativeUpGuards(run: NativeUpRun): void {
   }
   process.once("exit", () => {
     run.upLock?.release();
-    if (readNativeRunState(projectRoot)?.pid === process.pid) {
+    if (!run.keepRunState && readNativeRunState(projectRoot)?.pid === process.pid) {
       rmSync(nativeRunStatePath(projectRoot), { force: true });
     }
   });
@@ -1033,7 +1035,8 @@ export async function nativeUpStart(run: NativeUpRun): Promise<void> {
       { code: "UP_RESOURCE_FAILED", message, suggestions },
     ]);
     showError(message);
-    await supervisor.stop();
+    run.keepRunState = true;
+    await supervisor.stop({ keepRunState: true });
     run.exit(1);
     return;
   }

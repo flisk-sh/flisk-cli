@@ -371,7 +371,7 @@ export class NativeSupervisor {
    * Stops every service, dependents before what they depend on, and removes the run state. Services of one wave do not depend
    * on each other, so they get their SIGTERM grace period at the same time (#3811).
    */
-  async stop(): Promise<void> {
+  async stop(options: { keepRunState?: boolean } = {}): Promise<void> {
     if (this.stopping) return;
     this.stopping = true;
     if (this.controlTimer) clearInterval(this.controlTimer);
@@ -397,7 +397,8 @@ export class NativeSupervisor {
     // Land any exit marker still waiting on a drain, then flush and close every service log stream (#867).
     for (const finish of [...this.pendingLogCloses.values()]) finish();
     await Promise.all([...this.logWriters.values()].map((writer) => writer.close()));
-    rmSync(nativeRunStatePath(this.projectRoot), { force: true });
+    // A failed start keeps the record, so `flisk status` can report each failed service's exit code and restarts (#1542).
+    if (!options.keepRunState) rmSync(nativeRunStatePath(this.projectRoot), { force: true });
     clearMigratorOutputs(this.projectRoot);
   }
 

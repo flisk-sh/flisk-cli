@@ -222,6 +222,15 @@ export async function verifyUnsupervisedServices(
   return verified;
 }
 
+/** A service whose record shows it failed: the supervisor gave up on it, it restarted, or its last exit was not 0. */
+function hasRecordedFailure(service: NativeRunState["services"][string]): boolean {
+  return (
+    service.failed === true ||
+    (service.restartCount ?? 0) > 0 ||
+    (service.lastExitCode !== undefined && service.lastExitCode !== 0)
+  );
+}
+
 /**
  * Each service's state from the run on record, in the shape `flisk status` reports Tilt's: ready once it passed its readiness
  * check, unhealthy when periodic re-probes keep failing, pending while it starts or the supervisor restarts it, stopped when nothing runs it (#5131). A service
@@ -270,6 +279,20 @@ export function nativeServiceStates(
             service.ready
               ? { status: "ready", reason: NATIVE_UNSUPERVISED_REASON }
               : { status: "pending", reason: NATIVE_UNSUPERVISED_REASON },
+          ];
+        }
+        // A failed start keeps the run record (#1542): a service that failed in that run reports its exit code and restarts.
+        if (!isUp && recordedThisBoot && service && hasRecordedFailure(service)) {
+          return [
+            name,
+            {
+              status: "error",
+              reason: "failed in the last run",
+              ...(service.lastExitCode === undefined ? {} : { exitCode: service.lastExitCode }),
+              restartCount: service.restartCount ?? 0,
+              lastExitCode: service.lastExitCode ?? null,
+              crashLooping: service.crashLooping ?? false,
+            },
           ];
         }
         return [

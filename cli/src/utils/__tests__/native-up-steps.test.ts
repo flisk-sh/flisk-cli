@@ -588,6 +588,21 @@ describe("nativeUpGuards", () => {
     handlers.get("exit")?.();
     expect(existsSync(statePath)).toBe(false);
   });
+
+  it("keeps run.json on exit when the start failed (keepRunState)", () => {
+    const root = createTempDir();
+    const statePath = join(root, "run.json");
+    writeFileSync(statePath, "{}");
+    runtime.nativeRunStatePath.mockReturnValue(statePath);
+    runtime.readNativeRunState.mockReturnValue({ pid: process.pid });
+    const run = runFor({ projectRoot: root });
+    nativeUpPlan(run);
+    nativeUpSupervisor(run);
+    nativeUpGuards(run);
+    run.keepRunState = true;
+    handlers.get("exit")?.();
+    expect(existsSync(statePath)).toBe(true);
+  });
 });
 
 describe("nativeUpStart", () => {
@@ -657,6 +672,7 @@ describe("nativeUpStart", () => {
     expect(issues[0].code).toBe("UP_RESOURCE_FAILED");
     expect(issues[0].message).toContain("      FATAL: DATABASE_URL is not set");
     expect(runtime.supervisorStop).toHaveBeenCalledTimes(1);
+    expect(runtime.supervisorStop).toHaveBeenCalledWith({ keepRunState: true });
     expect(exit).toHaveBeenCalledWith(1);
   });
 
