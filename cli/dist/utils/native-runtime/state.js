@@ -145,7 +145,7 @@ export async function verifyUnsupervisedServices(projectRoot, services, startTim
 function hasRecordedFailure(service) {
     return (service.failed === true ||
         (service.restartCount ?? 0) > 0 ||
-        (service.lastExitCode !== undefined && service.lastExitCode !== 0));
+        (typeof service.lastExitCode === "number" && service.lastExitCode !== 0));
 }
 /**
  * Each service's state from the run on record, in the shape `flisk status` reports Tilt's: ready once it passed its readiness

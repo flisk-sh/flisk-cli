@@ -231,6 +231,31 @@ describe("nativeServiceStates", () => {
     });
   });
 
+  it("reports only the failed service as error when a healthy sibling has no exit yet", () => {
+    const root = createTempDir();
+    writeNativeRunState(
+      root,
+      runState({
+        pid: 4_000_000_000,
+        services: {
+          api: { pid: 4_000_000_001, failed: true, restartCount: 8, lastExitCode: 3 },
+          web: { pid: 4_000_000_002, ready: true, restartCount: 0, lastExitCode: null },
+        },
+      }),
+    );
+    expect(nativeServiceStates(root, ["api", "web"])).toEqual({
+      api: {
+        status: "error",
+        reason: "failed in the last run",
+        exitCode: 3,
+        restartCount: 8,
+        lastExitCode: 3,
+        crashLooping: false,
+      },
+      web: { status: "stopped", reason: "not running" },
+    });
+  });
+
   it("reports stopped when no supervisor is on record", () => {
     const root = createTempDir();
     writeNativeRunState(root, runState({ pid: 4_000_000_000 }));
