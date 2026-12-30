@@ -125,7 +125,7 @@ function findSubtask(id) {
 const page = `<!doctype html><meta charset="utf-8"><title>Flisk swarm</title>
 <body style="font:16px system-ui;max-width:42rem;margin:2rem auto">
 <h1>Flisk swarm</h1>
-<form onsubmit="send(event)"><input id="g" style="width:75%" placeholder="Research flisk. Summarize docs and list risks"> <button>Run</button></form>
+<form onsubmit="send(event)"><input id="g" style="width:75%" placeholder="Research flisk. Summarize docs and list risks" autofocus> <button>Run</button></form>
 <pre id="out">no goals yet</pre>
 <script>
 async function send(e){e.preventDefault();await fetch('/goals',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({goal:g.value})});g.value='';}
