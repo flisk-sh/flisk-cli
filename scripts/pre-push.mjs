@@ -46,7 +46,7 @@ function runTool(root, command, args, cwd = ".") {
 }
 
 /** Problems and notes for one pushed commit. `tool` runs an external program, replaced in tests. */
-export function checkPush(root, head, tool = runTool) {
+export function checkPush(root, head, tool = runTool, platform = process.platform) {
   const problems = [];
   const skipped = [];
   const point = forkPoint(root, undefined, head);
@@ -63,6 +63,8 @@ export function checkPush(root, head, tool = runTool) {
   if (touches("cli/", "tests/generated/", "tests/runtime-layout/")) tree.push("lint");
   if (touches("cli/src/", "cli/dist/", "cli/scripts/")) tree.push("cli/dist");
   if (touches("runtime/", "scripts/check-windows-ratchet.py")) tree.push("windows");
+  // CI runs the static checks for every change that is not docs only. They need bash, so Windows leaves them to CI.
+  if (platform !== "win32" && changed.some((file) => !file.startsWith("docs/") && !file.endsWith(".md"))) tree.push("static");
   if (tree.length === 0) return { problems, skipped };
 
   // The checks below read the files on disk, so they only say something about the commit that is checked out.
@@ -73,13 +75,16 @@ export function checkPush(root, head, tool = runTool) {
     if (result.missing) skipped.push("Windows check: python3 is not installed");
     else if (!result.ok) problems.push(`the Windows check failed:\n${result.output}`);
   }
-  if (!tree.includes("lint")) return { problems, skipped };
+  const installed = tree.filter((check) => ["lint", "cli/dist", "static"].includes(check));
+  if (installed.length === 0) return { problems, skipped };
   if (!existsSync(path.join(root, "node_modules")) && !existsSync(path.join(root, "cli/node_modules"))) {
-    skipped.push("lint, cli/dist: run bun install first");
+    skipped.push(`${installed.join(", ")}: run bun install first`);
     return { problems, skipped };
   }
-  const lint = tool(root, "npm", ["run", "--silent", "lint", "--", "--diagnostic-level=error"], "cli");
-  if (!lint.ok) problems.push(`lint failed:\n${lint.output.split("\n").slice(-40).join("\n")}\n  Fix: npm --prefix cli run lint:fix, then commit`);
+  if (tree.includes("lint")) {
+    const lint = tool(root, "npm", ["run", "--silent", "lint", "--", "--diagnostic-level=error"], "cli");
+    if (!lint.ok) problems.push(`lint failed:\n${lint.output.split("\n").slice(-40).join("\n")}\n  Fix: npm --prefix cli run lint:fix, then commit`);
+  }
 
   if (tree.includes("cli/dist")) {
     if (git(root, "status", "--porcelain", "--", "cli/src", "cli/scripts")) {
@@ -93,6 +98,10 @@ export function checkPush(root, head, tool = runTool) {
         problems.push(`cli/dist did not match cli/src. It is rebuilt now (${files.length} file(s)), commit it:\n  Fix: git add -f ${GENERATED.join(" ")} && git commit -s -m "Rebuild cli/dist"`);
       }
     }
+  }
+  if (tree.includes("static")) {
+    const result = tool(root, "npm", ["run", "--silent", "check:static"]);
+    if (!result.ok) problems.push(`the static checks failed:\n${result.output.split("\n").slice(-40).join("\n")}\n  Run again: npm run check:static`);
   }
   return { problems, skipped };
 }

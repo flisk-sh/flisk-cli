@@ -1,0 +1,1 @@
+- The pre-push hook now also runs the static repository checks, which failed many pull requests only in CI.

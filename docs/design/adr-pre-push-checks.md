@@ -13,7 +13,7 @@ A `.githooks/pre-push` existed. It ran only the Windows ratchet, stopped people 
 
 ## Decision
 
-1. `.githooks/pre-push` runs `scripts/pre-push.mjs`: sign-off, the changelog rule ([ADR](adr-changelog-files.md)), lint, `cli/dist` and the Windows ratchet. It looks only at what the push changes, needs no network and no Docker, and takes a few seconds.
+1. `.githooks/pre-push` runs `scripts/pre-push.mjs`: sign-off, the changelog rule ([ADR](adr-changelog-files.md)), lint, `cli/dist`, the Windows ratchet and, for any change that is not docs only, `npm run check:static` (added 2026-12-30, [gel#832](https://github.com/flisk-sh/gel/issues/832): the CI job that runs it failed in 20 pull requests; it takes about ten seconds). It looks only at what the push changes, needs no network and no Docker, and takes under half a minute.
 2. Every failure prints the command that fixes it. A stale `cli/dist` is already rebuilt when the message appears.
 3. `bun install` and `npm install` turn the hook on. They never replace hooks a person already has, and do nothing in CI.
 4. A check that cannot run is skipped with a note. `git push --no-verify` skips all of them.

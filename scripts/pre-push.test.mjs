@@ -95,8 +95,10 @@ test("a docs push runs no tool; a cli push runs lint and the build; an engine pu
     return calls;
   };
   assert.deepEqual(step("docs/a.md"), []);
-  assert.deepEqual(step("cli/src/a.ts"), ["lint", "build"]);
-  assert.deepEqual(step("runtime/a.star"), ["python3"]);
+  assert.deepEqual(step("docs/a.json"), []);
+  assert.deepEqual(step("cli/src/a.ts"), ["lint", "build", "check:static"]);
+  assert.deepEqual(step("runtime/a.star"), ["python3", "check:static"]);
+  assert.deepEqual(step("examples/a/b.yaml"), ["check:static"]);
 });
 
 test("a build that changes cli/dist stops the push and names the commit to make", (t) => {
@@ -107,6 +109,18 @@ test("a build that changes cli/dist stops the push and names the commit to make"
   const build = () => (r.write("cli/dist/a.js", "b\n"), {});
   assert.match(checkPush(r.dir, head, tools({ build }).tool).problems[0], /cli\/dist did not match.*git add -f cli\/dist/s);
   assert.deepEqual(checkPush(r.dir, r.commit("rebuild", "-s"), tools({ build }).tool).problems, []);
+});
+
+test("a failed static check stops the push and names the command; Windows leaves it to CI", (t) => {
+  const r = repo(t);
+  mkdirSync(path.join(r.dir, "node_modules"));
+  r.write("scripts/a.sh", "b\n");
+  const head = r.commit("c", "-s");
+  const failed = { "check:static": { ok: false, output: "the Flisk plugin files are out of date" } };
+  assert.match(checkPush(r.dir, head, tools(failed).tool, "linux").problems[0], /static checks failed:\nthe Flisk plugin files.*npm run check:static/s);
+  const { calls, tool } = tools(failed);
+  assert.deepEqual(checkPush(r.dir, head, tool, "win32").problems, []);
+  assert.deepEqual(calls, []);
 });
 
 test("what cannot be checked is skipped and said, never failed", (t) => {
