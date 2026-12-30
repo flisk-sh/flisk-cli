@@ -4,6 +4,17 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.103 (2026-12-30)
+
+- `resource_restart` refuses an invalid `waitSeconds` (non-number, negative, or above 300) with a usage error instead of clamping or defaulting it, and its published schema states the 0 to 300 range (#1371).
+- Demo and starter commands refuse conflicting or missing `--template` values before starting setup (#1422).
+- `flisk create --json --start` now fails fast with a JSON error envelope instead of blocking in foreground `flisk up` (#1426).
+- `flisk create` refuses unsupported Node.js versions below 20.9 when Node is required by the chosen stack (#1428).
+- `flisk create --runtime docker --start` now suggests the actual directory to retry a failed dependency install, instead of doubling the path (#1430).
+- Bash completion now suggests command names, subcommands and project values while you type a partial word (#1495).
+- `flisk resource` reports every resource type that accepts `--framework` when the option is used on an unsupported type (#1497).
+- Newly generated Java workers use the default five-second poll interval when WORKER_POLL_INTERVAL is missing or invalid, instead of crashing or busy-looping (#1500).
+
 ## 1.4.102 (2026-12-28)
 
 - A bring-your-own resource takes Compose's `working_dir`, `hostname`, `tty` and `platform` as `container.workingDir`,
