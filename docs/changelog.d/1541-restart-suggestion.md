@@ -1,1 +1,1 @@
-- When a service was added after startup, `flisk restart` now suggests restarting the full project so the other services come back too (#1541).
+- When a service was added after startup, `flisk restart` now suggests starting it alongside the current services and their dependencies (#1541).

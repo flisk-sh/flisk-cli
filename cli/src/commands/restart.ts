@@ -4,6 +4,7 @@ import chalk from "chalk";
 import { Command, Option } from "commander";
 import { isTiltfileOrchestration } from "../generator/project-config.js";
 import type { DiscoveredResource } from "../types/index.js";
+import { byCodeUnit } from "../utils/compare.js";
 import { STANDARD_PORTS } from "../utils/constants.js";
 import {
   collectSidecarDependents,
@@ -26,6 +27,7 @@ import {
   toMachineError,
   writeMachineError,
 } from "../utils/machine-output.js";
+import { shellQuote } from "../utils/native-container.js";
 import {
   dependencyWaves,
   isProcessAlive,
@@ -35,43 +37,31 @@ import {
 } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { withFailureLogs } from "../utils/native-up.js";
-import { applyProfiles, PROFILE_NAME, profilesOf } from "../utils/profiles.js";
 import { addProjectOption, resolveCommandProject } from "../utils/project-resolution.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import { isTiltConnectionFailure } from "../utils/tilt-logs.js";
 import { tiltUnreachableMessage } from "../utils/tilt-unreachable-message.js";
+import { resolveOnlySelection } from "../utils/up-only.js";
 import { isValidPort } from "../utils/validation.js";
 
-// Native run state records service names, not the original --profile arguments.
-// Cover single-profile services first so a shared profile can satisfy the others.
 function restartSuggestion(
   root: string,
   resources: readonly DiscoveredResource[],
   requested: string,
 ): string {
-  const running = readNativeRunState(root)?.services ?? {};
-  const required = new Set([...Object.keys(running), requested]);
-  const edges = dependencyEdges([...resources]);
-  const selected = new Set<string>();
-  // Each added profile may start other services with dependencies of their own.
-  // Stop when every enabled service's dependencies are already accounted for.
-  let previousSize = 0;
-  while (required.size !== previousSize) {
-    previousSize = required.size;
-    const choices = resources
-      .filter(({ name }) => required.has(name))
-      .map((resource) => profilesOf(resource).filter((name) => PROFILE_NAME.test(name)))
-      .sort((a, b) => a.length - b.length);
-    for (const names of choices) {
-      if (names[0] && !names.some((name) => selected.has(name))) selected.add(names[0]);
-    }
-    for (const resource of applyProfiles(resources, [...selected]).kept) {
-      if (resource.config?.enabled === false) continue;
-      for (const dependency of edges.get(resource.name) ?? []) required.add(dependency);
-    }
-  }
-  const flags = selected.size ? ` --profile ${[...selected].sort().join(" ")}` : "";
-  return `Restart the full project with: flisk down && flisk up${flags}`;
+  const run = readNativeRunState(root);
+  if (!run) return "Check the current services with: flisk status";
+  // Name dependencies too: up filters profiled dependencies unless explicitly
+  // named, while --profile would also start unrelated services.
+  const { selected } = resolveOnlySelection(
+    [...Object.keys(run.services), requested],
+    [...resources],
+  );
+  const names = selected
+    .map(({ name }) => name)
+    .sort(byCodeUnit)
+    .map(shellQuote);
+  return `Restart these services with: flisk down && flisk up --only ${names.join(" ")}`;
 }
 
 /**

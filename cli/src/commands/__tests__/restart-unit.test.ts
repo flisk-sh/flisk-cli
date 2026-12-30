@@ -346,9 +346,31 @@ describe("restart command unit tests", () => {
     });
   });
 
-  it("suggests restarting the full project for a service outside the run in text and JSON", async () => {
+  it("does not suggest stopping services when the run state has disappeared", async () => {
     discovery.createDiscoveryContext.mockReturnValue({
-      resources: [{ name: "api", config: { appName: "api", command: "node api.js" } }],
+      resources: [{ name: "api", config: { command: "node api.js" } }],
+    });
+    nativeRuntime.requestNativeRestart.mockResolvedValue({
+      state: "failed",
+      reason: '"api" is not part of this run',
+    });
+    const { stderr } = await runRestart(["api"]);
+    expect(stderr).toContain("flisk status");
+    expect(stderr).not.toContain("flisk down");
+  });
+
+  it("keeps a narrowed run when adding a default service in text and JSON", async () => {
+    discovery.createDiscoveryContext.mockReturnValue({
+      resources: [
+        { name: "api", config: { command: "node api.js" } },
+        { name: "web", config: { command: "node web.js" } },
+        { name: "unused", config: { command: "node unused.js" } },
+      ],
+    });
+    nativeRuntime.readNativeRunState.mockReturnValue({
+      pid: 9001,
+      startedAt: new Date().toISOString(),
+      services: { web: { pid: 101 } },
     });
     nativeRuntime.requestNativeRestart.mockResolvedValue({
       state: "failed",
@@ -358,9 +380,9 @@ describe("restart command unit tests", () => {
     const { stderr, exitCode } = await runRestart(["api"]);
     expect(exitCode).toBe(1);
     expect(stderr).toContain("api was not started in this run");
-    const suggestion = "Restart the full project with: flisk down && flisk up";
+    const suggestion = "Restart these services with: flisk down && flisk up --only api web";
     expect(stderr).toContain(suggestion);
-    expect(stderr).not.toContain("--only");
+    expect(stderr).not.toContain("unused");
     expect(stderr).not.toContain("did not come back");
 
     const result = await runRestart(["api", "--json"]);
@@ -372,15 +394,15 @@ describe("restart command unit tests", () => {
   });
 
   it.each([
-    { profiles: ["dev"], flags: "admin cache data dev" },
-    { profiles: ["dev", "admin"], flags: "admin" },
-    { profiles: [], flags: "admin" },
+    { profiles: ["dev"], dependsOn: [], names: "api dashboard web" },
+    { profiles: ["dev", "admin"], dependsOn: ["db"], names: "api dashboard db web" },
+    { profiles: [], dependsOn: ["worker"], names: "api dashboard db web worker" },
   ])(
-    "suggests profiles for the existing run and a new service with $profiles",
-    async ({ profiles, flags }) => {
+    "includes required services without starting unrelated profile members: $names",
+    async ({ profiles, dependsOn, names }) => {
       discovery.createDiscoveryContext.mockReturnValue({
         resources: [
-          { name: "api", config: { command: "node api.js", profiles } },
+          { name: "api", config: { command: "node api.js", profiles, dependsOn } },
           { name: "web", config: { command: "node web.js" } },
           { name: "dashboard", config: { command: "node dashboard.js", profiles: ["admin"] } },
           // Enabling dev also starts worker, which pulls in db. The data profile
@@ -408,7 +430,7 @@ describe("restart command unit tests", () => {
         reason: '"api" is not part of this run',
       });
 
-      const suggestion = `Restart the full project with: flisk down && flisk up --profile ${flags}`;
+      const suggestion = `Restart these services with: flisk down && flisk up --only ${names}`;
       const { stderr } = await runRestart(["api"]);
       expect(stderr).toContain(suggestion);
       const { envelope } = await runRestart(["api", "--json"]);
