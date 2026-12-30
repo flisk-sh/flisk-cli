@@ -91,7 +91,7 @@ test("a docs push runs no tool; a cli push runs lint and the build; an engine pu
     r.run("switch", "-q", "-C", "step", "main");
     r.write(file, "new\n");
     const { calls, tool } = tools();
-    checkPush(r.dir, r.commit("c", "-s"), tool);
+    checkPush(r.dir, r.commit("c", "-s"), tool, "linux");
     return calls;
   };
   assert.deepEqual(step("docs/a.md"), []);
@@ -118,6 +118,11 @@ test("a failed static check stops the push and names the command; Windows leaves
   const head = r.commit("c", "-s");
   const failed = { "check:static": { ok: false, output: "the Flisk plugin files are out of date" } };
   assert.match(checkPush(r.dir, head, tools(failed).tool, "linux").problems[0], /static checks failed:\nthe Flisk plugin files.*npm run check:static/s);
+  for (const answer of [{ ok: false, missing: true }, { ok: false, output: "sh: 1: python3: not found" }]) {
+    const result = checkPush(r.dir, head, tools({ "check:static": answer }).tool, "linux");
+    assert.deepEqual(result.problems, []);
+    assert.match(result.skipped[0], /static checks: (npm|python3) is not installed/);
+  }
   const { calls, tool } = tools(failed);
   assert.deepEqual(checkPush(r.dir, head, tool, "win32").problems, []);
   assert.deepEqual(calls, []);

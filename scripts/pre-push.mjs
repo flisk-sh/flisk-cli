@@ -101,7 +101,10 @@ export function checkPush(root, head, tool = runTool, platform = process.platfor
   }
   if (tree.includes("static")) {
     const result = tool(root, "npm", ["run", "--silent", "check:static"]);
-    if (!result.ok) problems.push(`the static checks failed:\n${result.output.split("\n").slice(-40).join("\n")}\n  Run again: npm run check:static`);
+    // a program the checks need can be missing on this machine: that is a skip, as for the Windows check above
+    const absent = result.missing ? "npm" : /\b(bash|python3): (?:command )?not found/.exec(result.output)?.[1];
+    if (absent) skipped.push(`static checks: ${absent} is not installed`);
+    else if (!result.ok) problems.push(`the static checks failed:\n${result.output.split("\n").slice(-40).join("\n")}\n  Run again: npm run check:static`);
   }
   return { problems, skipped };
 }
