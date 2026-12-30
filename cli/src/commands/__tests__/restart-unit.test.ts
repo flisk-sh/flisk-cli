@@ -371,6 +371,42 @@ describe("restart command unit tests", () => {
     });
   });
 
+  it.each([
+    { profiles: ["dev"], flags: "admin dev" },
+    { profiles: ["dev", "admin"], flags: "admin" },
+    { profiles: [], flags: "admin" },
+  ])(
+    "suggests profiles for the existing run and a new service with $profiles",
+    async ({ profiles, flags }) => {
+      discovery.createDiscoveryContext.mockReturnValue({
+        resources: [
+          { name: "api", config: { command: "node api.js", profiles } },
+          { name: "web", config: { command: "node web.js" } },
+          { name: "dashboard", config: { command: "node dashboard.js", profiles: ["admin"] } },
+          { name: "unused", config: { command: "node unused.js", profiles: ["extra"] } },
+        ],
+      });
+      nativeRuntime.readNativeRunState.mockReturnValue({
+        pid: 9001,
+        startedAt: new Date().toISOString(),
+        services: { web: { pid: 101 }, dashboard: { pid: 102 } },
+      });
+      nativeRuntime.requestNativeRestart.mockResolvedValue({
+        state: "failed",
+        reason: '"api" is not part of this run',
+      });
+
+      const suggestion = `Restart the full project with: flisk down && flisk up --profile ${flags}`;
+      const { stderr } = await runRestart(["api"]);
+      expect(stderr).toContain(suggestion);
+      const { envelope } = await runRestart(["api", "--json"]);
+      expect(envelope?.errors[0]).toMatchObject({
+        code: "SERVICE_NOT_IN_RUN",
+        suggestions: [suggestion],
+      });
+    },
+  );
+
   it("returns the supervised restart with runtime: native in --json mode", async () => {
     discovery.createDiscoveryContext.mockReturnValue({
       resources: [

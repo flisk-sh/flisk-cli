@@ -13,11 +13,28 @@ import { createMachineEnvelope, toMachineError, writeMachineError, } from "../ut
 import { dependencyWaves, isProcessAlive, readNativeRunState, requestNativeRestart, } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { withFailureLogs } from "../utils/native-up.js";
+import { PROFILE_NAME, profilesOf } from "../utils/profiles.js";
 import { addProjectOption, resolveCommandProject } from "../utils/project-resolution.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import { isTiltConnectionFailure } from "../utils/tilt-logs.js";
 import { tiltUnreachableMessage } from "../utils/tilt-unreachable-message.js";
 import { isValidPort } from "../utils/validation.js";
+// Native run state records service names, not the original --profile arguments.
+// Cover single-profile services first so a shared profile can satisfy the others.
+function restartSuggestion(root, resources, requested) {
+    const running = readNativeRunState(root)?.services ?? {};
+    const choices = resources
+        .filter(({ name }) => name === requested || Object.hasOwn(running, name))
+        .map((resource) => profilesOf(resource).filter((name) => PROFILE_NAME.test(name)))
+        .sort((a, b) => a.length - b.length);
+    const selected = new Set();
+    for (const names of choices) {
+        if (names[0] && !names.some((name) => selected.has(name)))
+            selected.add(names[0]);
+    }
+    const flags = selected.size ? ` --profile ${[...selected].sort().join(" ")}` : "";
+    return `Restart the full project with: flisk down && flisk up${flags}`;
+}
 /**
  * The error when no `flisk up` supervises this project's local processes: restart asks that run for the
  * restart, so nothing can answer it. `flisk down && flisk up` would restart the processes only by stopping
@@ -227,7 +244,7 @@ export const restartCommand = addProjectOption(new Command("restart"), "restart"
             if (outcome.state === "failed" &&
                 outcome.reason === `"${resourceName}" is not part of this run`) {
                 const message = `${resourceName} was not started in this run.`;
-                const suggestions = ["Restart the full project with: flisk down && flisk up"];
+                const suggestions = [restartSuggestion(root, discovery.resources, resourceName)];
                 if (options.json) {
                     console.log(JSON.stringify(createMachineEnvelope(null, [{ code: "SERVICE_NOT_IN_RUN", message, suggestions }])));
                     process.exit(1);
