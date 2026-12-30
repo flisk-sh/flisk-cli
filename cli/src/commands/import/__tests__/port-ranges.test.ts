@@ -55,6 +55,7 @@ describe("parseComposePortRanges (#156)", () => {
       '      - "127.0.0.1:9100:9100"',
       '      - "${API_PORT:-9000}:9000"',
       '      - "${APP_PORT:-8000}:8000"',
+      '      - "${WEB_PORT:?[Config Error] Missing required WEB_PORT in backend/.env}:80"',
       '      - "9090:9090/udp"',
       "      - 80",
       "",

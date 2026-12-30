@@ -110,15 +110,10 @@ function rangeFirst(text: string): number | null {
  * non-range entry with no usable ports, so they never produce a finding.
  */
 function parsePortEntry(raw: string): ComposePortEntry | null {
-  const slash = raw.indexOf("/");
-  const mapping = slash < 0 ? raw : raw.slice(0, slash);
+  const slashParts = splitOutsideVars(raw, "/");
+  const mapping = slashParts[0] ?? raw;
   const protocol =
-    slash < 0
-      ? "tcp"
-      : raw
-          .slice(slash + 1)
-          .trim()
-          .toLowerCase() || "tcp";
+    slashParts.length > 1 ? slashParts.slice(1).join("/").trim().toLowerCase() || "tcp" : "tcp";
   const parts = splitOutsideVars(mapping, ":").map((part) => part.trim());
   if (parts.length < 1 || parts.length > 3) return null;
   const containerText = parts[parts.length - 1] ?? "";
