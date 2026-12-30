@@ -5,10 +5,12 @@
 # `port` stays the one Flisk health-checks and routes through Traefik. A reverse proxy (Caddy on 80 and 443) or a service with a
 # second listener (a SOCKS proxy next to HTTP) also needs plain host ports. They are published on 127.0.0.1 unless an entry opts
 # in with "bind": "0.0.0.0", which a self-hosted app needs so phones and TVs on the same network can reach it. The host port
-# defaults to the container port. An entry may give `publish` instead of `hostPort` and `bind`: the host side of the Compose
-# mapping, "${WEB_HTTP_BIND:-127.0.0.1:80}", so a Compose project's `.env` setting keeps working (#2947). It is written
-# into the file as it is, so only digits, ".", ":", ${NAME:-default}, ${NAME-default} and ${NAME} (value from the .env) are accepted. Keep in step with extraPortsErrors in
-# cli/src/utils/service-manifest.ts and extraPortsOf in cli/src/utils/status-ports.ts. This file has no load() on purpose.
+# An entry may give `publish` instead of `hostPort` and `bind`: the host side of the Compose mapping,
+# "${WEB_HTTP_BIND:-127.0.0.1:80}", "${CODECOV_PORT-8080}", "${REDIS_PORT}", or "${WEB_PORT:?missing WEB_PORT}", so a
+# Compose project's `.env` setting keeps working (#2947). It is written into the file as it is, so only digits, ".", ":",
+# ${NAME:-default}, ${NAME-default}, ${NAME}, ${NAME:?message} and ${NAME?message} (message limited to printable ASCII without
+# quotes, $, backslashes or braces) are accepted. Keep in step with extraPortsErrors in cli/src/utils/service-manifest.ts and
+# extraPortsOf in cli/src/utils/status-ports.ts. This file has no load() on purpose.
 # =============================================================================
 
 _PROTOCOLS = ["tcp", "udp"]
@@ -26,6 +28,8 @@ _DIGITS = "0123456789"
 _LITERAL = _DIGITS + ".:"
 _NAME_START = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
 _NAME_CHARS = _NAME_START + _DIGITS
+# Printable ASCII (0x20..0x7E) minus `"`, `$`, `\`, `{`, `}` so a custom `:?` message cannot break YAML quoting or interpolate.
+_REQUIRED_MSG_CHARS = " !#%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz|~"
 
 
 def _only(text, allowed):
@@ -58,22 +62,41 @@ def _publish_default(value, field):
         fail("MANIFEST ERROR: '{}.publish' accepts digits, '.', ':' and ${{NAME:-default}} only".format(field))
     for part in parts[1:]:
         body, closed, tail = part.partition("}")
-        name, has_default, default = body.partition(":-")
-        if not has_default:
-            # ${NAME-default}: Compose uses the default only when NAME is unset. A name has no '-', so the first one splits it.
-            name, has_default, default = body.partition("-")
         if not closed:
             fail("MANIFEST ERROR: '{}.publish' has a ${{ without a closing }}".format(field))
-        if not name or name[0] not in _NAME_START or not _only(name, _NAME_CHARS):
+        split = 0
+        for c in body.elems():
+            if c not in _NAME_CHARS:
+                break
+            split += 1
+        name = body[:split]
+        rest = body[split:]
+        if not name or name[0] not in _NAME_START:
             fail("MANIFEST ERROR: '{}.publish' variable names must be letters, digits or _".format(field))
         masked += _MASK + tail
-        if not has_default:
+        if rest == "":
             # A bare ${NAME} (any-sync: "127.0.0.1:${REDIS_PORT}"): the value comes from the environment (shell or .env).
             if not _only(tail, _LITERAL):
                 fail("MANIFEST ERROR: '{}.publish' accepts digits, '.', ':' and ${{NAME:-default}} only".format(field))
             unknown = True
             written += "${" + name + ":?" + name + " is not set, add it to .env}" + tail
             continue
+        if rest.startswith(":?") or rest.startswith("?"):
+            msg = rest[2:] if rest.startswith(":?") else rest[1:]
+            if not _only(msg, _REQUIRED_MSG_CHARS):
+                fail("MANIFEST ERROR: '{}.publish' error message for ${{{}}} contains unsupported characters".format(field, name))
+            if not _only(tail, _LITERAL):
+                fail("MANIFEST ERROR: '{}.publish' accepts digits, '.', ':' and ${{NAME:-default}} only".format(field))
+            unknown = True
+            written += "${" + body + "}" + tail
+            continue
+        if rest.startswith(":-"):
+            default = rest[2:]
+        elif rest.startswith("-"):
+            # ${NAME-default}: Compose uses the default only when NAME is unset.
+            default = rest[1:]
+        else:
+            fail("MANIFEST ERROR: '{}.publish' variable names must be letters, digits or _".format(field))
         if not default or not _only(default, _LITERAL) or not _only(tail, _LITERAL):
             fail("MANIFEST ERROR: '{}.publish' defaults must be a port or address:port".format(field))
         resolved += default + tail
