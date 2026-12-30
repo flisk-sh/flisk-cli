@@ -91,7 +91,7 @@ code{font:13px ui-monospace,Menlo,monospace;word-break:break-all}
 <header>
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="22" height="22">Flisk</a>
 <nav><a href="https://flisk.si">Products</a><a href="https://flisk.sh">Docs</a><a href="https://github.com/flisk-sh">Community</a><a href="#mcp">MCP</a><a href="${SOURCE}">Source</a></nav>
-<div class="acts"><a class="login" href="https://chat.flisk.si/auth/start">Log in</a><a class="start" href="https://chat.flisk.si/">Get started</a></div>
+<div class="acts"><a class="login" href="https://chat.flisk.si/auth/start">Sign in</a><a class="start" href="https://chat.flisk.si/">Get started</a></div>
 </header>
 <main>
 <div class="hero">
