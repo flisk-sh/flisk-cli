@@ -26,7 +26,6 @@ import {
   toMachineError,
   writeMachineError,
 } from "../utils/machine-output.js";
-import { shellQuote } from "../utils/native-container.js";
 import {
   dependencyWaves,
   isProcessAlive,
@@ -330,9 +329,7 @@ export const restartCommand = addProjectOption(new Command("restart"), "restart"
           outcome.reason === `"${resourceName}" is not part of this run`
         ) {
           const message = `${resourceName} was not started in this run.`;
-          const suggestions = [
-            `Stop this run and start the service with: flisk down && flisk up --only ${shellQuote(resourceName)}`,
-          ];
+          const suggestions = ["Restart the full project with: flisk down && flisk up"];
           if (options.json) {
             console.log(
               JSON.stringify(

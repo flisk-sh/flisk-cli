@@ -346,7 +346,7 @@ describe("restart command unit tests", () => {
     });
   });
 
-  it("reports a service outside the run with a start command and no previous logs", async () => {
+  it("suggests restarting the full project for a service outside the run in text and JSON", async () => {
     discovery.createDiscoveryContext.mockReturnValue({
       resources: [{ name: "api", config: { appName: "api", command: "node api.js" } }],
     });
@@ -358,8 +358,17 @@ describe("restart command unit tests", () => {
     const { stderr, exitCode } = await runRestart(["api"]);
     expect(exitCode).toBe(1);
     expect(stderr).toContain("api was not started in this run");
-    expect(stderr).toContain("flisk down && flisk up --only api");
+    const suggestion = "Restart the full project with: flisk down && flisk up";
+    expect(stderr).toContain(suggestion);
+    expect(stderr).not.toContain("--only");
     expect(stderr).not.toContain("did not come back");
+
+    const result = await runRestart(["api", "--json"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.envelope?.errors[0]).toMatchObject({
+      code: "SERVICE_NOT_IN_RUN",
+      suggestions: [suggestion],
+    });
   });
 
   it("returns the supervised restart with runtime: native in --json mode", async () => {

@@ -1,0 +1,1 @@
+- When a service was added after startup, `flisk restart` now suggests restarting the full project so the other services come back too (#1541).
