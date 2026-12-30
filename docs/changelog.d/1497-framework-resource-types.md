@@ -1,1 +1,0 @@
-- `flisk resource` reports every resource type that accepts `--framework` when the option is used on an unsupported type (#1497).
