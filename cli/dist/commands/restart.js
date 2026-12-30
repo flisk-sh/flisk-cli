@@ -13,7 +13,7 @@ import { createMachineEnvelope, toMachineError, writeMachineError, } from "../ut
 import { dependencyWaves, isProcessAlive, readNativeRunState, requestNativeRestart, } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { withFailureLogs } from "../utils/native-up.js";
-import { PROFILE_NAME, profilesOf } from "../utils/profiles.js";
+import { applyProfiles, PROFILE_NAME, profilesOf } from "../utils/profiles.js";
 import { addProjectOption, resolveCommandProject } from "../utils/project-resolution.js";
 import { isTiltAvailable, runTilt } from "../utils/tilt.js";
 import { isTiltConnectionFailure } from "../utils/tilt-logs.js";
@@ -23,14 +23,28 @@ import { isValidPort } from "../utils/validation.js";
 // Cover single-profile services first so a shared profile can satisfy the others.
 function restartSuggestion(root, resources, requested) {
     const running = readNativeRunState(root)?.services ?? {};
-    const choices = resources
-        .filter(({ name }) => name === requested || Object.hasOwn(running, name))
-        .map((resource) => profilesOf(resource).filter((name) => PROFILE_NAME.test(name)))
-        .sort((a, b) => a.length - b.length);
+    const required = new Set([...Object.keys(running), requested]);
+    const edges = dependencyEdges([...resources]);
     const selected = new Set();
-    for (const names of choices) {
-        if (names[0] && !names.some((name) => selected.has(name)))
-            selected.add(names[0]);
+    // Each added profile may start other services with dependencies of their own.
+    // Stop when every enabled service's dependencies are already accounted for.
+    let previousSize = 0;
+    while (required.size !== previousSize) {
+        previousSize = required.size;
+        const choices = resources
+            .filter(({ name }) => required.has(name))
+            .map((resource) => profilesOf(resource).filter((name) => PROFILE_NAME.test(name)))
+            .sort((a, b) => a.length - b.length);
+        for (const names of choices) {
+            if (names[0] && !names.some((name) => selected.has(name)))
+                selected.add(names[0]);
+        }
+        for (const resource of applyProfiles(resources, [...selected]).kept) {
+            if (resource.config?.enabled === false)
+                continue;
+            for (const dependency of edges.get(resource.name) ?? [])
+                required.add(dependency);
+        }
     }
     const flags = selected.size ? ` --profile ${[...selected].sort().join(" ")}` : "";
     return `Restart the full project with: flisk down && flisk up${flags}`;

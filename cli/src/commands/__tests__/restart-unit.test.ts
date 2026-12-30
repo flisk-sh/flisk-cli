@@ -372,7 +372,7 @@ describe("restart command unit tests", () => {
   });
 
   it.each([
-    { profiles: ["dev"], flags: "admin dev" },
+    { profiles: ["dev"], flags: "admin cache data dev" },
     { profiles: ["dev", "admin"], flags: "admin" },
     { profiles: [], flags: "admin" },
   ])(
@@ -383,6 +383,18 @@ describe("restart command unit tests", () => {
           { name: "api", config: { command: "node api.js", profiles } },
           { name: "web", config: { command: "node web.js" } },
           { name: "dashboard", config: { command: "node dashboard.js", profiles: ["admin"] } },
+          // Enabling dev also starts worker, which pulls in db. The data profile
+          // brings in a second service with a dependency of its own.
+          {
+            name: "worker",
+            config: { command: "node worker.js", profiles: ["dev"], dependsOn: ["db"] },
+          },
+          { name: "db", config: { command: "node db.js", profiles: ["data"] } },
+          {
+            name: "sync",
+            config: { command: "node sync.js", profiles: ["data"], dependsOn: ["cache"] },
+          },
+          { name: "cache", config: { command: "node cache.js", profiles: ["cache"] } },
           { name: "unused", config: { command: "node unused.js", profiles: ["extra"] } },
         ],
       });
