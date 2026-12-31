@@ -1,1 +1,0 @@
-- When a service was added after startup, `flisk restart` now suggests starting it alongside the current services and their dependencies (#1541).

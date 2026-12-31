@@ -1,1 +1,0 @@
-- Local Next.js frontends now probe `/health/` instead of `/` and configure `logging.incomingRequests.ignore` for only the health route, keeping `flisk up` and `flisk logs` quiet while still logging browser requests and detecting unhealthy servers (#1540).
