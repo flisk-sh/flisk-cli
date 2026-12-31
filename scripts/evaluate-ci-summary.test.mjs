@@ -143,7 +143,9 @@ describe("CI summary and fork notice workflow contracts (#467)", () => {
 			}
 		}
 		assert.ok(workflow.jobs.bot.concurrency?.group, "pr-bot.yml must declare job concurrency");
-		assert.equal(workflow.jobs.bot.concurrency["cancel-in-progress"], true);
+		// A cancelled or replaced run is a red cross on main, so every run waits its turn.
+		assert.equal(workflow.jobs.bot.concurrency["cancel-in-progress"], false);
+		assert.equal(workflow.jobs.bot.concurrency.queue, "max");
 		assert.ok(workflow.permissions, "pr-bot.yml must declare top-level permissions");
 	});
 

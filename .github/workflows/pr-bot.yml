@@ -41,12 +41,12 @@ jobs:
         && ((github.event.workflow_run.head_repository.full_name != github.repository
             && (github.event.workflow_run.name != 'GEL' || github.event.action != 'completed'))
           || (github.event.workflow_run.name == '🔀 PR | CI | Checks' && github.event.action == 'completed')))
-    # At job level, so a run whose job is skipped never cancels one that is working. One group per PR and event kind: a
-    # `labeled` run never cancels a labeling run (its replacement would skip the labeler), and a GEL run never cancels the
-    # readiness pass of a CI Checks run.
+    # At job level, so a run whose job is skipped never queues behind one that is working. One group per PR and event kind.
+    # Runs wait their turn instead of being cancelled: a cancelled run of a `workflow_run` event is a red cross on main.
     concurrency:
       group: pr-bot-${{ github.event.pull_request.number || format('{0}:{1}', github.event.workflow_run.head_repository.owner.login, github.event.workflow_run.head_branch) || inputs.pr || github.run_id }}-${{ github.event_name }}-${{ github.event.action == 'labeled' && 'manual-label' || github.event.workflow_run.name || 'auto' }}
-      cancel-in-progress: true
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
