@@ -1,0 +1,1 @@
+- `flisk import` keeps a database URL whose password comes from `.env`, such as `postgres://app:${DB_PASSWORD}@db/app`, so the imported app starts without hand edits.

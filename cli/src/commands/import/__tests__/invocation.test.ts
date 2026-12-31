@@ -24,6 +24,11 @@ describe("flisk-import invocation contract", () => {
     expect(IMPORT_PACKAGE).toMatch(/^flisk-import@\d+\.\d+\.\d+$/);
   });
 
+  it("pins an importer that keeps a URL whose password comes from .env (0.21.1 or later)", () => {
+    const version = IMPORT_PACKAGE.split("@")[1] ?? "";
+    expect(version.localeCompare("0.21.1", "en", { numeric: true })).toBeGreaterThanOrEqual(0);
+  });
+
   it("honours FLISK_IMPORT_PACKAGE only when it is a safe package spec", () => {
     expect(importInvocation([], { FLISK_IMPORT_PACKAGE: "flisk-import@1" }, "linux").pkg).toBe(
       "flisk-import@1",
