@@ -48,7 +48,7 @@ export function isLocalScaffoldType(resourceType: string): boolean {
 /**
  * The scaffolds listen on every interface because a container needs that. On your own computer that would put the app
  * on the café wifi, so every generated listener is pointed at localhost: a literal 0.0.0.0, Bun's default (Hono's
- * `export default { port }`), and Go's `":" + port`. Flisk's own probes and the website's proxy all use localhost.
+ * `export default { port }`), Go's `":" + port` and Blood's `ANY_ADDR`. Flisk's own probes and the website's proxy all use localhost.
  */
 export function bindToLocalhost(tasks: FileGenerationTask[]): void {
   for (const task of tasks) {
@@ -57,6 +57,12 @@ export function bindToLocalhost(tasks: FileGenerationTask[]): void {
       .replaceAll("0.0.0.0", "localhost")
       .replace(/export default \{(\s*)port,/, "export default {$1hostname: 'localhost',$1port,")
       .replace('http.ListenAndServe(":"+port', 'http.ListenAndServe("localhost:"+port')
+      // Blood names the address: its wildcard constant, and the comment that says why it is there.
+      .replace("addr: http.ANY_ADDR", "addr: http.LOOPBACK")
+      .replace(
+        "// Every interface, not only loopback: Traefik calls from another container.",
+        "// Loopback only: a local process has no Traefik container in front of it.",
+      )
       // The agent template explains its '0.0.0.0' bind for Traefik; keep the comment true after the rewrite.
       .replace(
         "// Bind beyond loopback: Traefik reaches the container over the Docker network.",

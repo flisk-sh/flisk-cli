@@ -91,8 +91,9 @@ describe("scaffolded backends", () => {
 
     expect(usesTheRule).toBe(true);
     expect(source).not.toMatch(/Access-Control-Allow-Origin["'], ["']\*/);
-    // A list of allowed origins is fine when it holds the origin that passed the rule (Blood), never a wildcard.
-    expect(source).not.toMatch(/allow_origins\s*[=:]\s*\[\s*["']\*/);
+    // Only Blood lists an allowed origin, and it may only be the one that just passed the rule.
+    const listed = _id === "blood" ? source.replaceAll("allow_origins: [origin],", "") : source;
+    expect(listed).not.toContain("allow_origins");
     expect(source).not.toContain("origin: '*'");
   });
 });

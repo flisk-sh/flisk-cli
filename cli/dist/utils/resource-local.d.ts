@@ -27,7 +27,7 @@ export declare function isLocalScaffoldType(resourceType: string): boolean;
 /**
  * The scaffolds listen on every interface because a container needs that. On your own computer that would put the app
  * on the café wifi, so every generated listener is pointed at localhost: a literal 0.0.0.0, Bun's default (Hono's
- * `export default { port }`), and Go's `":" + port`. Flisk's own probes and the website's proxy all use localhost.
+ * `export default { port }`), Go's `":" + port` and Blood's `ANY_ADDR`. Flisk's own probes and the website's proxy all use localhost.
  */
 export declare function bindToLocalhost(tasks: FileGenerationTask[]): void;
 /** `flisk up` on your computer starts plain processes and no Tilt, so the starter pages must not link to its UI. */

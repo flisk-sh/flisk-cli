@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest";
-import { LOCAL_FRONTEND_CORS_REASON } from "../utils/generated-cors.js";
-import { BLOOD_DEV_COMMAND, bloodBackendProvider } from "./blood.js";
-import { getBackendLanguage } from "./registry.js";
+import { LOCAL_FRONTEND_CORS_REASON } from "../../utils/generated-cors.js";
+import { bindToLocalhost } from "../../utils/resource-local.js";
+import { BLOOD_DEV_COMMAND, bloodBackendProvider } from "../blood.js";
+import { getBackendLanguage } from "../registry.js";
 
 const files = () =>
   Object.fromEntries(
@@ -31,5 +32,22 @@ describe("the Blood backend provider", () => {
     expect(source).toContain(LOCAL_FRONTEND_CORS_REASON);
     expect(source).toContain('listening on 0.0.0.0:$port"');
     expect(source).not.toContain("undefined");
+  });
+});
+
+describe("a local Blood scaffold", () => {
+  it("listens on loopback only", () => {
+    const tasks = (bloodBackendProvider.createFiles?.("api") ?? []).map((file) => ({
+      type: "text" as const,
+      ...file,
+    }));
+    bindToLocalhost(tasks);
+    const source = String(tasks.find((task) => task.filename === "main.blood")?.content);
+    expect(source).toContain("addr: http.LOOPBACK");
+    expect(source).not.toContain("ANY_ADDR");
+  });
+
+  it("installs with one command, as `flisk create` runs it without a shell", () => {
+    expect(bloodBackendProvider.installHint.split("#")[0].trim()).toBe("blood pkg lock");
   });
 });

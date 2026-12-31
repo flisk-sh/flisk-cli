@@ -12,7 +12,8 @@ export const bloodBackendProvider = {
     devCommand: BLOOD_DEV_COMMAND,
     watch: ["**/*.blood", "package.lock"],
     gitignore: [".blood/", "/app"],
-    installHint: "blood pkg lock && blood test   # optional: Docker builds the image for you",
+    // One command: `flisk create` runs what stands before the `#` without a shell, so `&&` would reach Blood as an argument.
+    installHint: "blood pkg lock   # optional, then `blood test`: Docker builds the image for you",
     createFiles(name) {
         return [
             {
