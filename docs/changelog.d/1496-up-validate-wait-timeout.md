@@ -1,1 +1,0 @@
-- `flisk up --wait-timeout` now validates the timeout even when `--wait` is omitted, exiting 2 on invalid values (#1496).

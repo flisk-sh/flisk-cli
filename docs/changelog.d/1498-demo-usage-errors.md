@@ -1,1 +1,0 @@
-- Demo and starter commands now reject unknown options and extra arguments with exit code 2 and the relevant help command (#1498).

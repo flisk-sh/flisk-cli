@@ -1,1 +1,0 @@
-- A new Bun worker no longer polls its queue nonstop when `WORKER_POLL_INTERVAL` is something like `5s` or `abc`. It logs the ignored value and uses the default; `WORKER_MAX_RETRIES` and `WORKER_BATCH_SIZE` are checked the same way (#1501).
