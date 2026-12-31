@@ -45,7 +45,7 @@ jobs:
     needs: [resolve, package]
     # Nothing to publish or pin: no gate. It reads every check on main's commit, and a merge seconds later cancels some of them.
     if: always() && needs.package.result == 'success' && needs.resolve.outputs.done != 'true'
-    uses: flisk-sh/.github/.github/workflows/release-gate.yml@d091e2fdb5fcc7346cec2b4a6c051cee2949e468 # v1.5.0 (+d091e2f)
+    uses: flisk-sh/.github/.github/workflows/release-gate.yml@95cacd6256002a667d4b8ed6632d78c1b059a6d8 # v1.5.0 (+d091e2f)
     with:
       # the default, plus Dependabot's own update job: it runs on main's commit and says nothing about the release (1.4.89). The name ends at a tab.
       # "PR bot" writes comments and labels; a newer run cancels the older one, which stopped 1.4.93. Only cancelled is skipped, never a failure
