@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { FliskError } from "../utils/errors.js";
 import { suggestClosest } from "../utils/suggestions.js";
+import { bloodBackendProvider } from "./blood.js";
 import { bunBackendProvider } from "./bun.js";
 import { goBackendProvider } from "./go.js";
 import { javaBackendProvider } from "./java.js";
@@ -22,6 +23,7 @@ export const BACKEND_LANGUAGES: Record<string, BackendLanguageProvider> = {
   node: nodeBackendProvider,
   rattle: rattleBackendProvider,
   java: javaBackendProvider,
+  blood: bloodBackendProvider,
 };
 
 /**

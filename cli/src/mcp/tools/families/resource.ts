@@ -349,7 +349,7 @@ export const resourceCreateArgs = argSpec(
     option("--language", {
       as: "name",
       description:
-        "Backend language: bun (default), python, go, rust, node, rattle, java (java also for --type worker, mcp and agent)",
+        "Backend language: bun (default), python, go, rust, node, rattle, java, blood (java also for --type worker, mcp and agent)",
     }),
     option("--port", {
       as: "port",

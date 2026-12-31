@@ -97,6 +97,15 @@ export const TOOL_CATALOG = [
         args: ["--type", "backend", "--language", "java"],
     },
     {
+        id: "blood",
+        title: "Blood",
+        group: "backend",
+        aliases: ["bloodlang"],
+        status: "resource",
+        defaultName: "server",
+        args: ["--type", "backend", "--language", "blood"],
+    },
+    {
         id: "spring-boot",
         title: "Spring Boot (Java)",
         group: "backend",

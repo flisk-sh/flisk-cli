@@ -146,7 +146,7 @@ To make an honest assessment, there are architectural and organizational scenari
 3. **Non-containerized software:** Applications that run as native desktop applications, mobile runtimes, or bare-metal binaries without containerization cannot be orchestrated by Flisk.
 4. **Already well-served by simple Compose or custom Tiltfiles:** If your project consists of two or three stable services with a working `compose.yaml`, or if your team already maintains an effective `Tiltfile`, introducing Flisk adds an unnecessary manifest layer.
 5. **Proprietary cloud services without local container emulators:** If your architecture depends heavily on proprietary managed cloud services that lack containerized emulators (e.g. specialized cloud AI services or complex IAM/VPC topologies), local orchestration cannot replicate the cloud environment.
-6. **Code generation outside TypeScript/Bun:** Flisk's built-in application scaffolding generators (`flisk resource --type backend/frontend`) are TypeScript-first. Go, Python, Rust and Java each have one starter service (`--language`). Any other framework or language runs as a bring-your-own resource (`appType: "bring-your-own"`), and Flisk does not write its source code.
+6. **Code generation outside TypeScript/Bun:** Flisk's built-in application scaffolding generators (`flisk resource --type backend/frontend`) are TypeScript-first. Go, Python, Rust, Java and Blood each have one starter service (`--language`). Any other framework or language runs as a bring-your-own resource (`appType: "bring-your-own"`), and Flisk does not write its source code.
 
 ## Further Reading
 

@@ -22,8 +22,9 @@ const LANGUAGE_LABELS = {
   rust: "Rust",
   rattle: "Rattle",
   java: "Java",
+  blood: "Blood",
 };
-const LANGUAGE_ORDER = ["bun", "node", "python", "go", "rust", "rattle", "java"];
+const LANGUAGE_ORDER = ["bun", "node", "python", "go", "rust", "rattle", "java", "blood"];
 
 const FRONTEND_LABELS = {
   react: "React",
@@ -67,8 +68,9 @@ const NON_JS_LANGUAGE_FRAMEWORKS = {
   go: "Go net/http",
   rattle: "Rattle std::net",
   java: "Quarkus",
+  blood: "Blood http",
 };
-const NON_JS_LANGUAGE_ORDER = ["python", "rust", "go", "rattle", "java"];
+const NON_JS_LANGUAGE_ORDER = ["python", "rust", "go", "rattle", "java", "blood"];
 /**
  * Framework ids that are an alias for a language backend (`--framework fastapi` is `--language python`, #548).
  * `flisk resource --frameworks` lists them but the language row already counts that framework, so counting

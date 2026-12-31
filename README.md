@@ -18,7 +18,7 @@
 </div>
 
 <p align="center">
-<img src="docs/assets/ecosystem.svg" alt="The Flisk ecosystem: bring an app (Rust, Go, Python, TypeScript, JVM, Ruby, PHP) from a Compose file, a Tiltfile, a Dockerfile or any image; flisk up runs 96 building blocks: 7 languages, 10 web frameworks, 13 API frameworks, 13 resource types, 11 data and AI services, 25 MCP tools and 17 starter projects; export writes render.yaml or wrangler.toml; a radar watches every running part" width="100%" />
+<img src="docs/assets/ecosystem.svg" alt="The Flisk ecosystem: bring an app (Rust, Go, Python, TypeScript, JVM, Ruby, PHP) from a Compose file, a Tiltfile, a Dockerfile or any image; flisk up runs 98 building blocks: 8 languages, 10 web frameworks, 14 API frameworks, 13 resource types, 11 data and AI services, 25 MCP tools and 17 starter projects; export writes render.yaml or wrangler.toml; a radar watches every running part" width="100%" />
 </p>
 
 ## What is Flisk?
@@ -725,6 +725,7 @@ Runnable examples show Flisk on real stacks. Start with the smallest one:
 | [one-backend](examples/one-backend/README.md) | One Bun/TypeScript backend with Postgres |
 | [one-backend-python](examples/one-backend-python/README.md) | A Python backend in the same local stack |
 | [one-backend-java](examples/one-backend-java/README.md) | A Java (Quarkus) backend in the same local stack |
+| [one-backend-blood](examples/one-backend-blood/README.md) | A Blood backend in the same local stack |
 | [one-backend-helm](examples/one-backend-helm/README.md) | Working alongside Helm |
 | [byo](examples/byo/README.md) | Bringing your own existing resources |
 | [byo-jobs](examples/byo-jobs/README.md) | Bring-your-own jobs |

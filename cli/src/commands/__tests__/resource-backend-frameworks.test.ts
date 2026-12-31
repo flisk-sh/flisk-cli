@@ -199,6 +199,7 @@ describe("backend framework inventory", () => {
       .filter((language) => language.createFiles)
       .map((language) => language.id);
     expect(runtimeOwningLanguages.sort()).toEqual([
+      "blood",
       "go",
       "java",
       "node",

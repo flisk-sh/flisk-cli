@@ -43,6 +43,7 @@ const INSTALL_HELP = {
     bun: `Bun: ${BUN_NPM_COMMAND} (or: ${bunInstallCommand})`,
     go: "Go: https://go.dev/dl",
     cargo: "Rust: https://rustup.rs",
+    blood: "Blood: https://github.com/anomalyco/blood#get-started",
     mvn: "Maven, and Java 21 or newer: https://maven.apache.org/install.html",
     python3: "Python: https://www.python.org/downloads",
     uvicorn: "uvicorn: pip install uvicorn",

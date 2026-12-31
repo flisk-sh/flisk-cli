@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { FliskError } from "../utils/errors.js";
 import { suggestClosest } from "../utils/suggestions.js";
+import { bloodBackendProvider } from "./blood.js";
 import { bunBackendProvider } from "./bun.js";
 import { goBackendProvider } from "./go.js";
 import { javaBackendProvider } from "./java.js";
@@ -19,6 +20,7 @@ export const BACKEND_LANGUAGES = {
     node: nodeBackendProvider,
     rattle: rattleBackendProvider,
     java: javaBackendProvider,
+    blood: bloodBackendProvider,
 };
 /**
  * The frameworks a language offers beside its default one, by `--framework` id. Each is a whole scaffold whose `id` is the

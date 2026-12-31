@@ -25,6 +25,10 @@ const SCAFFOLD_EXPECTATIONS = {
             "src/test/java/app/ApiResourceTest.java",
         ],
     },
+    "blood-api": {
+        language: "blood",
+        files: [".gitignore", "main.blood", "package.blood", "service.json"],
+    },
     "node-api": {
         language: "node",
         files: [
@@ -43,6 +47,7 @@ const GITIGNORE_EXPECTATIONS = {
     "go-api": "/go-api\n/go-api.exe\n",
     "rust-api": "target/\n",
     "java-api": "target/\n",
+    "blood-api": ".blood/\n/app\n",
     "node-api": "dist/\ncoverage/\n*.tsbuildinfo\n",
     "bun-api": "dist/\ncoverage/\n*.tsbuildinfo\n",
 };

@@ -1157,7 +1157,7 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
     .option("-t, --type <type>", `Resource type: ${formatCreatableResourceTypes()}`, DEFAULT_RESOURCE_TYPE)
     .option("--framework <id>", "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3, fastapi (the Python backend), quarkus or spring-boot (the Java backends) (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq; storage minio (default); mail mailpit (default); payment stripe-mock (default)")
     .option("--frameworks", `List registered frameworks for the resource type and exit (${FRAMEWORK_RESOURCE_TYPES.map((type) => `--type ${type}`).join(", ")})`)
-    .option("--language <id>", "Backend language: bun (default), python, go, rust, node, rattle, java (java also for --type worker, mcp and agent)")
+    .option("--language <id>", "Backend language: bun (default), python, go, rust, node, rattle, java, blood (java also for --type worker, mcp and agent)")
     .option("-s, --stack <stack>", `Stack to assign resource to (default: "${DEFAULT_STACK_NAME}" for a new project)`)
     .option("-p, --path <path>", "Custom path for resource directory")
     .option("--resource-path <path>", "Alias for --path (for backward compatibility)")

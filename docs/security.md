@@ -49,7 +49,7 @@ Every third-party image that Flisk generates or ships, with the tag in the sourc
 | `golang` | `1.27-bookworm` | Generated Go `Dockerfile` | Minor line plus digest; official |
 | `rust` | `1-slim-bookworm` | Generated Rust `Dockerfile` | Major line plus digest; official |
 | `python` | `3.12-slim` | Generated Python `Dockerfile` | Minor line plus digest; official |
-| `debian` | `bookworm-slim` | Runtime stage of the generated Go and Rust `Dockerfile` | Release name plus digest; official |
+| `debian` | `bookworm-slim` | Runtime stage of the generated Go and Rust `Dockerfile`, every stage of the generated Blood `Dockerfile` | Release name plus digest; official |
 | `maven` | `3-eclipse-temurin-21` | Build stage of the generated Java `Dockerfile` | Java 21 LTS line plus digest; official |
 | `eclipse-temurin` | `21-jre` | Runtime stage of the generated Java `Dockerfile` | Java 21 LTS line plus digest; official |
 | `sablierapp/sablier` | `1.18.0` | Idle stop (premium) | Exact version; the upstream project's own image |

@@ -135,6 +135,6 @@ Use Flisk to add a worker called jobs-worker, an MCP tools server called orders-
 ## Stuck?
 
 - **Two services share a port:** open each `service.json` and give them different ports, then run `flisk config verify`.
-- **Other languages for a backend:** `--language python`, `go`, `rust`, `node`, `rattle` or `java`.
+- **Other languages for a backend:** `--language python`, `go`, `rust`, `node`, `rattle`, `java` or `blood`.
 - **The agent says `input_required`:** the text goes in a field called `input`, as in step 9.
 - **Know the tool, not the flag?** `flisk tool add react`, `flisk tool add postgresql` or `flisk tool add rag` picks the resource type for you. See [Add a tool by name](../add-a-tool.md).

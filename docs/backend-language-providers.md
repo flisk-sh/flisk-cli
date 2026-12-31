@@ -1,6 +1,6 @@
 # Contributing a backend language provider
 
-`flisk resource --type backend` scaffolds Bun + Hono. That is the historical default and it does not change: omit `--language` and the output is byte-identical to before providers existed. Python, Go, Rust, Node, Rattle and Java are explicit, opt-in providers. Add one language per pull request, using a lowercase id. Start by copying the Python provider and its tests.
+`flisk resource --type backend` scaffolds Bun + Hono. That is the historical default and it does not change: omit `--language` and the output is byte-identical to before providers existed. Python, Go, Rust, Node, Rattle, Java and Blood are explicit, opt-in providers. Add one language per pull request, using a lowercase id. Start by copying the Python provider and its tests.
 
 Frontend frameworks follow a [similar recipe](frontend-framework-providers.md). The difference is deliberate: frontend providers all produce Vite apps that share one Docker and nginx path, while a Python process needs its own base image and reload command. Backend providers therefore own their Dockerfile and reload behavior; everything else stays shared.
 
@@ -231,6 +231,25 @@ stage downloads the pinned archive and checks its sha256, `build` runs `rattle-b
 binary and checks `GET /health`, and a `debian:bookworm-slim` `production` stage carries the binary and `curl`. Like Rust it
 has no live update: Tilt rebuilds the image when a `.rt` file changes. Until a toolchain is pinned, the `toolchain` stage
 fails with that reason and the rest of the stack still starts.
+
+## Blood
+
+`flisk resource api --type backend --language blood --stack shop` scaffolds `package.blood` and `main.blood`: an HTTP server on
+Blood's own [`http` package](https://github.com/anomalyco/blood/blob/main/docs/guide/http.md), with `GET /` and `GET /health`,
+a `PORT` read that falls back to 3000, a `0.0.0.0` bind, the local frontend CORS rule and tests. [Blood](https://github.com/anomalyco/blood)
+is an early pre-alpha language that compiles to native code.
+
+The engine generates the image: a `debian:bookworm-slim` stage downloads the pinned Blood release (`BLOOD_VERSION` in
+`language_dockerfile.star`) and checks its sha256, `build` compiles with Clang 16, `test` runs `blood test`, and a
+`debian:bookworm-slim` `production` stage carries the binary and `curl`. It builds for amd64 and arm64, with `BLOOD_CPU=generic`.
+Like Rust it has no live update: Tilt rebuilds the image when a watched file changes. A cache mount keeps the fetched packages
+and compiled definitions between builds.
+
+The scaffold has no `package.lock`, so the image writes one with `blood pkg lock` on every build. Run `blood pkg lock` yourself
+and commit the file to keep the dependencies fixed. Upgrading Blood means changing the version and both sha256 sums together.
+Before 1.0, a new Blood release can break your source.
+
+[`examples/one-backend-blood`](../examples/one-backend-blood/README.md) is the generated service, ready to run.
 
 ## Java
 

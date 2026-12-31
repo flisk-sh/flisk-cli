@@ -85,6 +85,9 @@
 				},
 				"java": {
 					"leg": "resource-types/backend"
+				},
+				"blood": {
+					"leg": "resource-types/backend"
 				}
 			},
 			"interactions": []

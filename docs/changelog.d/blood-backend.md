@@ -1,0 +1,1 @@
+- `flisk resource <name> --type backend --language blood` (or `flisk tool add blood`) scaffolds a backend in [Blood](https://github.com/anomalyco/blood) that `flisk up` builds and runs.

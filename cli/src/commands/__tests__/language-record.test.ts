@@ -77,6 +77,7 @@ if is_provider_owned_language({'appType': 'frontend', 'language': 'java'}): fail
       node: [false, false],
       rattle: [true, true],
       java: [true, false],
+      blood: [true, true],
     });
   });
 });

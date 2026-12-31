@@ -37,6 +37,7 @@ Tools that add a resource need a Flisk project: outside one, `flisk tool add rea
 | Backend | `nodejs` | adds a resource | `flisk resource server --type backend --language node` |
 | Backend | `fastapi` | adds a resource | `flisk resource server --type backend --language python` (Python 3.12 + FastAPI) |
 | Backend | `quarkus` (also `java`) | adds a resource | `flisk resource server --type backend --language java` (Java 21 + Quarkus) |
+| Backend | `blood` (also `bloodlang`) | adds a resource | `flisk resource server --type backend --language blood` ([Blood](https://github.com/anomalyco/blood)) |
 | Backend | `spring-boot` (also `spring`) | adds a resource | `flisk resource server --type backend --framework spring-boot` (Java 21 + Spring Boot) |
 | Data | `postgresql` | adds a resource | The project's shared Postgres: `flisk resource db --type database` |
 | Data | `mysql` | adds a resource | `flisk resource mysql --type database --framework mysql` |

@@ -1,0 +1,21 @@
+{
+  "port": 4000,
+  "dependsOn": [],
+  "dev": {
+    "command": "blood run",
+    "watch": [
+      "**/*.blood",
+      "package.lock"
+    ]
+  },
+  "healthCheckPath": "/health",
+  "$schema": "https://flisk.sh/schema.service.json",
+  "schemaVersion": 1,
+  "appName": "api-backend",
+  "appType": "backend",
+  "featuresEnabled": [],
+  "name": "api-backend",
+  "type": "backend",
+  "stack": "one-backend-blood",
+  "language": "blood"
+}
