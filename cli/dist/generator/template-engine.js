@@ -1070,6 +1070,22 @@ function matchesDiffRequest(file, requested) {
 function diffLines(text) {
     return text === "" ? [] : text.replace(/\n$/, "").split("\n");
 }
+function diffHunkBounds(oldLines, newLines) {
+    // Trim the common prefix and suffix so the counts and capped body reflect the change, not unchanged lines.
+    let start = 0;
+    while (start < oldLines.length &&
+        start < newLines.length &&
+        oldLines[start] === newLines[start]) {
+        start++;
+    }
+    let endOld = oldLines.length;
+    let endNew = newLines.length;
+    while (endOld > start && endNew > start && oldLines[endOld - 1] === newLines[endNew - 1]) {
+        endOld--;
+        endNew--;
+    }
+    return { start, endOld, endNew };
+}
 export function verifyMasterConfigs(projectRoot, options) {
     const errors = [];
     const warnings = [];
@@ -1083,11 +1099,12 @@ export function verifyMasterConfigs(projectRoot, options) {
         if (errorMessage === undefined) {
             errors.push(`${actual === undefined ? "Missing file" : "Out of sync"}: ${displayPath} (run 'flisk config regenerate')`);
         }
+        const { start, endOld, endNew } = diffHunkBounds(diffLines(actual ?? ""), diffLines(expected));
         const entry = {
             file: displayPath,
             state,
-            linesAdded: diffLines(expected).length,
-            linesRemoved: actual === undefined ? 0 : diffLines(actual).length,
+            linesAdded: endNew - start,
+            linesRemoved: endOld - start,
         };
         if (matchesDiffRequest(displayPath, requestedDiffs)) {
             const { diff, truncated } = createUnifiedDiff(displayPath, actual ?? "", expected);
@@ -1214,19 +1231,7 @@ export function verifyMasterConfigs(projectRoot, options) {
 function createUnifiedDiff(file, actual, expected) {
     const oldLines = diffLines(actual);
     const newLines = diffLines(expected);
-    // Trim the common prefix and suffix so the capped body holds the change, not unchanged lines.
-    let start = 0;
-    while (start < oldLines.length &&
-        start < newLines.length &&
-        oldLines[start] === newLines[start]) {
-        start++;
-    }
-    let endOld = oldLines.length;
-    let endNew = newLines.length;
-    while (endOld > start && endNew > start && oldLines[endOld - 1] === newLines[endNew - 1]) {
-        endOld--;
-        endNew--;
-    }
+    const { start, endOld, endNew } = diffHunkBounds(oldLines, newLines);
     const body = [
         ...oldLines.slice(start, endOld).map((line) => `-${line}`),
         ...newLines.slice(start, endNew).map((line) => `+${line}`),

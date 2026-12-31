@@ -285,18 +285,28 @@ export async function stopRunningStack(stack, options = {}) {
             const result = await stopNative(stack.folder);
             for (const service of result.services)
                 stopped.push(`local ${service}`);
-            if (result.supervisorPid !== undefined)
+            if (result.supervisorPid !== undefined && !result.supervisorSurvived) {
                 stopped.push(`flisk up (pid ${result.supervisorPid})`);
+            }
+            const errors = [];
+            if (result.supervisorSurvived) {
+                errors.push(`flisk up (pid ${result.supervisorPid}) is still running after SIGKILL`);
+            }
+            if (result.survivingServices?.length) {
+                errors.push(`services remained running: ${result.survivingServices.map(({ name, pid }) => `${name} (pid ${pid})`).join(", ")}`);
+            }
+            if (result.unverified?.length) {
+                errors.push("some processes on record could not be proven to be Flisk's and were left alone");
+            }
             return {
-                ok: !result.unverified?.length,
+                ok: errors.length === 0,
                 stopped,
                 ...(result.stale ? { stale: true } : {}),
                 ...(result.unverified?.length ? { unverified: result.unverified } : {}),
-                ...(result.unverified?.length
-                    ? {
-                        error: "some processes on record could not be proven to be Flisk's and were left alone",
-                    }
+                ...(result.survivingServices?.length
+                    ? { survivingServices: result.survivingServices }
                     : {}),
+                ...(errors.length > 0 ? { error: errors.join("; ") } : {}),
             };
         }
         catch (err) {

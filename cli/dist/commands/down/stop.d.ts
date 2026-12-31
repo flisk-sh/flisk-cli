@@ -10,6 +10,11 @@ import { pruneSupersededTiltImages } from "../../utils/tilt-images.js";
  * is not ok and the exit status is 1 (set by the caller).
  */
 export declare function supervisorSurvivalError(stopped: NativeStopResult): JsonError;
+/**
+ * The failure `down` reports when one or more local services survived the stop attempt: the run record is kept,
+ * so the JSON result is not ok and the exit status is 1 (set by the caller).
+ */
+export declare function survivingServicesError(stopped: NativeStopResult): JsonError;
 /** The human summary of a native stop: what stopped, a stale record, and live processes left alone because they were not proven Flisk's. */
 export declare function printNativeStop(stopped: NativeStopResult, scope: "folder" | "project"): void;
 /**

@@ -32,6 +32,8 @@ export declare function dependsOnOf(config: {
     appType?: unknown;
     sidecarOf?: unknown;
 } | undefined): string[];
+/** A copy of a manifest with every reference to the service `from` naming `to` instead, or null when it has none. */
+export declare function renameServiceReferences(config: Record<string, unknown>, from: string, to: string): Record<string, unknown> | null;
 /** service name -> the services it waits for, sorted. A self entry stays, so the cycle check can report it. */
 export declare function dependencyEdges(resources: DiscoveredResource[]): Map<string, string[]>;
 /** Frontends whose `backendName` is no service of this project: nothing for the frontend to wait for or call. */

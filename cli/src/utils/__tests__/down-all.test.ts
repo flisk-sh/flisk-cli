@@ -253,4 +253,44 @@ describe("down --all stopping", () => {
     });
     expect(stopNative).toHaveBeenCalledWith("/work/local");
   });
+
+  it("reports failure when a local service or supervisor survives stop (#1423)", async () => {
+    const stack: RunningStack = {
+      folder: "/work/local",
+      runtime: "local",
+      services: ["api", "web"],
+      ports: [3000],
+      stacks: [],
+      missingFolder: false,
+      tiltPids: [],
+      composeProjects: [],
+      supervisorPid: 102,
+    };
+
+    const withSurvivor = await stopRunningStack(stack, {
+      stopNative: async () => ({
+        wasRunning: true,
+        services: ["web"],
+        supervisorPid: 102,
+        survivingServices: [{ name: "api", pid: 9012 }],
+      }),
+    });
+    expect(withSurvivor).toMatchObject({
+      ok: false,
+      stopped: ["local web", "flisk up (pid 102)"],
+      survivingServices: [{ name: "api", pid: 9012 }],
+    });
+    expect(withSurvivor.error).toContain("api (pid 9012)");
+
+    const withSupervisor = await stopRunningStack(stack, {
+      stopNative: async () => ({
+        wasRunning: true,
+        services: [],
+        supervisorPid: 102,
+        supervisorSurvived: true,
+      }),
+    });
+    expect(withSupervisor).toMatchObject({ ok: false, stopped: [] });
+    expect(withSupervisor.error).toContain("pid 102");
+  });
 });

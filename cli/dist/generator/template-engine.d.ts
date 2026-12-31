@@ -174,9 +174,9 @@ export type VerifyFileState = "missing" | "different";
 export interface VerifyFileDiff {
     file: string;
     state: VerifyFileState;
-    /** Lines in the expected generated file. */
+    /** Lines added in the diff hunk (all lines of the expected file when missing). */
     linesAdded: number;
-    /** Lines in the file on disk (0 when it does not exist). */
+    /** Lines removed in the diff hunk (0 when the file does not exist). */
     linesRemoved: number;
     /** Present only for requested files; capped at VERIFY_DIFF_LINE_LIMIT body lines. */
     diff?: string;

@@ -5,6 +5,8 @@ export type StackResourceConfig = {
     stack?: string;
 };
 export declare function parseStackResourceConfig(content: string, configPath: string): StackResourceConfig;
+/** Call for every manifest before the first write, so a read-only one cannot leave the others half updated (#801). */
+export declare function assertServiceJsonWritable(configPath: string): void;
 /** What the write-back changed: the manifests it reports, and every path that holds new content. */
 export interface StackAssignment {
     assigned: {

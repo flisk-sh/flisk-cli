@@ -281,7 +281,7 @@ export const TOOL_TABLE: readonly FliskToolSpec[] = [
     name: "config_verify",
     title: "Config verify",
     description:
-      "Check that the generated files match .flisk/project.json and that every service.json is valid. By default returns a small summary: every error line and data.diffs entries with file, state (missing or different), linesAdded and linesRemoved, without file bodies. Pass diffFiles (paths from data.diffs, e.g. .flisk/.flisk-out/Tiltfile or Tiltfile) to request diffs for those files only, capped at 200 lines each with a truncation note; the CLI equivalent is flisk config verify --diff <file>. A drifted generated file is fixed with config_regenerate. Set projectPath when the MCP server is not running from the project root.",
+      "Check that the generated files match .flisk/project.json and that every service.json is valid. By default returns a small summary: every error line and data.diffs entries with file, state (missing or different), and changed line counts from the diff hunk (linesAdded and linesRemoved; for a missing file, linesAdded is the expected file's line count and linesRemoved is 0), without file bodies. Pass diffFiles (paths from data.diffs, e.g. .flisk/.flisk-out/Tiltfile or Tiltfile) to request diffs for those files only, capped at 200 lines each with a truncation note; the CLI equivalent is flisk config verify --diff <file>. A drifted generated file is fixed with config_regenerate. Set projectPath when the MCP server is not running from the project root.",
     inputSchema: configVerifyArgs.inputSchema({ projectPath: true }),
     annotations: READ_ONLY,
     run: (deps) => async (args, signal) => {

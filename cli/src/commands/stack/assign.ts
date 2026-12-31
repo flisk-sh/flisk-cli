@@ -28,6 +28,17 @@ export function parseStackResourceConfig(content: string, configPath: string): S
   }
 }
 
+/** Call for every manifest before the first write, so a read-only one cannot leave the others half updated (#801). */
+export function assertServiceJsonWritable(configPath: string): void {
+  try {
+    accessSync(configPath, constants.W_OK);
+  } catch {
+    throw new FliskError(`Cannot write ${configPath}: permission denied.`, [
+      "Make the file writable, then run this again; no resource was changed",
+    ]);
+  }
+}
+
 /** What the write-back changed: the manifests it reports, and every path that holds new content. */
 export interface StackAssignment {
   assigned: { name: string; configPath: string }[];
@@ -85,13 +96,7 @@ export async function writeStackAssignments(args: {
   for (const configPath of args.selectedPaths) {
     const content = readFileSync(configPath, "utf-8");
     const config = parseStackResourceConfig(content, configPath);
-    try {
-      accessSync(configPath, constants.W_OK);
-    } catch {
-      throw new FliskError(`Cannot write ${configPath}: permission denied.`, [
-        "Make the file writable, then run this again; no resource was changed",
-      ]);
-    }
+    assertServiceJsonWritable(configPath);
     loaded.set(configPath, { content, config });
   }
   const assigned: { name: string; configPath: string }[] = [];

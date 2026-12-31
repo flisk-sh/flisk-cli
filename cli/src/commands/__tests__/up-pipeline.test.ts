@@ -288,6 +288,24 @@ describe("focused steps", () => {
     await expect(step?.run(run)).rejects.toThrow("process.exit(2)");
   });
 
+  it("wait validates --wait-timeout when --wait is omitted and records valid values (#1496)", async () => {
+    const step = upSteps.find((s) => s.name === "wait");
+    for (const bad of ["abc", "-5", "0", "1.5"]) {
+      const badRun = makeRun({ options: { wait: false, dryRun: true, waitTimeout: bad } });
+      await expect(step?.run(badRun)).rejects.toThrow("process.exit(2)");
+    }
+
+    const validRun = makeRun({ options: { wait: false, dryRun: true, waitTimeout: "120" } });
+    await step?.run(validRun);
+    expect(validRun.waitTimeoutSeconds).toBe(120);
+    expect(validRun.didFinish).toBe(false);
+
+    const omittedRun = makeRun({ options: { wait: false, dryRun: false } });
+    await step?.run(omittedRun);
+    expect(omittedRun.waitTimeoutSeconds).toBeUndefined();
+    expect(omittedRun.didFinish).toBe(false);
+  });
+
   it("secret-provider refuses an unknown provider with its own exit code", () => {
     vi.stubEnv("FLISK_SECRET_PROVIDER", "keychan");
     const run = makeRun();

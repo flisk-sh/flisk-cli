@@ -1340,9 +1340,9 @@ export type VerifyFileState = "missing" | "different";
 export interface VerifyFileDiff {
   file: string;
   state: VerifyFileState;
-  /** Lines in the expected generated file. */
+  /** Lines added in the diff hunk (all lines of the expected file when missing). */
   linesAdded: number;
-  /** Lines in the file on disk (0 when it does not exist). */
+  /** Lines removed in the diff hunk (0 when the file does not exist). */
   linesRemoved: number;
   /** Present only for requested files; capped at VERIFY_DIFF_LINE_LIMIT body lines. */
   diff?: string;
@@ -1360,6 +1360,28 @@ function matchesDiffRequest(file: string, requested: readonly string[]): boolean
 
 function diffLines(text: string): string[] {
   return text === "" ? [] : text.replace(/\n$/, "").split("\n");
+}
+
+function diffHunkBounds(
+  oldLines: readonly string[],
+  newLines: readonly string[],
+): { start: number; endOld: number; endNew: number } {
+  // Trim the common prefix and suffix so the counts and capped body reflect the change, not unchanged lines.
+  let start = 0;
+  while (
+    start < oldLines.length &&
+    start < newLines.length &&
+    oldLines[start] === newLines[start]
+  ) {
+    start++;
+  }
+  let endOld = oldLines.length;
+  let endNew = newLines.length;
+  while (endOld > start && endNew > start && oldLines[endOld - 1] === newLines[endNew - 1]) {
+    endOld--;
+    endNew--;
+  }
+  return { start, endOld, endNew };
 }
 
 export function verifyMasterConfigs(
@@ -1404,11 +1426,12 @@ export function verifyMasterConfigs(
         `${actual === undefined ? "Missing file" : "Out of sync"}: ${displayPath} (run 'flisk config regenerate')`,
       );
     }
+    const { start, endOld, endNew } = diffHunkBounds(diffLines(actual ?? ""), diffLines(expected));
     const entry: VerifyFileDiff = {
       file: displayPath,
       state,
-      linesAdded: diffLines(expected).length,
-      linesRemoved: actual === undefined ? 0 : diffLines(actual).length,
+      linesAdded: endNew - start,
+      linesRemoved: endOld - start,
     };
     if (matchesDiffRequest(displayPath, requestedDiffs)) {
       const { diff, truncated } = createUnifiedDiff(displayPath, actual ?? "", expected);
@@ -1563,21 +1586,7 @@ function createUnifiedDiff(
 ): { diff: string; truncated: boolean } {
   const oldLines = diffLines(actual);
   const newLines = diffLines(expected);
-  // Trim the common prefix and suffix so the capped body holds the change, not unchanged lines.
-  let start = 0;
-  while (
-    start < oldLines.length &&
-    start < newLines.length &&
-    oldLines[start] === newLines[start]
-  ) {
-    start++;
-  }
-  let endOld = oldLines.length;
-  let endNew = newLines.length;
-  while (endOld > start && endNew > start && oldLines[endOld - 1] === newLines[endNew - 1]) {
-    endOld--;
-    endNew--;
-  }
+  const { start, endOld, endNew } = diffHunkBounds(oldLines, newLines);
   const body = [
     ...oldLines.slice(start, endOld).map((line) => `-${line}`),
     ...newLines.slice(start, endNew).map((line) => `+${line}`),

@@ -81,6 +81,7 @@ describe("native run state and identity checks", () => {
         bootTimeMs: () => bootTime,
         stopGroup: async (pid: number) => {
           signalled.push(pid);
+          delete table[pid];
         },
         terminateSupervisor: async (pid: number) => {
           terminated.push(pid);
@@ -177,6 +178,7 @@ describe("native run state and identity checks", () => {
         { name: "api", pid: 200 },
         { name: "flisk up", pid: 100 },
       ]);
+      expect(native.existsSync(native.nativeRunStatePath(root))).toBe(true);
     });
 
     it("does not signal a live pid whose start time cannot be read (another user's process)", async () => {
@@ -194,6 +196,7 @@ describe("native run state and identity checks", () => {
       expect(signalled).toEqual([]);
       expect(result.unverified).toEqual([{ name: "api", pid: 200 }]);
       expect(result.services).toEqual([]);
+      expect(native.existsSync(native.nativeRunStatePath(root))).toBe(true);
     });
   });
 });

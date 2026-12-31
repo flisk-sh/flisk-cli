@@ -19,6 +19,17 @@ export function parseStackResourceConfig(content, configPath) {
         ]);
     }
 }
+/** Call for every manifest before the first write, so a read-only one cannot leave the others half updated (#801). */
+export function assertServiceJsonWritable(configPath) {
+    try {
+        accessSync(configPath, constants.W_OK);
+    }
+    catch {
+        throw new FliskError(`Cannot write ${configPath}: permission denied.`, [
+            "Make the file writable, then run this again; no resource was changed",
+        ]);
+    }
+}
 /**
  * Runs `work` to its end even when the process is asked to stop (SIGTERM, which a cancelled MCP call sends). A stop halfway
  * would leave a moved service with stale generated files, and running the command again would not see it (#1370).
@@ -50,14 +61,7 @@ export async function writeStackAssignments(args) {
     for (const configPath of args.selectedPaths) {
         const content = readFileSync(configPath, "utf-8");
         const config = parseStackResourceConfig(content, configPath);
-        try {
-            accessSync(configPath, constants.W_OK);
-        }
-        catch {
-            throw new FliskError(`Cannot write ${configPath}: permission denied.`, [
-                "Make the file writable, then run this again; no resource was changed",
-            ]);
-        }
+        assertServiceJsonWritable(configPath);
         loaded.set(configPath, { content, config });
     }
     const assigned = [];

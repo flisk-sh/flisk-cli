@@ -99,9 +99,20 @@ export interface CreateOptions {
   json?: boolean;
 }
 
+function starterStartConflictError(): FliskError {
+  return new FliskError(
+    "--start cannot be combined with --starter: starters are not started by flisk create.",
+    [
+      "Remove --start and retry, then run `flisk up` inside the created project.",
+      "Or drop --starter to create an app that --start can run.",
+    ],
+  );
+}
+
 /**
- * A starter decides its own frontend, backend, language and extras. Reject the flags that would
- * otherwise be accepted and silently ignored, naming every one the caller supplied.
+ * A starter decides its own frontend, backend, language and extras, and is never started by
+ * `flisk create`. Reject the flags that would otherwise be accepted and silently ignored, naming
+ * every one the caller supplied.
  */
 function assertNoStarterConflicts(
   options: CreateOptions,
@@ -115,6 +126,7 @@ function assertNoStarterConflicts(
     ["--backend", options.backend !== undefined],
     ["--language", options.language !== undefined],
     ["--extras", options.extras !== undefined && options.extras !== "none"],
+    ["--start", Boolean(options.start)],
   ] as const) {
     if (supplied) conflicts.push(flag);
   }
@@ -132,11 +144,17 @@ function assertNoStarterConflicts(
   if (invalidRuntime && conflicts.length === 0) {
     oneOf("runtime", options.runtime as string, CREATE_RUNTIMES);
   }
+  if (conflicts.length === 1 && conflicts[0] === "--start" && !invalidRuntime) {
+    throw starterStartConflictError();
+  }
   const runtimeError = invalidRuntime
     ? ` Unknown --runtime "${options.runtime}". Use one of: ${CREATE_RUNTIMES.join(", ")}.`
     : "";
+  const reason = conflicts.includes("--start")
+    ? "a starter carries its own parts and is not started by flisk create."
+    : "a starter carries its own parts.";
   throw new FliskError(
-    `${conflicts.join(", ")} cannot be combined with --starter: a starter carries its own parts.${runtimeError}`,
+    `${conflicts.join(", ")} cannot be combined with --starter: ${reason}${runtimeError}`,
     [
       `Remove the conflicting flags (${conflicts.join(", ")}) and retry, keeping the project name and other options you need.`,
       ...(invalidRuntime ? [`Use --runtime ${CREATE_RUNTIMES.join(" or ")}.`] : []),
@@ -350,6 +368,7 @@ export async function collectAnswers(
   // 2. A starter carries its own parts and its own runtime.
   let starter: string | undefined;
   if (shape === "starter") {
+    if (options.start) throw starterStartConflictError();
     starter = options.starter
       ? oneOf(
           "starter",

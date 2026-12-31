@@ -46,6 +46,7 @@ export interface StackStopResult {
     error?: string;
     stale?: boolean;
     unverified?: NativeStopResult["unverified"];
+    survivingServices?: NativeStopResult["survivingServices"];
 }
 /** Options for {@link stopRunningStack}; the stop calls are replaceable so no test signals a real process. */
 export interface StackStopOptions {

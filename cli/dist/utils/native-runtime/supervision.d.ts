@@ -28,7 +28,7 @@ export declare function signalGroup(pid: number, signal: NodeJS.Signals, platfor
  * from `ps` where there is no /proc (macOS). A state that cannot be read counts as running.
  */
 export declare function isLiveProcess(pid: number): boolean;
-/** SIGTERM to the process group, SIGKILL after the timeout. */
+/** SIGTERM to the process group, SIGKILL after the timeout, then wait for the killed process to exit. */
 export declare function stopProcessGroup(pid: number, timeoutMs?: number, canSignal?: () => Promise<boolean>): Promise<void>;
 /** What `stopNativeRun` uses to look at and stop processes; tests pass a fake process table. */
 export interface NativeStopDeps {
@@ -57,6 +57,11 @@ export interface NativeStopResult {
     stale?: boolean;
     /** Live processes on record that could not be proven to be Flisk's (a run.json from before start times were saved): not signalled. */
     unverified?: Array<{
+        name: string;
+        pid: number;
+    }>;
+    /** Verified services that remained alive after the stop attempt; when non-empty the run record is kept so a later `down` can retry. */
+    survivingServices?: Array<{
         name: string;
         pid: number;
     }>;

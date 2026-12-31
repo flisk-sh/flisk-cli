@@ -84,14 +84,34 @@ async function resetDemoFolders(input) {
         return 1;
     }
     for (const folder of folders) {
-        if (!existsSync(join(folder, dockerMarker)))
-            continue;
+        const isDocker = existsSync(join(folder, dockerMarker));
+        const isNative = isNativeDemoFolder(folder);
+        let hint = "   Run `flisk down` there, then try again. Nothing was deleted.";
         try {
-            await stopDemoStack(folder);
+            if (isDocker)
+                await stopDemoStack(folder);
+            if (isNative) {
+                const { stopNativeRun } = await import("../utils/native-runtime.js");
+                const result = await stopNativeRun(folder);
+                if (result.supervisorSurvived) {
+                    hint = `   Stop pid ${result.supervisorPid ?? "unknown"} yourself, then try again. Nothing was deleted.`;
+                    throw new Error(`the local demo supervisor (pid ${result.supervisorPid ?? "unknown"}) is still running`);
+                }
+                if (result.survivingServices?.length) {
+                    const pids = result.survivingServices.map((entry) => entry.pid).join(", ");
+                    hint = `   Stop those processes yourself (pid ${pids}), then try again. Nothing was deleted.`;
+                    throw new Error(`could not stop running services (${result.survivingServices.map((entry) => `${entry.name} pid ${entry.pid}`).join(", ")})`);
+                }
+                if (result.unverified?.length) {
+                    const pids = result.unverified.map((entry) => entry.pid).join(", ");
+                    hint = `   Check and stop those processes yourself (pid ${pids}) if they belong to this demo, then try again. Nothing was deleted.`;
+                    throw new Error(`could not verify running processes (${result.unverified.map((entry) => `${entry.name} pid ${entry.pid}`).join(", ")})`);
+                }
+            }
         }
         catch (error) {
             console.error(chalk.red(`❌ Could not stop the demo stack in ${folder}: ${error.message}`));
-            console.error(chalk.gray("   Run `flisk down` there, then try again. Nothing was deleted."));
+            console.error(chalk.gray(hint));
             return 1;
         }
     }

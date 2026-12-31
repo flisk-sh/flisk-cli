@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTempProject, parseEnvelope } from "../../test-support/index.js";
@@ -416,6 +416,123 @@ describe("existing resource directory with a different appName (#553)", () => {
     const names = discoverResourcesFromRoot(projectRoot).map((r) => r.name);
     expect(names).toEqual(["pb"]);
   });
+
+  const renameApi = [
+    "orders-api",
+    "--type",
+    "backend",
+    "--path",
+    "api",
+    "--stack",
+    "main",
+    "--force",
+    "--yes",
+    "--json",
+  ];
+  const backend = (name: string) => ({ appName: name, appType: "backend", port: 4001 });
+
+  it("updates the services that refer to the old name, and only those, on rename (#1538)", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "api/service.json": JSON.stringify({ ...backend("api"), stack: "main" }),
+        "web/service.json": JSON.stringify({
+          appName: "web",
+          appType: "frontend",
+          backendName: "api",
+          dependsOn: ["api"],
+        }),
+        "jobs/service.json": JSON.stringify({
+          appName: "jobs",
+          appType: "worker",
+          dependsOn: [{ name: "api", condition: "service_healthy" }, "web"],
+          dependencies: ["api"],
+        }),
+        "other/service.json": '{"appName":"other","appType":"backend","dependsOn":["web"]}',
+      },
+    });
+    const read = (name: string) => readFileSync(join(projectRoot, name, "service.json"), "utf8");
+    const untouched = read("other");
+
+    const preview = await runResource([...renameApi, "--dry-run"], projectRoot);
+    expect(preview.status, preview.stdout).toBeUndefined();
+    expect(parseEnvelope(preview.stdout).data.files).toContainEqual({
+      action: "update",
+      path: "web/service.json",
+    });
+    expect(JSON.parse(read("web")).dependsOn).toEqual(["api"]);
+
+    const result = await runResource(renameApi, projectRoot);
+
+    expect(result.status, result.stdout).toBeUndefined();
+    expect(JSON.parse(read("web"))).toMatchObject({
+      backendName: "orders-api",
+      dependsOn: ["orders-api"],
+    });
+    expect(JSON.parse(read("jobs"))).toMatchObject({
+      dependsOn: [{ name: "orders-api", condition: "service_healthy" }, "web"],
+      dependencies: ["orders-api"],
+    });
+    expect(read("other")).toBe(untouched);
+    expect(parseEnvelope(result.stdout).data.warnings).toContain(
+      'Updated references to "api" in web/service.json',
+    );
+  });
+
+  it("keeps references when another service still has the old name (#1538)", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "api/service.json": JSON.stringify({ ...backend("api"), stack: "main" }),
+        "copy/service.json": JSON.stringify({ ...backend("api"), stack: "other", port: 4002 }),
+        "web/service.json": JSON.stringify({
+          appName: "web",
+          appType: "worker",
+          dependsOn: ["api"],
+        }),
+      },
+    });
+    const before = readFileSync(join(projectRoot, "web", "service.json"), "utf8");
+
+    const result = await runResource(renameApi, projectRoot);
+
+    expect(result.status, result.stdout).toBeUndefined();
+    expect(readFileSync(join(projectRoot, "web", "service.json"), "utf8")).toBe(before);
+  });
+
+  // Windows and root ignore the read-only bit.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "changes nothing when a referring service.json is read-only (#1538)",
+    async () => {
+      const projectRoot = createTempProject({
+        projectJson: projectJsonFixture("test"),
+        files: {
+          "api/service.json": JSON.stringify({ ...backend("api"), stack: "main" }),
+          "jobs/service.json": JSON.stringify({
+            appName: "jobs",
+            appType: "worker",
+            dependsOn: ["api"],
+          }),
+          "web/service.json": JSON.stringify({
+            appName: "web",
+            appType: "worker",
+            dependsOn: ["api"],
+          }),
+        },
+      });
+      const names = ["api", "jobs", "web"];
+      const readAll = () =>
+        names.map((name) => readFileSync(join(projectRoot, name, "service.json"), "utf8"));
+      const before = readAll();
+      chmodSync(join(projectRoot, "web", "service.json"), 0o444);
+
+      const result = await runResource(renameApi, projectRoot);
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("permission denied");
+      expect(readAll()).toEqual(before);
+    },
+  );
 
   it("retargets a generated server-framework healthCheckPath on rename while keeping custom probes", async () => {
     const projectRoot = createTempProject({

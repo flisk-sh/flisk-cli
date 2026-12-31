@@ -48,7 +48,7 @@ export const createCommand = routeUsageErrorsToJson(addYesOption(new Command("cr
     .option("--language <id>", "API language (see flisk resource --help)")
     .option("--extras <list>", "Docker runtime: extra parts, comma-separated (worker, queue:nats, database:redis…), or none")
     .option("--dry-run", "Print the commands that would run, and stop", false)
-    .option("--start", "Install dependencies and start what was written (the local app route; a starter is never started here)", false)
+    .option("--start", "Install dependencies and start what was written (not allowed with --starter)", false)
     .option("--json", "Print one JSON envelope on stdout; progress goes to stderr", false)
     .action(async (nameArg, options) => {
     const action = async () => {

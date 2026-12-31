@@ -32,6 +32,20 @@ export function supervisorSurvivalError(stopped) {
         suggestions: ["Stop that process yourself, then run flisk down again."],
     };
 }
+/**
+ * The failure `down` reports when one or more local services survived the stop attempt: the run record is kept,
+ * so the JSON result is not ok and the exit status is 1 (set by the caller).
+ */
+export function survivingServicesError(stopped) {
+    const list = (stopped.survivingServices ?? [])
+        .map(({ name, pid }) => `${name} (pid ${pid})`)
+        .join(", ");
+    return {
+        code: "DOWN_FAILED",
+        message: `Local services are still running: ${list}; the run record is kept.`,
+        suggestions: ["Stop those processes yourself, then run flisk down again."],
+    };
+}
 /** The human summary of a native stop: what stopped, a stale record, and live processes left alone because they were not proven Flisk's. */
 export function printNativeStop(stopped, scope) {
     if (stopped.stale) {
@@ -39,6 +53,15 @@ export function printNativeStop(stopped, scope) {
     }
     else if (stopped.supervisorSurvived) {
         console.log(chalk.red(`Not stopped: flisk up (pid ${stopped.supervisorPid}) is still running after SIGKILL. Its run record is kept; stop that process yourself, then run down again.`));
+    }
+    else if (stopped.survivingServices?.length) {
+        if (stopped.services.length > 0) {
+            console.log(chalk.blue(`Stopped local processes: ${stopped.services.join(", ")}`));
+        }
+        const list = stopped.survivingServices
+            .map(({ name, pid }) => `${name} (pid ${pid})`)
+            .join(", ");
+        console.log(chalk.red(`Not fully stopped: ${list} remained running. Its run record is kept; stop those processes yourself, then run down again.`));
     }
     else if (stopped.wasRunning) {
         console.log(chalk.blue(`Stopped local processes: ${stopped.services.join(", ")}`));
@@ -93,18 +116,24 @@ export async function stopInferredProject(options) {
     }
     const stopped = await stopNativeRun(stateRoot);
     const survived = stopped.supervisorSurvived === true;
-    if (survived)
+    const survivors = stopped.survivingServices ?? [];
+    const failed = survived || survivors.length > 0;
+    if (failed)
         process.exitCode = 1;
     emitInferred?.({
-        ok: !survived,
+        ok: !failed,
         runtime: "native",
         idle: !stopped.wasRunning,
         inferred: true,
         stopped: stopped.services,
         ...(stopped.stale ? { stale: true } : {}),
         ...(stopped.unverified?.length ? { unverified: stopped.unverified } : {}),
+        ...(survivors.length > 0 ? { survivingServices: survivors } : {}),
         ...(dockerOnly ? { warnings: [dockerOnly] } : {}),
-    }, survived ? [supervisorSurvivalError(stopped)] : []);
+    }, [
+        ...(survived ? [supervisorSurvivalError(stopped)] : []),
+        ...(survivors.length > 0 ? [survivingServicesError(stopped)] : []),
+    ]);
     if (!options.json) {
         printNativeStop(stopped, "folder");
         if (dockerOnly)

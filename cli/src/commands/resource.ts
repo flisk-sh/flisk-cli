@@ -80,6 +80,7 @@ import {
   SERVICE_JSON,
   TSCONFIG_BASE_FILE,
 } from "../utils/constants.js";
+import { renameServiceReferences } from "../utils/dependency-graph.js";
 import { clearDiscoveryCache } from "../utils/discovery-context.js";
 import {
   type ChosenResourcePath,
@@ -178,6 +179,7 @@ import {
 } from "../utils/validation.js";
 import { localPackageManager } from "../utils/which.js";
 import { localInstallHint } from "./create/recovery.js";
+import { assertServiceJsonWritable, parseStackResourceConfig } from "./stack/assign.js";
 
 export {
   getDockerfileTemplate,
@@ -2796,6 +2798,8 @@ export const resourceCommand = addProjectOption(
           ? `Services cannot import this package yet. Add "${folder}" to "workspaces" in package.json, then install again.`
           : undefined;
 
+      // Manifests of other services that a rename rewrote, relative to the project root.
+      const updatedReferences: string[] = [];
       const report = (action: ResourceReport["action"]): { data: ResourceReport } => {
         const warnings = [
           ...(localByDefault
@@ -2808,6 +2812,9 @@ export const resourceCommand = addProjectOption(
           ...(isRenamingExisting && existingManifestName
             ? [
                 `Existing resource "${existingManifestName}" at ${finalResourcePath} will be renamed to "${resourceName}"`,
+                ...updatedReferences.map(
+                  (path) => `Updated references to "${existingManifestName}" in ${path}`,
+                ),
               ]
             : []),
         ];
@@ -2883,7 +2890,7 @@ export const resourceCommand = addProjectOption(
         if (isRenamingExisting && existingManifestName) {
           console.log(
             chalk.yellow(
-              `\n⚠️  Existing resource "${existingManifestName}" detected at ${finalResourcePath} - will rename to "${resourceName}" (replacing "${existingManifestName}") in service.json only`,
+              `\n⚠️  Existing resource "${existingManifestName}" detected at ${finalResourcePath} - will rename to "${resourceName}" (replacing "${existingManifestName}") in service.json and in the services that refer to it`,
             ),
           );
         } else if (registrationUnchanged) {
@@ -2983,10 +2990,32 @@ export const resourceCommand = addProjectOption(
         }
         // Write updated service.json
         plan.text(existingServiceJsonPath, `${JSON.stringify(updatedServiceJson, null, 2)}\n`);
+        const references: string[] = [];
+        // A copied folder can leave a second service with the old name; references then still mean that one.
+        const others = allResources.filter((resource) => resolve(resource.path) !== fullPath);
+        if (
+          isRenamingExisting &&
+          existingManifestName &&
+          !others.some((resource) => resource.name === existingManifestName)
+        ) {
+          for (const { configPath } of others) {
+            const renamed = renameServiceReferences(
+              parseStackResourceConfig(readFileSync(configPath, "utf-8"), configPath),
+              existingManifestName,
+              resourceName,
+            );
+            if (!renamed) continue;
+            assertServiceJsonWritable(configPath);
+            plan.text(configPath, `${JSON.stringify(renamed, null, 2)}\n`);
+            references.push(relative(projectRoot, configPath).split(sep).join("/"));
+          }
+          if (references.length > 0) assertServiceJsonWritable(existingServiceJsonPath);
+        }
         plan.gitignore(projectRoot);
         if (options.dryRun) return preview();
         plan.write();
         clearDiscoveryCache();
+        updatedReferences.push(...references);
 
         console.log(
           chalk.green(
@@ -2996,6 +3025,9 @@ export const resourceCommand = addProjectOption(
           ),
         );
         console.log(chalk.gray(`\nLocation: ${fullPath}`));
+        for (const path of updatedReferences) {
+          console.log(chalk.gray(`Updated references to "${existingManifestName}": ${path}`));
+        }
         console.log(chalk.gray(`\nNext steps:`));
         console.log(chalk.gray(`  flisk up ${stackName}`));
         return report("registered");

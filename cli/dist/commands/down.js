@@ -15,7 +15,7 @@ import { readProjectJson } from "../utils/project-reader.js";
 import { projectNameAt } from "../utils/project-registry.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { isNativeRun, resolveDownProject } from "./down/find.js";
-import { confirmPurge, dockerOnlyFlagsNote, dropDatabasesForPurge, planNetworkPruneOrWarn, previewPurge, printNativeStop, pruneBuildCacheWithConsent, pruneNetworksOrWarn, pruneTiltImageTags, purgeOrWarn, purgeOwnershipRefusal, stopInferredProject, stopTiltStack, supervisorSurvivalError, } from "./down/stop.js";
+import { confirmPurge, dockerOnlyFlagsNote, dropDatabasesForPurge, planNetworkPruneOrWarn, previewPurge, printNativeStop, pruneBuildCacheWithConsent, pruneNetworksOrWarn, pruneTiltImageTags, purgeOrWarn, purgeOwnershipRefusal, stopInferredProject, stopTiltStack, supervisorSurvivalError, survivingServicesError, } from "./down/stop.js";
 import { isProjectIdle, nothingToStopWithoutDocker, probeIdleBeforePrerequisites, reportRetainedImages, } from "./down/verify.js";
 import { runDownAll } from "./down-all.js";
 export const downCommand = addProjectOption(attachNoPositionalHint(addYesOption(new Command("down"))), "down")
@@ -135,20 +135,26 @@ export const downCommand = addProjectOption(attachNoPositionalHint(addYesOption(
         if (stoppedNativeWatchers.length > 0 && !options.json) {
             console.log(chalk.gray(`Stopped ${stoppedNativeWatchers.length} "docker compose events" watcher process(es) (pid ${stoppedNativeWatchers.join(", ")}).`));
         }
-        // A supervisor that survived SIGKILL leaves its run in place: the report is not ok and the exit status is 1.
+        // A supervisor or service that survived leaves its run in place: the report is not ok and the exit status is 1.
         const survived = stopped.supervisorSurvived === true;
-        if (survived)
+        const survivors = stopped.survivingServices ?? [];
+        const failed = survived || survivors.length > 0;
+        if (failed)
             process.exitCode = 1;
         emit?.({
-            ok: !survived,
+            ok: !failed,
             runtime: "native",
             idle: !stopped.wasRunning,
             stopped: stopped.services,
             stoppedEventWatchers: stoppedNativeWatchers,
             ...(stopped.stale ? { stale: true } : {}),
             ...(stopped.unverified?.length ? { unverified: stopped.unverified } : {}),
+            ...(survivors.length > 0 ? { survivingServices: survivors } : {}),
             ...(dockerOnly ? { warnings: [dockerOnly] } : {}),
-        }, survived ? [supervisorSurvivalError(stopped)] : []);
+        }, [
+            ...(survived ? [supervisorSurvivalError(stopped)] : []),
+            ...(survivors.length > 0 ? [survivingServicesError(stopped)] : []),
+        ]);
         return;
     }
     // `--purge` deletes the volume, networks and images of the project NAME, so refuse while another folder

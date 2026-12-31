@@ -51,9 +51,16 @@ const INSTALL_HELP = {
 export function installHelp(missing) {
     return missing.flatMap((program) => INSTALL_HELP[program] ? [`  ${INSTALL_HELP[program]}`] : []);
 }
+function starterStartConflictError() {
+    return new FliskError("--start cannot be combined with --starter: starters are not started by flisk create.", [
+        "Remove --start and retry, then run `flisk up` inside the created project.",
+        "Or drop --starter to create an app that --start can run.",
+    ]);
+}
 /**
- * A starter decides its own frontend, backend, language and extras. Reject the flags that would
- * otherwise be accepted and silently ignored, naming every one the caller supplied.
+ * A starter decides its own frontend, backend, language and extras, and is never started by
+ * `flisk create`. Reject the flags that would otherwise be accepted and silently ignored, naming
+ * every one the caller supplied.
  */
 function assertNoStarterConflicts(options, starters) {
     if (!options.starter)
@@ -64,6 +71,7 @@ function assertNoStarterConflicts(options, starters) {
         ["--backend", options.backend !== undefined],
         ["--language", options.language !== undefined],
         ["--extras", options.extras !== undefined && options.extras !== "none"],
+        ["--start", Boolean(options.start)],
     ]) {
         if (supplied)
             conflicts.push(flag);
@@ -81,10 +89,16 @@ function assertNoStarterConflicts(options, starters) {
     if (invalidRuntime && conflicts.length === 0) {
         oneOf("runtime", options.runtime, CREATE_RUNTIMES);
     }
+    if (conflicts.length === 1 && conflicts[0] === "--start" && !invalidRuntime) {
+        throw starterStartConflictError();
+    }
     const runtimeError = invalidRuntime
         ? ` Unknown --runtime "${options.runtime}". Use one of: ${CREATE_RUNTIMES.join(", ")}.`
         : "";
-    throw new FliskError(`${conflicts.join(", ")} cannot be combined with --starter: a starter carries its own parts.${runtimeError}`, [
+    const reason = conflicts.includes("--start")
+        ? "a starter carries its own parts and is not started by flisk create."
+        : "a starter carries its own parts.";
+    throw new FliskError(`${conflicts.join(", ")} cannot be combined with --starter: ${reason}${runtimeError}`, [
         `Remove the conflicting flags (${conflicts.join(", ")}) and retry, keeping the project name and other options you need.`,
         ...(invalidRuntime ? [`Use --runtime ${CREATE_RUNTIMES.join(" or ")}.`] : []),
         "Or drop --starter and choose the parts yourself.",
@@ -268,6 +282,8 @@ export async function collectAnswers(nameArg, options, interactive, onExtrasRunt
     // 2. A starter carries its own parts and its own runtime.
     let starter;
     if (shape === "starter") {
+        if (options.start)
+            throw starterStartConflictError();
         starter = options.starter
             ? oneOf("starter", options.starter, starters.map((option) => option.id))
             : await arrowSelect({

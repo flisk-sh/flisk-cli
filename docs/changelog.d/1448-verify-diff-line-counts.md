@@ -1,0 +1,1 @@
+- `flisk config verify --json` now reports diff hunk line counts in `data.diffs[].linesAdded` and `data.diffs[].linesRemoved` instead of whole-file totals (#1448).

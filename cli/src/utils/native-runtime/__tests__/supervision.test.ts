@@ -214,9 +214,10 @@ describe("stopNativeRun", () => {
     const calls: string[] = [];
     // The supervisor ignores SIGTERM here, so it is still alive until it is killed.
     let supervisorAlive = true;
+    const stoppedPids = new Set<number>();
     const result = await stopNativeRun(root, {
       deps: {
-        isAlive: (pid) => pid !== 31337 || supervisorAlive,
+        isAlive: (pid) => (pid === 31337 ? supervisorAlive : !stoppedPids.has(pid)),
         startTimeOf: async (pid) => (pid === 40001 ? "api-t" : pid === 31337 ? "sup-t" : "other"),
         bootTimeMs: () => 0,
         terminateSupervisor: async (pid) => {
@@ -229,14 +230,47 @@ describe("stopNativeRun", () => {
         },
         stopGroup: async (pid) => {
           calls.push(`stop:${pid}`);
+          stoppedPids.add(pid);
         },
       },
     });
     expect(result.wasRunning).toBe(true);
     expect(result.supervisorPid).toBe(31337);
     expect(result.services).toEqual(["api"]);
+    expect(result.survivingServices).toBeUndefined();
     expect(calls).toEqual(["term:31337", "kill:31337", "stop:40001"]);
     expect(existsSync(join(root, NATIVE_DIR, "run.json"))).toBe(false);
+  });
+
+  it("keeps run.json and excludes surviving services when a service stays alive after stopGroup (#1423)", async () => {
+    const root = createTempDir();
+    writeNativeRunState(root, {
+      pid: 31337,
+      pidStartTime: "sup-t",
+      startedAt: new Date().toISOString(),
+      services: {
+        api: { pid: 40001, startTime: "api-t", ready: true },
+        web: { pid: 40002, startTime: "web-t", ready: true },
+      },
+    });
+    const stoppedPids = new Set<number>();
+    const result = await stopNativeRun(root, {
+      deps: {
+        isAlive: (pid) => pid !== 31337 && !stoppedPids.has(pid),
+        startTimeOf: async (pid) => (pid === 40001 ? "api-t" : pid === 40002 ? "web-t" : "sup-t"),
+        bootTimeMs: () => 0,
+        terminateSupervisor: async () => true,
+        killSupervisor: () => {},
+        stopGroup: async (pid) => {
+          // web exits cleanly; api survives the stop attempt.
+          if (pid === 40002) stoppedPids.add(pid);
+        },
+      },
+    });
+    expect(result.wasRunning).toBe(true);
+    expect(result.services).toEqual(["web"]);
+    expect(result.survivingServices).toEqual([{ name: "api", pid: 40001 }]);
+    expect(existsSync(join(root, NATIVE_DIR, "run.json"))).toBe(true);
   });
 
   // Windows ends the whole tree at once (no SIGTERM to ignore), so the POSIX signal path cannot be observed there.

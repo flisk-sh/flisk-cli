@@ -17,13 +17,13 @@ export interface DemoRootOptions {
     projectError?: string;
     /** The first root option the one-command flow does not know, without any `=value`. */
     unknownOption?: string;
-    /** The first extra positional argument in a demo or reset invocation. */
+    /** The first extra positional argument in a demo, starter or reset invocation. */
     unexpectedOperand?: string;
 }
 /**
  * Reads the root options of the one-command flow: `flisk <template> [options]` and
  * `flisk --template <name> [options]`. Scanning stops at a subcommand or at `--`, so
- * `flisk run x -- tool --template=y` never starts the demo. Once `--reset` is read, extra
+ * `flisk run x -- tool --template=y` never starts the demo. Once a template or `--reset` is read, extra
  * operands are recorded and scanning continues up to `--` so help can still take precedence.
  */
 export declare function parseDemoRootOptions(argv: string[]): DemoRootOptions;

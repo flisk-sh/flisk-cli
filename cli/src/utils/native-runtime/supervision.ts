@@ -135,7 +135,7 @@ async function waitForExit(
   return !isLive(pid);
 }
 
-/** SIGTERM to the process group, SIGKILL after the timeout. */
+/** SIGTERM to the process group, SIGKILL after the timeout, then wait for the killed process to exit. */
 export async function stopProcessGroup(
   pid: number,
   timeoutMs = STOP_TIMEOUT_MS,
@@ -143,7 +143,10 @@ export async function stopProcessGroup(
 ): Promise<void> {
   if (!(await canSignal())) return;
   signalGroup(pid, "SIGTERM");
-  if (!(await waitForExit(pid, timeoutMs)) && (await canSignal())) signalGroup(pid, "SIGKILL");
+  if (!(await waitForExit(pid, timeoutMs)) && (await canSignal())) {
+    signalGroup(pid, "SIGKILL");
+    await waitForExit(pid, timeoutMs);
+  }
 }
 
 /** What `stopNativeRun` uses to look at and stop processes; tests pass a fake process table. */
@@ -210,6 +213,8 @@ export interface NativeStopResult {
   stale?: boolean;
   /** Live processes on record that could not be proven to be Flisk's (a run.json from before start times were saved): not signalled. */
   unverified?: Array<{ name: string; pid: number }>;
+  /** Verified services that remained alive after the stop attempt; when non-empty the run record is kept so a later `down` can retry. */
+  survivingServices?: Array<{ name: string; pid: number }>;
   /** The supervising `flisk up` was still alive after SIGKILL: no service is signalled (`services` is empty) and the run record is kept. */
   supervisorSurvived?: boolean;
 }
@@ -302,27 +307,44 @@ export async function stopNativeRun(
     };
   }
   // The supervisor already stopped dependents first when it could; what is left has no order on record, so stop it together.
-  await Promise.all(
+  const surviving = await Promise.all(
     checks.map(async (service) => {
+      if (!service) return undefined;
       if (
-        service &&
         deps.isAlive(service.pid) &&
         (await deps.startTimeOf(service.pid)) === service.startTime
       ) {
         await deps.stopGroup(service.pid, service.startTime);
+        if (deps.isAlive(service.pid)) {
+          const current = await deps.startTimeOf(service.pid);
+          if (current === undefined || current === service.startTime) {
+            return { name: service.name, pid: service.pid };
+          }
+        }
       }
+      return undefined;
     }),
   );
-  // A supervisor that survived SIGKILL keeps its record, so a later `down` can try again.
-  if (!supervisorSurvived) forget();
+  const survivingServices = surviving.filter((entry) => entry !== undefined);
+  const survivingNames = new Set(survivingServices.map((entry) => entry.name));
+  const stoppedServices = checks
+    .filter((service): service is NonNullable<typeof service> => service !== undefined)
+    .filter((service) => !survivingNames.has(service.name))
+    .map((service) => service.name);
+  // Keep the run record whenever anything could not be stopped or verified, so a later `down` can retry
+  // and a retried `demo --reset` never mistakes a live run for a stopped one.
+  const shouldKeepRecord =
+    supervisorSurvived || unverified.length > 0 || survivingServices.length > 0;
+  if (!shouldKeepRecord) forget();
   if (ours === 0 && reused > 0 && unverified.length === 0) {
     return { wasRunning: false, stale: true, services: [] };
   }
   return {
     wasRunning: ours > 0,
-    services: checks.filter((service) => service !== undefined).map((service) => service.name),
+    services: stoppedServices,
     supervisorPid: state.pid,
     ...(unverified.length > 0 ? { unverified } : {}),
+    ...(survivingServices.length > 0 ? { survivingServices } : {}),
     ...(supervisorSurvived ? { supervisorSurvived: true } : {}),
   };
 }

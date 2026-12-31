@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempDir, createTempProject } from "../../test-support/index.js";
+import { enforceServiceConfigGate } from "../../utils/service-config-checks.js";
 import { selectNativeRun } from "../up.js";
 
 class Refused extends Error {
@@ -47,6 +48,27 @@ describe("choosing the native runtime for flisk up", () => {
 
   it("ignores a directory without any service.json nearby", () => {
     expect(selectNativeRun(undefined, undefined, fail, createTempDir())).toBeNull();
+  });
+
+  it("hands the config gate both manifests when two services share an appName (#1539)", () => {
+    const root = createTempProject({
+      projectJson: { project: { name: "shop" }, discovery: { paths: ["services/*"] } },
+      files: {
+        "services/api/service.json": JSON.stringify(native("api")),
+        "services/pay/service.json": JSON.stringify(native("api")),
+      },
+    });
+    const selection = selectNativeRun(undefined, undefined, fail, root);
+    let reported = "";
+
+    expect(() =>
+      enforceServiceConfigGate(
+        root,
+        { resources: selection?.all, onInvalid: (message) => (reported = message) },
+        (code) => fail("exit", String(code)),
+      ),
+    ).toThrow(Refused);
+    expect(reported).toContain(`"api" in services/api/service.json and services/pay/service.json`);
   });
 
   it("applies service.local.json only on the native path and reports the fields", () => {

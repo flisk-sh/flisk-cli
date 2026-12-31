@@ -55,17 +55,38 @@ describe("checkRootOptionGates", () => {
     expect(showDemoHelp).not.toHaveBeenCalled();
   });
 
-  it("refuses an option the flow does not know, like Commander does (#4487)", () => {
-    const errors: string[] = [];
-    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
-      errors.push(args.map(String).join(" "));
-    });
+  it.each([
+    { args: ["demo", "--rset"], message: "Unknown option '--rset'", command: "demo" },
+    { args: ["demo", "--dry-run"], message: "Unknown option '--dry-run'", command: "demo" },
+    {
+      args: ["demo", "extra"],
+      message: "Too many arguments for demo (unexpected 'extra')",
+      command: "demo",
+    },
+    { args: ["saas", "--bogus"], message: "Unknown option '--bogus'", command: "saas" },
+    {
+      args: ["saas", "extra"],
+      message: "Too many arguments for saas (unexpected 'extra')",
+      command: "saas",
+    },
+    { args: ["--template=saas", "--bogus"], message: "Unknown option '--bogus'", command: "saas" },
+    { args: ["--reset", "--bogus"], message: "Unknown option '--bogus'", command: "demo" },
+  ])(
+    "refuses $args with a usage error and help before setup (#1498)",
+    ({ args, message, command }) => {
+      const errors: string[] = [];
+      vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+        errors.push(args.map(String).join(" "));
+      });
 
-    expect(
-      checkRootOptionGates(rootOptions({ template: "demo", unknownOption: "--dry-run" })),
-    ).toBe(1);
-    expect(errors.join("\n")).toContain("error: unknown option '--dry-run'");
-  });
+      expect(checkRootOptionGates(parseDemoRootOptions(["node", "flisk", ...args]))).toBe(2);
+      const output = errors.join("\n");
+      expect(output).toContain(`❌ ${message}`);
+      expect(output).toContain(`In flisk ${command}`);
+      expect(output).toContain("💡 Suggestions:");
+      expect(output).toContain(`Run \`flisk ${command} --help\`.`);
+    },
+  );
 
   it("refuses a malformed --project value before any setup", () => {
     const errors: string[] = [];

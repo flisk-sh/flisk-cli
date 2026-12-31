@@ -1,0 +1,1 @@
+- When two local-process services share an `appName`, `flisk up` now names both `service.json` files, and `status --json` gives each one its own `path` (#1539).

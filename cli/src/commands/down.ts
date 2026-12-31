@@ -33,6 +33,7 @@ import {
   stopInferredProject,
   stopTiltStack,
   supervisorSurvivalError,
+  survivingServicesError,
 } from "./down/stop.js";
 import {
   isProjectIdle,
@@ -205,21 +206,27 @@ export const downCommand = addProjectOption(
           ),
         );
       }
-      // A supervisor that survived SIGKILL leaves its run in place: the report is not ok and the exit status is 1.
+      // A supervisor or service that survived leaves its run in place: the report is not ok and the exit status is 1.
       const survived = stopped.supervisorSurvived === true;
-      if (survived) process.exitCode = 1;
+      const survivors = stopped.survivingServices ?? [];
+      const failed = survived || survivors.length > 0;
+      if (failed) process.exitCode = 1;
       emit?.(
         {
-          ok: !survived,
+          ok: !failed,
           runtime: "native",
           idle: !stopped.wasRunning,
           stopped: stopped.services,
           stoppedEventWatchers: stoppedNativeWatchers,
           ...(stopped.stale ? { stale: true } : {}),
           ...(stopped.unverified?.length ? { unverified: stopped.unverified } : {}),
+          ...(survivors.length > 0 ? { survivingServices: survivors } : {}),
           ...(dockerOnly ? { warnings: [dockerOnly] } : {}),
         },
-        survived ? [supervisorSurvivalError(stopped)] : [],
+        [
+          ...(survived ? [supervisorSurvivalError(stopped)] : []),
+          ...(survivors.length > 0 ? [survivingServicesError(stopped)] : []),
+        ],
       );
       return;
     }

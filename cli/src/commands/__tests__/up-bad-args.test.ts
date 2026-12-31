@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { spawnSync } from "node:child_process";
+import { createServer } from "node:net";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Envelope } from "../../test-support/index.js";
 import { createTempProject, fliskBin, parseEnvelope, runFlisk } from "../../test-support/index.js";
@@ -341,6 +342,92 @@ describe("flisk up --only in a project with no resources (#4966)", () => {
         "Add one: flisk resource api --type backend --stack main",
         "Or start from a template: flisk create",
       ],
+    });
+  });
+});
+
+async function getFreePort(): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        server.close(() => reject(new Error("Could not allocate an ephemeral port")));
+        return;
+      }
+      const { port } = address;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+describe("flisk up validates --wait-timeout with and without --wait (#1496)", () => {
+  const INVALID_VALUES = ["abc", "-5", "0", "1.5"] as const;
+  const EXPECTED_MESSAGE = "--wait-timeout must be a whole number of seconds from 1 to 21600";
+
+  function expectRejectedWaitTimeout(projectDir: string, args: readonly string[]): void {
+    const text = runFlisk(["up", ...args], { cwd: projectDir });
+    expect(text.status).toBe(2);
+    expect(text.stderr).toContain(EXPECTED_MESSAGE);
+    expect(text.stderr).toContain("--wait-timeout 600");
+
+    const json = runFlisk(["up", "--json", ...args], { cwd: projectDir });
+    expect(json.status).toBe(2);
+    const envelope = parseEnvelope(json.stdout);
+    expect(envelope.errors).toEqual([
+      {
+        code: "INVALID_WAIT_TIMEOUT",
+        message: EXPECTED_MESSAGE,
+        suggestions: ["--wait-timeout 600"],
+      },
+    ]);
+  }
+
+  it.each(INVALID_VALUES)(
+    "refuses --wait-timeout %s with --dry-run in local-process and container projects, with and without --wait",
+    (bad) => {
+      const containerDir = createTempProject(CONTAINER_PROJECT);
+      for (const projectDir of [dir, containerDir]) {
+        expectRejectedWaitTimeout(projectDir, ["--wait-timeout", bad, "--dry-run"]);
+        expectRejectedWaitTimeout(projectDir, ["--wait", "--wait-timeout", bad, "--dry-run"]);
+      }
+    },
+  );
+
+  it.each(INVALID_VALUES)(
+    "refuses --wait-timeout %s without --dry-run or --wait before starting anything",
+    (bad) => {
+      const containerDir = createTempProject(CONTAINER_PROJECT);
+      expectRejectedWaitTimeout(dir, ["--wait-timeout", bad]);
+      expectRejectedWaitTimeout(containerDir, ["--wait-timeout", bad]);
+    },
+  );
+
+  it("keeps valid --wait-timeout values and omitting the option working as before", async () => {
+    const port = await getFreePort();
+    const projectDir = createTempProject({
+      projectJson: NATIVE_PROJECT.projectJson,
+      stacks: {
+        app: {
+          api: { ...NATIVE_PROJECT.stacks.app.api, port },
+        },
+      },
+    });
+    const valid = runFlisk(["up", "--json", "--wait-timeout", "60", "--dry-run"], {
+      cwd: projectDir,
+    });
+    const omitted = runFlisk(["up", "--json", "--dry-run"], { cwd: projectDir });
+    expect(valid.status).toBe(0);
+    expect(omitted.status).toBe(0);
+    expect(parseEnvelope(valid.stdout)).toMatchObject({
+      data: { ok: true, dryRun: true },
+      errors: [],
+    });
+    expect(parseEnvelope(omitted.stdout)).toMatchObject({
+      data: { ok: true, dryRun: true },
+      errors: [],
     });
   });
 });

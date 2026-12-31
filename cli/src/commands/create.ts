@@ -126,7 +126,7 @@ export const createCommand = routeUsageErrorsToJson(addYesOption(new Command("cr
   .option("--dry-run", "Print the commands that would run, and stop", false)
   .option(
     "--start",
-    "Install dependencies and start what was written (the local app route; a starter is never started here)",
+    "Install dependencies and start what was written (not allowed with --starter)",
     false,
   )
   .option("--json", "Print one JSON envelope on stdout; progress goes to stderr", false)

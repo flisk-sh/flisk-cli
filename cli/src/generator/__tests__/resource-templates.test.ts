@@ -175,42 +175,72 @@ describe("resource scaffold templates", () => {
       expect(secondBatch).toEqual([]);
     });
 
-    it("parses CONFIG environment variables and default constants correctly", () => {
-      const worker = getWorkerIndexTemplate("config-worker");
-      const configMatch = /const CONFIG = {[\s\S]*?};/.exec(worker);
-      expect(configMatch).not.toBeNull();
+    describe("number settings", () => {
+      type Config = { pollIntervalMs: number; maxRetries: number; batchSize: number };
 
-      // Test with default environment (no overrides)
-      const defaultConfig = new Function(
-        "process",
-        `
-        ${configMatch?.[0]}
-        return CONFIG;
-      `,
-      )({ env: {} }) as { pollIntervalMs: number; maxRetries: number; batchSize: number };
+      /** Runs the worker's own settings block with this environment. */
+      function readConfig(env: Record<string, string>): { config: Config; warnings: string[] } {
+        const worker = getWorkerIndexTemplate("config-worker");
+        const block = worker
+          .slice(worker.indexOf("const MAX_SETTING"), worker.indexOf("async function processJob"))
+          .replace(
+            "(name: string, fallback: number, min = 1): number {",
+            "(name, fallback, min = 1) {",
+          );
+        const warnings: string[] = [];
+        const config = new Function("process", "console", `${block}\nreturn CONFIG;`)(
+          { env },
+          { warn: (message: string) => warnings.push(message) },
+        ) as Config;
+        return { config, warnings };
+      }
 
-      expect(defaultConfig.pollIntervalMs).toBe(5000);
-      expect(defaultConfig.maxRetries).toBe(3);
-      expect(defaultConfig.batchSize).toBe(10);
+      it("uses the defaults without a warning when nothing is set", () => {
+        const expected = {
+          config: { pollIntervalMs: 5000, maxRetries: 3, batchSize: 10 },
+          warnings: [],
+        };
+        expect(readConfig({})).toEqual(expected);
+        expect(readConfig({ WORKER_POLL_INTERVAL: "" })).toEqual(expected);
+      });
 
-      // Test with custom environment overrides
-      const customConfig = new Function(
-        "process",
-        `
-        ${configMatch?.[0]}
-        return CONFIG;
-      `,
-      )({
-        env: {
-          WORKER_POLL_INTERVAL: "1500",
-          WORKER_MAX_RETRIES: "7",
-          WORKER_BATCH_SIZE: "50",
+      it("uses whole numbers, and 0 for retries", () => {
+        expect(
+          readConfig({
+            WORKER_POLL_INTERVAL: "1000",
+            WORKER_MAX_RETRIES: "0",
+            WORKER_BATCH_SIZE: "50",
+          }),
+        ).toEqual({
+          config: { pollIntervalMs: 1000, maxRetries: 0, batchSize: 50 },
+          warnings: [],
+        });
+      });
+
+      it.each(["5s", "abc", "0", "-1", "1.5", "2147483648", "0x1F4", "0b101", "1e3", "+500"])(
+        "ignores a poll interval of %s and says so once",
+        (value) => {
+          const { config, warnings } = readConfig({ WORKER_POLL_INTERVAL: value });
+
+          expect(config.pollIntervalMs).toBe(5000);
+          expect(warnings).toHaveLength(1);
+          expect(warnings[0]).toContain(`WORKER_POLL_INTERVAL="${value}"`);
         },
-      }) as { pollIntervalMs: number; maxRetries: number; batchSize: number };
+      );
 
-      expect(customConfig.pollIntervalMs).toBe(1500);
-      expect(customConfig.maxRetries).toBe(7);
-      expect(customConfig.batchSize).toBe(50);
+      it.each([
+        ["WORKER_MAX_RETRIES", "3x", "maxRetries", 3],
+        ["WORKER_MAX_RETRIES", "-1", "maxRetries", 3],
+        ["WORKER_MAX_RETRIES", "   ", "maxRetries", 3],
+        ["WORKER_BATCH_SIZE", "ten", "batchSize", 10],
+        ["WORKER_BATCH_SIZE", "0", "batchSize", 10],
+      ] as const)('ignores %s="%s"', (name, value, key, fallback) => {
+        const { config, warnings } = readConfig({ [name]: value });
+
+        expect(config[key]).toBe(fallback);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain(`${name}="${value}"`);
+      });
     });
 
     it("interpolates worker names containing hyphens, underscores, and numbers", () => {

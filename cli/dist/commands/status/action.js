@@ -249,9 +249,10 @@ export async function statusAction(options, command) {
         let allOverrides = null;
         try {
             const applied = applyServiceLocalOverrides(all.resources.filter((resource) => isNativeService(resource)), { skipInvalidFiles: true });
-            const overridden = new Map(applied.resources.map((resource) => [resource.name, resource]));
+            // Keyed by manifest, so two services with one appName each keep their own path.
+            const overridden = new Map(applied.resources.map((resource) => [resource.configPath, resource]));
             allOverrides = {
-                resources: all.resources.map((resource) => overridden.get(resource.name) ?? resource),
+                resources: all.resources.map((resource) => overridden.get(resource.configPath) ?? resource),
                 overrides: applied.overrides,
                 invalidFiles: applied.invalidFiles,
             };

@@ -1,0 +1,1 @@
+- `flisk create --starter <name> --start` now fails fast with a clear conflict error instead of silently ignoring `--start` (#1425).

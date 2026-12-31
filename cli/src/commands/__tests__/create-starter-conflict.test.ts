@@ -17,6 +17,7 @@ describe("create starter conflicting flags (issue 4419)", () => {
     ["--backend", { backend: "express" }],
     ["--language", { language: "python" }],
     ["--extras", { extras: "worker" }],
+    ["--start", { start: true }],
   ])("rejects %s next to --starter and names the option", async (flag, extra) => {
     let error: Error | undefined;
     try {
@@ -217,6 +218,80 @@ describe("create starter conflicting flags (issue 4419)", () => {
       expect(envelope.schemaVersion).toBe(1);
       expect(envelope.data?.dryRun).toBe(true);
       expect(envelope.errors).toEqual([]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects --start combined with --starter for both Docker and local starters (#1425)", async () => {
+    for (const starter of [dockerStarter, localStarter]) {
+      let error: (Error & { suggestions?: string[] }) | undefined;
+      try {
+        await collectAnswers("r4-starter", { starter, start: true, yes: true }, false);
+      } catch (caught) {
+        error = caught as Error & { suggestions?: string[] };
+      }
+
+      expect(error?.message).toContain("--start");
+      expect(error?.message).toContain("--starter");
+      expect(error?.suggestions).toContain(
+        "Remove --start and retry, then run `flisk up` inside the created project.",
+      );
+    }
+  });
+
+  it("reports --start alongside other starter conflicts (#1425)", async () => {
+    await expect(
+      collectAnswers("r4-starter", { starter: dockerStarter, frontend: "vue", start: true }, false),
+    ).rejects.toThrow(/--frontend, --start cannot be combined with --starter/);
+  });
+
+  it("exits 1 and writes nothing when --starter and --start are combined on the CLI (#1425)", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "flisk-create-starter-start-"));
+    try {
+      const run = runFlisk(
+        ["create", "r4-starter", "--starter", dockerStarter, "--start", "--yes"],
+        { cwd, timeout: 30_000 },
+      );
+
+      expect(run.status).toBe(1);
+      expect(existsSync(join(cwd, "r4-starter"))).toBe(false);
+      const output = `${run.stdout}\n${run.stderr}`;
+      expect(output).toContain("--start");
+      expect(output).toContain("--starter");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects --starter with --start under --json --dry-run (#1425)", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "flisk-create-starter-start-json-"));
+    try {
+      const run = runFlisk(
+        [
+          "create",
+          "r4-starter",
+          "--starter",
+          dockerStarter,
+          "--start",
+          "--json",
+          "--dry-run",
+          "--yes",
+        ],
+        { cwd, timeout: 30_000 },
+      );
+
+      expect(run.status).toBe(1);
+      expect(existsSync(join(cwd, "r4-starter"))).toBe(false);
+      const envelope = JSON.parse(run.stdout.trim()) as {
+        schemaVersion: number;
+        data: unknown;
+        errors: Array<{ code: string; message: string }>;
+      };
+      expect(envelope.schemaVersion).toBe(1);
+      expect(envelope.data).toBeNull();
+      expect(envelope.errors[0]?.message).toContain("--start");
+      expect(envelope.errors[0]?.message).toContain("--starter");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

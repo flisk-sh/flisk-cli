@@ -110,13 +110,15 @@ async function waitForExit(pid, timeoutMs, isLive = isProcessAlive) {
     }
     return !isLive(pid);
 }
-/** SIGTERM to the process group, SIGKILL after the timeout. */
+/** SIGTERM to the process group, SIGKILL after the timeout, then wait for the killed process to exit. */
 export async function stopProcessGroup(pid, timeoutMs = STOP_TIMEOUT_MS, canSignal = async () => true) {
     if (!(await canSignal()))
         return;
     signalGroup(pid, "SIGTERM");
-    if (!(await waitForExit(pid, timeoutMs)) && (await canSignal()))
+    if (!(await waitForExit(pid, timeoutMs)) && (await canSignal())) {
         signalGroup(pid, "SIGKILL");
+        await waitForExit(pid, timeoutMs);
+    }
 }
 /**
  * Asks the supervising `flisk up` to stop, then waits for it to be gone. On POSIX that is a SIGTERM, which the supervisor
@@ -234,24 +236,41 @@ export async function stopNativeRun(projectRoot, options = {}) {
         };
     }
     // The supervisor already stopped dependents first when it could; what is left has no order on record, so stop it together.
-    await Promise.all(checks.map(async (service) => {
-        if (service &&
-            deps.isAlive(service.pid) &&
+    const surviving = await Promise.all(checks.map(async (service) => {
+        if (!service)
+            return undefined;
+        if (deps.isAlive(service.pid) &&
             (await deps.startTimeOf(service.pid)) === service.startTime) {
             await deps.stopGroup(service.pid, service.startTime);
+            if (deps.isAlive(service.pid)) {
+                const current = await deps.startTimeOf(service.pid);
+                if (current === undefined || current === service.startTime) {
+                    return { name: service.name, pid: service.pid };
+                }
+            }
         }
+        return undefined;
     }));
-    // A supervisor that survived SIGKILL keeps its record, so a later `down` can try again.
-    if (!supervisorSurvived)
+    const survivingServices = surviving.filter((entry) => entry !== undefined);
+    const survivingNames = new Set(survivingServices.map((entry) => entry.name));
+    const stoppedServices = checks
+        .filter((service) => service !== undefined)
+        .filter((service) => !survivingNames.has(service.name))
+        .map((service) => service.name);
+    // Keep the run record whenever anything could not be stopped or verified, so a later `down` can retry
+    // and a retried `demo --reset` never mistakes a live run for a stopped one.
+    const shouldKeepRecord = supervisorSurvived || unverified.length > 0 || survivingServices.length > 0;
+    if (!shouldKeepRecord)
         forget();
     if (ours === 0 && reused > 0 && unverified.length === 0) {
         return { wasRunning: false, stale: true, services: [] };
     }
     return {
         wasRunning: ours > 0,
-        services: checks.filter((service) => service !== undefined).map((service) => service.name),
+        services: stoppedServices,
         supervisorPid: state.pid,
         ...(unverified.length > 0 ? { unverified } : {}),
+        ...(survivingServices.length > 0 ? { survivingServices } : {}),
         ...(supervisorSurvived ? { supervisorSurvived: true } : {}),
     };
 }

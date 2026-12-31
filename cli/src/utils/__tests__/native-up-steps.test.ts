@@ -333,6 +333,28 @@ describe("nativeUpExistingRun", () => {
     expect(stale.finished).toBe(false);
   });
 
+  it("refuses to replace the previous run when a service or supervisor survives stop (#1423)", async () => {
+    runtime.readNativeRunState.mockReturnValue({ pid: 999_999 });
+    runtime.isProcessAlive.mockReturnValue(true);
+    runtime.stopNativeRun.mockResolvedValueOnce({
+      wasRunning: true,
+      services: ["web"],
+      supervisorPid: 999_999,
+      survivingServices: [{ name: "api", pid: 9012 }],
+    });
+    const emit = vi.fn();
+    const forced = runFor({ force: true, emit });
+    await expect(nativeUpExistingRun(forced)).rejects.toBeInstanceOf(ExitCalled);
+    expect(emit.mock.calls[0]?.[0]).toMatchObject({
+      ok: false,
+      survivingServices: [{ name: "api", pid: 9012 }],
+    });
+    expect(emit.mock.calls[0]?.[1]?.[0]).toMatchObject({
+      code: "NATIVE_STOP_FAILED",
+      message: expect.stringContaining("api (pid 9012)"),
+    });
+  });
+
   it("does nothing when no run state exists", async () => {
     const run = runFor();
     await nativeUpExistingRun(run);

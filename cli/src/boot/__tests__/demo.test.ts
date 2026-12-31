@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { showDemoHelp } from "../../commands/help.js";
 import { ExitSignal } from "../../test-support/cli-exit.js";
 import { parseDemoRootOptions } from "../../utils/demo-args.js";
+import type { NativeStopResult } from "../../utils/native-runtime.js";
 import {
   countFiles,
   countLabel,
@@ -56,6 +57,12 @@ const mocks = vi.hoisted(() => ({
     stop: vi.fn(),
   },
   stopDemoStack: vi.fn(async () => true),
+  stopNativeRun: vi.fn(
+    async (): Promise<NativeStopResult> => ({
+      wasRunning: false,
+      services: [],
+    }),
+  ),
   shouldMarkDemoFolder: vi.fn(() => false),
   markDemoFolder: vi.fn(),
   readProjectName: vi.fn(() => undefined as string | undefined),
@@ -82,6 +89,11 @@ vi.mock("../../utils/native-demo.js", () => ({
   nativeDemoReason: mocks.nativeDemoReason,
   isNativeDemoFolder: mocks.isNativeDemoFolder,
   runNativeDemo: mocks.runNativeDemo,
+}));
+
+vi.mock("../../utils/native-runtime.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/native-runtime.js")>()),
+  stopNativeRun: mocks.stopNativeRun,
 }));
 
 vi.mock("../../utils/cli-invocation.js", () => ({ cliInvocation: mocks.cliInvocation }));
@@ -220,6 +232,30 @@ describe("runDemoBootstrap", () => {
 
   const input = (overrides: Partial<DemoBootstrapInput> = {}): DemoBootstrapInput =>
     baseInput({ home: () => home, cwd: () => workdir, ...overrides });
+
+  it.each([
+    { args: ["demo", "--rset"] },
+    { args: ["demo", "extra"] },
+    { args: ["saas", "--bogus"] },
+    { args: ["saas", "extra"] },
+    { args: ["saas", "--", "extra"] },
+  ])("rejects $args before any setup", async ({ args }) => {
+    const argv = ["node", "flisk", ...args];
+    vi.mocked(writeFileSync).mockClear();
+    vi.mocked(mkdirSync).mockClear();
+    expect(await runDemoBootstrap(input({ argv, rootOptions: parseDemoRootOptions(argv) }))).toBe(
+      2,
+    );
+    expect(mocks.staleVersionNotice).not.toHaveBeenCalled();
+    expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+    expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+    expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+    expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
+    expect(mocks.runStackQuiet).not.toHaveBeenCalled();
+    expect(mocks.stopDemoStack).not.toHaveBeenCalled();
+    expect(mkdirSync).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+  });
 
   it("continues boot when the root options carry no template", async () => {
     expect(await runDemoBootstrap(input())).toBeUndefined();
@@ -614,11 +650,11 @@ describe("runDemoBootstrap --reset", () => {
   });
 
   it.each([
-    { args: ["--reset", "--bogus"], error: "unknown option '--bogus'" },
-    { args: ["--reset", "junk"], error: "too many arguments" },
-    { args: ["--reset", "--", "junk"], error: "too many arguments" },
-    { args: ["--reset", "--project"], error: "--project needs a directory" },
-  ])("rejects $args before deleting the demo", async ({ args, error }) => {
+    { args: ["--reset", "--bogus"], error: "Unknown option '--bogus'", code: 2 },
+    { args: ["--reset", "junk"], error: "Too many arguments", code: 2 },
+    { args: ["--reset", "--", "junk"], error: "Too many arguments", code: 2 },
+    { args: ["--reset", "--project"], error: "--project needs a directory", code: 1 },
+  ])("rejects $args before deleting the demo", async ({ args, error, code }) => {
     vi.spyOn(process, "stdin", "get").mockReturnValue(
       Object.create(process.stdin, { isTTY: { value: false } }),
     );
@@ -627,7 +663,7 @@ describe("runDemoBootstrap --reset", () => {
 
     expect(
       await runDemoBootstrap(resetInput({ argv, rootOptions: parseDemoRootOptions(argv) })),
-    ).toBe(1);
+    ).toBe(code);
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining(error));
     expect(existsSync(native)).toBe(true);
   });
@@ -744,15 +780,110 @@ describe("runDemoBootstrap --reset", () => {
     expect(existsSync(docker)).toBe(true);
   });
 
-  it("removes a native demo folder detected by its marker", async () => {
+  it("stops a native demo before removing its folder (#1423)", async () => {
     const native = join(home, ".flisk", "flisk-demo-native");
     mkdirSync(join(native, ".flisk"), { recursive: true });
     writeFileSync(join(native, ".flisk", "demo-native.json"), "{}\n");
     mocks.isNativeDemoFolder.mockImplementation((dir: string) => dir === native);
+    mocks.stopNativeRun.mockResolvedValueOnce({
+      wasRunning: true,
+      services: ["api", "kitchen", "web"],
+      supervisorPid: 1234,
+    });
 
     expect(await runDemoBootstrap(resetInput())).toBe(0);
     expect(mocks.stopDemoStack).not.toHaveBeenCalled();
+    expect(mocks.stopNativeRun).toHaveBeenCalledWith(native);
     expect(existsSync(native)).toBe(false);
+  });
+
+  it("stops both Docker and native stacks when a folder carries both markers (#1423)", async () => {
+    const both = join(workdir, "both-demo");
+    mkdirSync(join(both, ".flisk"), { recursive: true });
+    writeFileSync(join(both, ".flisk", "demo-docker.json"), "{}\n");
+    writeFileSync(join(both, ".flisk", "demo-native.json"), "{}\n");
+    mocks.isNativeDemoFolder.mockImplementation((dir: string) => dir === both);
+
+    expect(
+      await runDemoBootstrap(
+        resetInput({
+          rootOptions: {
+            keep: false,
+            reset: true,
+            help: false,
+            yes: true,
+            template: "demo",
+            dir: "both-demo",
+          },
+        }),
+      ),
+    ).toBe(0);
+    expect(mocks.stopDemoStack).toHaveBeenCalledWith(both);
+    expect(mocks.stopNativeRun).toHaveBeenCalledWith(both);
+    expect(existsSync(both)).toBe(false);
+  });
+
+  it("deletes nothing when stopping a native demo fails (#1423)", async () => {
+    const docker = join(home, ".flisk", "flisk-demo");
+    const native = join(home, ".flisk", "flisk-demo-native");
+    mkdirSync(join(docker, ".flisk"), { recursive: true });
+    writeFileSync(join(docker, ".flisk", "demo-docker.json"), "{}\n");
+    mkdirSync(join(native, ".flisk"), { recursive: true });
+    writeFileSync(join(native, ".flisk", "demo-native.json"), "{}\n");
+    mocks.isNativeDemoFolder.mockImplementation((dir: string) => dir === native);
+    mocks.stopNativeRun.mockRejectedValueOnce(new Error("native stop failed"));
+
+    expect(await runDemoBootstrap(resetInput())).toBe(1);
+    expect(existsSync(docker)).toBe(true);
+    expect(existsSync(native)).toBe(true);
+  });
+
+  it.each([
+    {
+      name: "the supervisor survives SIGKILL",
+      result: {
+        wasRunning: true,
+        services: [] as string[],
+        supervisorPid: 4321,
+        supervisorSurvived: true,
+      },
+      expected: "supervisor (pid 4321) is still running",
+      expectedHint: "Stop pid 4321 yourself, then try again.",
+    },
+    {
+      name: "a recorded service survives stop",
+      result: {
+        wasRunning: true,
+        services: [] as string[],
+        survivingServices: [{ name: "api", pid: 9012 }],
+      },
+      expected: "could not stop running services (api pid 9012)",
+      expectedHint: "Stop those processes yourself (pid 9012), then try again.",
+    },
+    {
+      name: "live processes cannot be verified",
+      result: {
+        wasRunning: false,
+        services: [] as string[],
+        unverified: [{ name: "api", pid: 5678 }],
+      },
+      expected: "could not verify running processes (api pid 5678)",
+      expectedHint: "Check and stop those processes yourself (pid 5678)",
+    },
+  ])("deletes nothing when $name (#1423)", async ({ result, expected, expectedHint }) => {
+    const native = join(home, ".flisk", "flisk-demo-native");
+    mkdirSync(join(native, ".flisk"), { recursive: true });
+    writeFileSync(join(native, ".flisk", "demo-native.json"), "{}\n");
+    mocks.isNativeDemoFolder.mockImplementation((dir: string) => dir === native);
+    mocks.stopNativeRun.mockResolvedValueOnce(result);
+
+    expect(await runDemoBootstrap(resetInput())).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(expected));
+    if (expectedHint) {
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(expectedHint));
+      expect(console.error).not.toHaveBeenCalledWith(expect.stringContaining("Run `flisk down`"));
+    }
+    expect(existsSync(native)).toBe(true);
   });
 });
 

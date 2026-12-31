@@ -427,8 +427,9 @@ export function selectNativeRun(stackName, only, fail, cwd = process.cwd(), opti
     let overrides;
     try {
         const applied = applyServiceLocalOverrides(committed.filter(isNativeService));
-        const overridden = new Map(applied.resources.map((resource) => [resource.name, resource]));
-        all = committed.map((resource) => overridden.get(resource.name) ?? resource);
+        // Keyed by manifest: two services may share an appName, and the config gate must still see both.
+        const overridden = new Map(applied.resources.map((resource) => [resource.configPath, resource]));
+        all = committed.map((resource) => overridden.get(resource.configPath) ?? resource);
         overrides = applied.overrides;
     }
     catch (error) {
@@ -923,22 +924,42 @@ async function upGitClone(run) {
     run.stackName = undefined;
 }
 /**
- * `flisk up --wait`: runs `flisk up --json` detached and waits for its one result line. The timeout is validated
- * first, even for a dry run, so a bad --wait-timeout fails exactly as it fails a real wait.
+ * Validates `--wait-timeout` whenever given (with or without `--wait`), and for `--wait` runs
+ * `flisk up --json` detached and waits for its one result line. The timeout is validated first,
+ * even for a dry run, so a bad `--wait-timeout` fails the same way everywhere (#1496).
  */
 async function upWait(run) {
-    if (!run.options.wait)
-        return;
     const timeout = parseWaitTimeout(run.options.waitTimeout);
     if (!timeout.ok) {
         return run.fail("INVALID_WAIT_TIMEOUT", timeout.message, ["--wait-timeout 600"], 2);
     }
+    if (typeof run.options.waitTimeout !== "undefined") {
+        run.waitTimeoutSeconds = timeout.seconds;
+    }
+    if (!run.options.wait)
+        return;
     // A dry run only prints the plan, so it skips --wait: the detached `flisk up --json` child would report the
     // dry-run envelope's `ok: true` as a healthy stack that nothing started (#3696).
     if (!run.options.dryRun) {
         await runUpWait(run.options, timeout.seconds, run.emit);
         run.didFinish = true;
     }
+}
+/**
+ * Returns the validated `--wait-timeout` in milliseconds when the caller passed one, or undefined when omitted.
+ * Reuses the value `upWait` stored on `run`, or validates `run.options.waitTimeout` if a step is invoked directly.
+ */
+function explicitWaitTimeoutMs(run) {
+    if (run.waitTimeoutSeconds !== undefined)
+        return run.waitTimeoutSeconds * 1000;
+    if (typeof run.options.waitTimeout === "undefined")
+        return undefined;
+    const parsed = parseWaitTimeout(run.options.waitTimeout);
+    if (!parsed.ok) {
+        return run.fail("INVALID_WAIT_TIMEOUT", parsed.message, ["--wait-timeout 600"], 2);
+    }
+    run.waitTimeoutSeconds = parsed.seconds;
+    return parsed.seconds * 1000;
 }
 /** --json implies --quiet: stdout carries the envelope only. */
 function upJsonQuiet(run) {
@@ -1034,9 +1055,8 @@ async function upCloneDeclaredRepos(run) {
  * FLISK_UP_READY_TIMEOUT_MS when it is set to a valid value. Undefined otherwise, so the supervisor keeps
  * its 60s default instead of inheriting the container path's 15 minutes.
  */
-function readyTimeoutForNativeRun(options) {
-    const parsed = typeof options.waitTimeout !== "undefined" ? parseWaitTimeout(options.waitTimeout) : undefined;
-    return nativeReadyTimeoutMs(parsed?.ok ? parsed.seconds * 1000 : undefined, process.env.FLISK_UP_READY_TIMEOUT_MS);
+function readyTimeoutForNativeRun(run) {
+    return nativeReadyTimeoutMs(explicitWaitTimeoutMs(run), process.env.FLISK_UP_READY_TIMEOUT_MS);
 }
 /**
  * A plain Node repo with no project root, service.json, Compose, or Tiltfile: infer one service from package.json.
@@ -1067,7 +1087,7 @@ async function upInferredNodeProject(run) {
             quiet: run.options.quiet,
             force: run.options.force,
             emit: run.emit,
-            readyTimeoutMs: readyTimeoutForNativeRun(run.options),
+            readyTimeoutMs: readyTimeoutForNativeRun(run),
             inferred: { command: inferredProject.command, script: inferredProject.script },
         });
         run.didFinish = true;
@@ -1151,7 +1171,7 @@ async function upNativeRun(run) {
             quiet: run.options.quiet,
             force: run.options.force,
             emit: run.emit,
-            readyTimeoutMs: readyTimeoutForNativeRun(run.options),
+            readyTimeoutMs: readyTimeoutForNativeRun(run),
         });
         run.didFinish = true;
     }
@@ -1903,16 +1923,7 @@ async function containerAttachRunning(run) {
             }
         }
         const tiltUrl = `http://localhost:${runningPort}`;
-        const parsedWaitTimeout = emit && typeof options.waitTimeout !== "undefined"
-            ? parseWaitTimeout(options.waitTimeout)
-            : undefined;
-        if (emit && parsedWaitTimeout && !parsedWaitTimeout.ok) {
-            const suggestions = ["--wait-timeout 600"];
-            emit({ ok: false }, [
-                upError("INVALID_WAIT_TIMEOUT", parsedWaitTimeout.message, suggestions),
-            ]);
-            showErrorAndExit(parsedWaitTimeout.message, 2, suggestions);
-        }
+        const waitTimeoutMs = explicitWaitTimeoutMs(run);
         // Keep the running Tilt's port saved once refusal checks pass, so the next `flisk up` (and status, logs, restart) finds it again.
         hostPortPlan.tiltUi = runningPort;
         writeSavedHostPortPlan(run.projectRoot, hostPortPlan);
@@ -1922,7 +1933,7 @@ async function containerAttachRunning(run) {
             // stack as a first run would. A Tilt left by a failed `flisk up` answers on its port with every service in error.
             const dependsOn = runtimeDependencies(run.resources);
             const readiness = await waitForTiltResourcesReady(runningPort, {
-                timeoutMs: parsedWaitTimeout?.ok ? parsedWaitTimeout.seconds * 1000 : undefined,
+                timeoutMs: waitTimeoutMs,
                 deferred,
                 disabledHealth: getDisabledHealthResourceNames(run.resources),
                 optionalHealth: getOptionalHealthResourceNames(run.resources),
@@ -2227,12 +2238,8 @@ async function startupJsonReadiness(run) {
     const port = run.tiltPort;
     const deferred = getDeferredResourceNames(run.resources);
     const dependsOn = runtimeDependencies(run.resources);
-    const parsedWaitTimeout = typeof run.options.waitTimeout !== "undefined"
-        ? parseWaitTimeout(run.options.waitTimeout)
-        : undefined;
-    const waitTimeoutMs = parsedWaitTimeout?.ok ? parsedWaitTimeout.seconds * 1000 : undefined;
     const readiness = await waitForTiltResourcesReady(port, {
-        timeoutMs: waitTimeoutMs,
+        timeoutMs: explicitWaitTimeoutMs(run),
         deferred,
         disabledHealth: getDisabledHealthResourceNames(run.resources),
         optionalHealth: getOptionalHealthResourceNames(run.resources),
@@ -2318,10 +2325,8 @@ async function startupHumanReadiness(run) {
         deferred,
         columns: process.stdout.columns,
     });
-    const parsedWaitTimeout = typeof options.waitTimeout !== "undefined" ? parseWaitTimeout(options.waitTimeout) : undefined;
-    const waitTimeoutMs = parsedWaitTimeout?.ok ? parsedWaitTimeout.seconds * 1000 : undefined;
     const readiness = await waitForTiltResourcesReady(port, {
-        timeoutMs: waitTimeoutMs,
+        timeoutMs: explicitWaitTimeoutMs(run),
         deferred,
         disabledHealth: getDisabledHealthResourceNames(run.resources),
         optionalHealth: getOptionalHealthResourceNames(run.resources),

@@ -470,7 +470,24 @@ export async function nativeUpExistingRun(run) {
     }
     if (running) {
         // A previous run that was replaced (--force) or killed without cleaning up: stop whatever it left behind.
-        await stopNativeRun(projectRoot);
+        const stopped = await stopNativeRun(projectRoot);
+        if (stopped?.supervisorSurvived || stopped?.survivingServices?.length) {
+            const details = [];
+            if (stopped.supervisorSurvived) {
+                details.push(`flisk up (pid ${stopped.supervisorPid}) is still running after SIGKILL`);
+            }
+            if (stopped.survivingServices?.length) {
+                details.push(`services remained running: ${stopped.survivingServices.map(({ name, pid }) => `${name} (pid ${pid})`).join(", ")}`);
+            }
+            lock.release();
+            run.upLock = undefined;
+            run.fail("NATIVE_STOP_FAILED", `Could not stop the previous local run: ${details.join("; ")}.`, {
+                ...(stopped.supervisorSurvived ? { supervisorPid: stopped.supervisorPid } : {}),
+                ...(stopped.survivingServices?.length
+                    ? { survivingServices: stopped.survivingServices }
+                    : {}),
+            }, ["Stop those processes yourself, then run flisk up again."]);
+        }
     }
 }
 /** The start banner and the service list it prints, plus the dependency waves a dry run reports. */

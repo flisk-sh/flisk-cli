@@ -1296,14 +1296,20 @@ describe("regressions from the first hand test", () => {
     expect(run.stdout).toContain("needs Docker running and Tilt installed");
   }, 240_000);
 
-  it("a starter is not started even when --start asks for it", () => {
-    const run = createDemoStarter(["--start"]);
-    expect(run.status, run.stdout + run.stderr).toBe(0);
-    expect(run.stdout).not.toMatch(/Running tilt|Tilt started|init-networks/);
-    expect(run.stdout).toContain("flisk up");
-    expect(run.stdout).not.toContain("Install dependencies and start it now?");
-    expect(existsSync(join(dirOf(), "bots", "README.md"))).toBe(true);
-  }, 240_000);
+  it("a starter rejects --start instead of silently ignoring it (#1425)", () => {
+    const run = runFlisk(["create", "bots", "--starter", "demo", "--yes", "--start"], {
+      cwd: dirOf(),
+      timeout: 30_000,
+    });
+    const output = `${run.stdout}\n${run.stderr}`;
+    expect(run.status, output).toBe(1);
+    expect(output).toContain("--start");
+    expect(output).toContain("--starter");
+    expect(output).toContain("flisk up");
+    expect(output).not.toMatch(/Running tilt|Tilt started|init-networks/);
+    expect(output).not.toContain("Install dependencies and start it now?");
+    expect(existsSync(join(dirOf(), "bots"))).toBe(false);
+  });
 
   it("a starter is never offered the 'start it now' question, even on a terminal", async () => {
     prompts.arrowSelect.mockResolvedValueOnce("starter").mockResolvedValueOnce("demo");
@@ -1312,6 +1318,14 @@ describe("regressions from the first hand test", () => {
     const messages = prompts.arrowSelect.mock.calls.map((call) => call[0].message);
     expect(messages).not.toContain("Install dependencies and start it now?");
     expect(asksToStart(await collectAnswers("bots", { starter: "demo" }, true))).toBe(false);
+  });
+
+  it("rejects picking a starter from the interactive menu when --start was passed (#1425)", async () => {
+    prompts.arrowSelect.mockResolvedValueOnce("starter");
+    await expect(collectAnswers("bots", { start: true }, true)).rejects.toThrow(
+      /--start cannot be combined with --starter/,
+    );
+    expect(prompts.arrowSelect).toHaveBeenCalledTimes(1);
   });
 
   it("the starter menu marks each starter's runtime in plain words", async () => {

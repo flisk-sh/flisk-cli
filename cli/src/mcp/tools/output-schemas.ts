@@ -168,7 +168,9 @@ export const TOOL_OUTPUT_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
     state: { ...TEXT, description: "generated, not_generated or not_needed" },
     errors: TEXTS,
     warnings: TEXTS,
-    diffs: list("file, state, linesAdded, linesRemoved, optional diff"),
+    diffs: list(
+      "file, state, linesAdded, linesRemoved (changed line counts from the diff hunk), optional diff",
+    ),
   }),
   config_explain: envelope({
     file: TEXT,

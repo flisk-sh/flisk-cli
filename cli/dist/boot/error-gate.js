@@ -28,13 +28,15 @@ export function checkRootOptionGates(rootOptions) {
             showHelp();
         return 0;
     }
+    const invocation = `flisk ${template ?? "demo"}`;
+    const suggestions = [`Run \`${invocation} --help\`.`];
     if (unknownOption) {
-        console.error(chalk.red(`error: unknown option '${unknownOption}'`));
-        return 1;
+        showError(`Unknown option '${unknownOption}'`, `In ${invocation}`, suggestions);
+        return 2;
     }
     if (unexpectedOperand !== undefined) {
-        console.error(chalk.red(`error: too many arguments for ${reset ? "--reset" : "demo"} (unexpected '${unexpectedOperand}')`));
-        return 1;
+        showError(`Too many arguments for ${reset ? "--reset" : template} (unexpected '${unexpectedOperand}')`, `In ${invocation}`, suggestions);
+        return 2;
     }
     if (templateError) {
         showError(templateError);

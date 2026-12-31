@@ -187,6 +187,8 @@ export interface UpRun {
     flushDiskWarning(): void;
     /** Set by a step that ended the run without an error; the pipeline stops before the next step. */
     didFinish: boolean;
+    /** Validated `--wait-timeout` in seconds when the caller explicitly passed the option. */
+    waitTimeoutSeconds?: number;
     /** The TILT_PORT the run was configured with, when the value parsed. */
     configuredTiltPort?: number;
     /** The flags/environment snapshot the fast no-op decision and the run-state record share. */

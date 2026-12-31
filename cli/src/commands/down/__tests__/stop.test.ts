@@ -20,6 +20,7 @@ const native = vi.hoisted(() => ({
       services: string[];
       supervisorPid?: number;
       supervisorSurvived?: boolean;
+      survivingServices?: Array<{ name: string; pid: number }>;
     }> => ({ wasRunning: true, services: ["web", "api"] }),
   ),
 }));
@@ -348,6 +349,36 @@ describe("stopInferredProject", () => {
       },
     ]);
   });
+
+  it("does not report success when a local service survives stop (#1423)", async () => {
+    inferred.inferNodeProject.mockReturnValue({ kind: "node" });
+    native.stopNativeRun.mockResolvedValue({
+      wasRunning: true,
+      services: ["web"],
+      supervisorPid: 4321,
+      survivingServices: [{ name: "api", pid: 9012 }],
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await expect(stopInferredProject({ json: true })).resolves.toBe(true);
+    expect(process.exitCode).toBe(1);
+    expect(json.emitted).toEqual([
+      {
+        ok: false,
+        runtime: "native",
+        idle: false,
+        inferred: true,
+        stopped: ["web"],
+        survivingServices: [{ name: "api", pid: 9012 }],
+        errors: [
+          {
+            code: "DOWN_FAILED",
+            message: "Local services are still running: api (pid 9012); the run record is kept.",
+            suggestions: ["Stop those processes yourself, then run flisk down again."],
+          },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("printNativeStop", () => {
@@ -360,6 +391,34 @@ describe("printNativeStop", () => {
     );
     expect(printed.join("\n")).toContain("Not stopped: flisk up (pid 4321)");
     expect(printed.join("\n")).not.toContain("Stopped local processes");
+  });
+
+  it("reports surviving services alongside stopped ones, and omits empty stopped list (#1423)", () => {
+    const partial: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((text) => partial.push(String(text)));
+    printNativeStop(
+      {
+        wasRunning: true,
+        services: ["web"],
+        survivingServices: [{ name: "api", pid: 9012 }],
+      },
+      "project",
+    );
+    expect(partial.join("\n")).toContain("Stopped local processes: web");
+    expect(partial.join("\n")).toContain("Not fully stopped: api (pid 9012) remained running.");
+
+    const noneStopped: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((text) => noneStopped.push(String(text)));
+    printNativeStop(
+      {
+        wasRunning: true,
+        services: [],
+        survivingServices: [{ name: "api", pid: 9012 }],
+      },
+      "project",
+    );
+    expect(noneStopped.join("\n")).not.toContain("Stopped local processes");
+    expect(noneStopped.join("\n")).toContain("Not fully stopped: api (pid 9012) remained running.");
   });
 
   it("names the stopped local processes", () => {

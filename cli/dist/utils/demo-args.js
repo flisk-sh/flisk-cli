@@ -23,7 +23,7 @@ const KNOWN_OPTIONS = new Set([
 /**
  * Reads the root options of the one-command flow: `flisk <template> [options]` and
  * `flisk --template <name> [options]`. Scanning stops at a subcommand or at `--`, so
- * `flisk run x -- tool --template=y` never starts the demo. Once `--reset` is read, extra
+ * `flisk run x -- tool --template=y` never starts the demo. Once a template or `--reset` is read, extra
  * operands are recorded and scanning continues up to `--` so help can still take precedence.
  */
 export function parseDemoRootOptions(argv) {
@@ -42,12 +42,12 @@ export function parseDemoRootOptions(argv) {
         if (arg === undefined)
             break;
         if (arg === "--") {
-            if (result.reset || result.template === "demo")
+            if (result.reset || result.template)
                 result.unexpectedOperand ??= args[index + 1];
             break;
         }
         if (!arg.startsWith("-")) {
-            if (!result.reset && result.template !== "demo")
+            if (!result.reset && !result.template)
                 break; // a subcommand owns the rest
             result.unexpectedOperand ??= arg;
             continue;

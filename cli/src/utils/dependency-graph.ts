@@ -69,6 +69,36 @@ export function dependsOnOf(
   return [...new Set([...(declaredDependsOn(config) ?? []), ...old, ...sidecar])];
 }
 
+/** A copy of a manifest with every reference to the service `from` naming `to` instead, or null when it has none. */
+export function renameServiceReferences(
+  config: Record<string, unknown>,
+  from: string,
+  to: string,
+): Record<string, unknown> | null {
+  let changed = false;
+  const rename = (value: unknown): unknown => {
+    if (value !== from) return value;
+    changed = true;
+    return to;
+  };
+  const renamed = { ...config };
+  for (const key of ["dependsOn", "dependencies"]) {
+    const entries = config[key];
+    if (!Array.isArray(entries)) continue;
+    renamed[key] = entries.map((entry) =>
+      dependsOnEntryName(entry) !== from
+        ? entry
+        : typeof entry === "string"
+          ? rename(entry)
+          : { ...entry, name: rename(from) },
+    );
+  }
+  for (const key of ["backendName", "sidecarOf"]) {
+    if (config[key] !== undefined) renamed[key] = rename(config[key]);
+  }
+  return changed ? renamed : null;
+}
+
 /** service name -> the services it waits for, sorted. A self entry stays, so the cycle check can report it. */
 export function dependencyEdges(resources: DiscoveredResource[]): Map<string, string[]> {
   const byName = new Set(resources.map((resource) => resource.name));

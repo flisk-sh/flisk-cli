@@ -12,6 +12,7 @@ interface StatusResource {
   name: string;
   port?: number;
   url?: string | null;
+  path?: string;
 }
 
 interface StatusOutput {
@@ -90,6 +91,20 @@ describe("status --json with checkout-local native ports (#4047)", () => {
     // The manifest on disk still holds the declared port.
     const serviceJson = join(root, "services", "api", "service.json");
     expect(JSON.parse(readFileSync(serviceJson, "utf-8")).port).toBe(4100);
+  });
+
+  it("gives two services with one appName their own path (#1539)", async () => {
+    const twin = { appName: "api", appType: "backend", command: "node api.js" };
+    const root = createTempProject({ resources: { api: twin, pay: twin } });
+    process.chdir(root);
+    clearDiscoveryCache();
+
+    const output = await runStatus();
+
+    expect(output.data.resources.map((resource) => resource.path)).toEqual([
+      "services/api",
+      "services/pay",
+    ]);
   });
 
   it("keeps showing a live local-process service after its service.json is deleted (#1321)", async () => {

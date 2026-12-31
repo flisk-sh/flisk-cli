@@ -1,0 +1,1 @@
+- Renaming a service with `flisk resource <name> --path <dir> --force` now updates `dependsOn`, `backendName` and `sidecarOf` in the other services, so the project still starts (#1538).

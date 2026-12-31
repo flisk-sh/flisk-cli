@@ -1282,7 +1282,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--start",
-                description: "Install dependencies and start what was written (the local app route; a starter is never started here)",
+                description: "Install dependencies and start what was written (not allowed with --starter)",
                 defaultValue: false,
             },
             {
