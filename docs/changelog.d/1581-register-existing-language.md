@@ -1,0 +1,1 @@
+- `flisk resource <name> --register-existing` reports `"language": null` for a folder that runs its own `command`, instead of `"bun"`, in both the dry run and the real run (#1581). Scripts that read `data.resource.language` for these folders will now see `null`.

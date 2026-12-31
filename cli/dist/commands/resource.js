@@ -2126,7 +2126,8 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
                             (resourceType === "backend" && !backendLanguage?.createFiles
                                 ? DEFAULT_BACKEND_FRAMEWORK
                                 : null)),
-                language: backendLanguage?.id ?? null,
+                // An adopted folder runs its own `command` and writes no language (--language is refused), so none is reported.
+                language: adoptedStart ? null : (backendLanguage?.id ?? null),
                 discovered: isPathDiscovered(projectRoot, finalResourcePath, readDiscoveryPaths(projectRoot)),
                 ...(isRenamingExisting && existingManifestName
                     ? { renamedFrom: existingManifestName }
