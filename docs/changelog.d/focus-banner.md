@@ -1,0 +1,1 @@
+- `flisk up` no longer prints an internal "focus mode" banner. When you name what to start, it says so in one line.

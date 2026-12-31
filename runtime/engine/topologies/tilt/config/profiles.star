@@ -243,7 +243,6 @@ def apply_focus_filter(cfg):
     # Default to pre-alpha if no focus targets specified
     using_default_phase = not focus_targets
     if using_default_phase:
-        print("🎯 Mode: pre-alpha (use --focus for alpha/beta)")
         focus_targets = ["pre-alpha"]
 
     parsed_targets = []
@@ -279,10 +278,8 @@ def apply_focus_filter(cfg):
     if not parsed_targets:
         return (False, None, None)
 
-    print("🎯 ═══════════════════════════════════════════════════════════════")
-    print("🎯  UBER-STYLE FOCUS MODE ACTIVATED")
-    print("🎯  Target services: " + ", ".join(parsed_targets))
-    print("🎯 ═══════════════════════════════════════════════════════════════")
+    if not using_default_phase:
+        print("Starting only: " + ", ".join(parsed_targets) + " (plus dependencies)")
 
     skip_frontend = cfg.get("no-frontend", False)
     include_monitoring = cfg.get("include-monitoring", False)
