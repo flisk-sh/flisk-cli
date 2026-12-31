@@ -2,7 +2,7 @@
   "port": 4000,
   "dependsOn": [],
   "dev": {
-    "command": "blood run",
+    "command": "blood pkg lock && blood run",
     "watch": [
       "**/*.blood",
       "package.lock"

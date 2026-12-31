@@ -3,9 +3,10 @@
 import { LOCAL_FRONTEND_CORS_REASON, LOCAL_FRONTEND_ORIGIN_PATTERN, } from "../utils/generated-cors.js";
 /**
  * Blood (https://github.com/anomalyco/blood) is compiled into the image and has no reload process, so the dev command is
- * only what a developer would run by hand. Tilt rebuilds the image when a watched file changes.
+ * what `--local` runs and what a developer would run by hand. `blood run` does not write the lock file a new service lacks,
+ * so the command locks first. Tilt rebuilds the image when a watched file changes.
  */
-export const BLOOD_DEV_COMMAND = "blood run";
+export const BLOOD_DEV_COMMAND = "blood pkg lock && blood run";
 export const bloodBackendProvider = {
     id: "blood",
     label: "Blood (http)",

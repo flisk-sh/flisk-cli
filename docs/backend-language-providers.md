@@ -246,7 +246,7 @@ Like Rust it has no live update: Tilt rebuilds the image when a watched file cha
 and compiled definitions between builds.
 
 The scaffold has no `package.lock`, so the image writes one with `blood pkg lock` on every build. Run `blood pkg lock` yourself
-and commit the file to keep the dependencies fixed. Upgrading Blood means changing the version and both sha256 sums together.
+and commit the file to keep the dependencies fixed. With `--local`, `flisk up` runs `blood pkg lock && blood run` on your computer, so Blood has to be installed there. Upgrading Blood means changing the version and both sha256 sums together.
 Before 1.0, a new Blood release can break your source.
 
 [`examples/one-backend-blood`](../examples/one-backend-blood/README.md) is the generated service, ready to run.
