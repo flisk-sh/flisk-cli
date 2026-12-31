@@ -4,6 +4,20 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.105 (2026-12-31)
+
+- `flisk demo --reset` now stops a running local-process demo before removing its folder, and aborts without deleting if stopping fails (#1423).
+- `flisk create --starter <name> --start` now fails fast with a clear conflict error instead of silently ignoring `--start` (#1425).
+- `flisk config verify --json` now reports diff hunk line counts in `data.diffs[].linesAdded` and `data.diffs[].linesRemoved` instead of whole-file totals (#1448).
+- `flisk up --wait-timeout` now validates the timeout even when `--wait` is omitted, exiting 2 on invalid values (#1496).
+- Demo and starter commands now reject unknown options and extra arguments with exit code 2 and the relevant help command (#1498).
+- A new Bun worker no longer polls its queue nonstop when `WORKER_POLL_INTERVAL` is something like `5s` or `abc`. It logs the ignored value and uses the default; `WORKER_MAX_RETRIES` and `WORKER_BATCH_SIZE` are checked the same way (#1501).
+- Renaming a service with `flisk resource <name> --path <dir> --force` now updates `dependsOn`, `backendName` and `sidecarOf` in the other services, so the project still starts (#1538).
+- When two local-process services share an `appName`, `flisk up` now names both `service.json` files, and `status --json` gives each one its own `path` (#1539).
+- `flisk resource <name> --type backend --language blood` (or `flisk tool add blood`) scaffolds a backend in [Blood](https://github.com/anomalyco/blood) that `flisk up` builds and runs.
+- The pre-push hook now also runs the static repository checks, which failed many pull requests only in CI.
+- Bring-your-own `extraPorts[].publish` now accepts Docker Compose required-variable expressions (`${VAR:?message}` and `${VAR?message}`), preserving the custom error message in generated Compose files so `flisk up` fails fast when the variable is unset (while rejecting quotes, `$`, backslashes, braces, and control characters). `flisk import` port-range parsing also ignores `/` inside `${...}`.
+
 ## 1.4.104 (2026-12-30)
 
 - Shell completions now suggest telemetry states, optional infrastructure services, addable tools and project resources for run, wait and open (#1503).

@@ -1,1 +1,0 @@
-- `flisk demo --reset` now stops a running local-process demo before removing its folder, and aborts without deleting if stopping fails (#1423).
