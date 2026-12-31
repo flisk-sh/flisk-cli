@@ -4,6 +4,22 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.106 (2026-12-31)
+
+- `flisk <starter> --no-docker` (for starters other than `demo`) now fails fast with exit code `2` and explains that `--no-docker` is only supported on `flisk demo` (#1424).
+- `flisk create --start` reports every failed service's output and retry command when multiple local installs fail (#1431).
+- `flisk demo --help` and the guides now say the demo without Docker runs three services: a website, a menu API and a kitchen worker (#1499).
+- Styled invalid-choice argument errors (such as `flisk telemetry status`) with the standard `❌` layout, plain-language choice hints, and JSON `USAGE` messages without raw parser wording.
+- A local Python service with a `.venv` now starts with that environment's programs, so `flisk up` and `flisk doctor` find what you installed there, and the next steps after `flisk resource` say how to create it (#1537).
+- Local Next.js frontends now probe `/health/` instead of `/` and configure `logging.incomingRequests.ignore` for only the health route, keeping `flisk up` and `flisk logs` quiet while still logging browser requests and detecting unhealthy servers (#1540).
+- When a service was added after startup, `flisk restart` now suggests starting it alongside the current services and their dependencies (#1541).
+- `flisk up <unknown-stack>` reports the missing stack and exits 2 before checking Docker, including in cloud coding-agent sandboxes (#1572).
+- `flisk wait` now reports `UNKNOWN_RESOURCE`, `state: "unknown-resource"`, `Resource "<name>" not found in project.`, and exit code 1 for unknown resource names (matching `flisk restart` and `flisk run`), replacing `UNKNOWN_SERVICE`, `state: "unknown-service"`, `Unknown service`, and exit code 2 (#1575).
+- `flisk resource --local` now suggests the package manager that runs the generated service, so a Bun backend says `bun install` even when npm is on PATH (#1576).
+- `flisk export compose --dry-run` explains when no service can be exported and lists each skipped service without doubled list markers (#1578).
+- `flisk up` no longer prints an internal "focus mode" banner. When you name what to start, it says so in one line.
+- `flisk import` keeps a database URL whose password comes from `.env`, such as `postgres://app:${DB_PASSWORD}@db/app`, so the imported app starts without hand edits.
+
 ## 1.4.105 (2026-12-31)
 
 - `flisk demo --reset` now stops a running local-process demo before removing its folder, and aborts without deleting if stopping fails (#1423).

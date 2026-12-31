@@ -1,1 +1,0 @@
-- `flisk demo --help` and the guides now say the demo without Docker runs three services: a website, a menu API and a kitchen worker (#1499).

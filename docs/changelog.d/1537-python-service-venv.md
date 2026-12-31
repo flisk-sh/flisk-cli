@@ -1,1 +1,0 @@
-- A local Python service with a `.venv` now starts with that environment's programs, so `flisk up` and `flisk doctor` find what you installed there, and the next steps after `flisk resource` say how to create it (#1537).
