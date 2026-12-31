@@ -54,14 +54,14 @@ flisk import <dir> --yes
 
 Start the imported stack with Flisk core **1.3.145 or later**. 1.3.104 added `buildContext` (`flisk#525`); 1.3.145 generates the Tiltfile for a project that has `.flisk/project.json` but none yet (`flisk#1018`). `flisk import` enforces that the installed core is at least 1.3.104 before writing; if an older core is encountered, it exits before writing and prints the upgrade command (`flisk upgrade`).
 
-Put the environment values the services need in the project `.env`; values in the Compose file are never copied. Evidence of the importer running through a real `flisk up`: [#1007](https://github.com/flisk-sh/flisk-cli/issues/1007).
+Put the environment values the services need in the project `.env`; values in the Compose file are never copied. The source repository recorded the importer running through a real `flisk up` in issue 1007.
 
 ## Cutting a release
 
 > The current ops checklist — pipeline order, candidate and dispatch commands, repair recipes, the unscoped npm package, and troubleshooting — is [Release operations](releasing.md). This section keeps the background: npm authentication, what past releases taught us, and the publish gate.
 
 > [!WARNING]
-> The automatic version bump does not work as expected yet. After the 1.3.185 release, the git tag `v1.3.185` pointed at a commit whose `package.json` still said `1.3.184`, and `bun.lock` was never bumped. npm and the GitHub release had the right version. Check the tag, `package.json`, `cli/package.json` and `bun.lock` after every release until these are fixed: [#1657](https://github.com/flisk-sh/flisk-cli/issues/1657), [#1658](https://github.com/flisk-sh/flisk-cli/issues/1658), [#1659](https://github.com/flisk-sh/flisk-cli/issues/1659).
+> The automatic version bump does not work as expected yet. After the 1.3.185 release, the git tag `v1.3.185` pointed at a commit whose `package.json` still said `1.3.184`, and `bun.lock` was never bumped. npm and the GitHub release had the right version. Check the tag, `package.json`, `cli/package.json` and `bun.lock` after every release until these are fixed. The source repository tracked these in issues 1657, 1658, and 1659.
 
 ### How the npm publish authenticates
 
@@ -124,7 +124,7 @@ Candidates are not run on every push, so a dispatch on `main` fails until a cand
 GH_TOKEN="$(gh auth token)" node scripts/check-release-candidate.mjs --sha <commit> --repo flisk-sh/flisk
 ```
 
-Tracked in [#1627](https://github.com/flisk-sh/flisk-cli/issues/1627).
+The source repository tracked this in issue 1627.
 
 ## License key
 
