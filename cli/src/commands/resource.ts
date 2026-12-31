@@ -1467,10 +1467,12 @@ function registrationReport(
   manifest: ExistingServiceConfig,
 ): ResourceReport {
   const type = effectiveManifestType(manifest) ?? report.type;
+  // A backend with its own `command` and no `language` runs that command, so Flisk's default language does not apply.
+  const runsOwnCommand = typeof manifest.command === "string" && manifest.language === undefined;
   const language =
     typeof manifest.language === "string"
       ? manifest.language
-      : type === "backend"
+      : type === "backend" && !runsOwnCommand
         ? DEFAULT_BACKEND_LANGUAGE
         : null;
   const framework =
