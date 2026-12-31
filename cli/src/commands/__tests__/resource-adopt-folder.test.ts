@@ -73,6 +73,18 @@ describe("--register-existing on a folder without service.json (#320)", () => {
     },
   );
 
+  it("reports the same null language and framework when registration runs again", async () => {
+    const root = project(OWN_FILES);
+    const first = JSON.parse((await register(root, [])).stdout).data;
+    const second = await register(root, []);
+    expect(second.status ?? 0, second.stderr).toBe(0);
+    expect(JSON.parse(second.stdout).data).toMatchObject({
+      language: null,
+      framework: null,
+    });
+    expect(first).toMatchObject({ language: null, framework: null });
+  });
+
   it("previews that one file and writes nothing", async () => {
     const root = project(OWN_FILES);
     const result = await register(root, ["--dry-run"]);
