@@ -182,7 +182,7 @@ describe("resource scaffolding preview", () => {
   const legacyManifest = { appName: "sample", type: "backend", stack: "shop", port: 4100 };
   const existsAsBackend = "sample already exists as a backend; remove it or pick another name";
   const existsInStack = "sample already exists in stack shop; remove it or pick another name";
-  const existsOnPort = "sample already exists on port 4100; remove it or pick another name";
+  const existsOnPort = "sample already exists with port 4100; --port 4101 does not match.";
   const existsAsSdk = "sample already exists as a sdk; remove it or pick another name";
   const conflictingRegistrations: [string, Record<string, unknown>, string[], string][] = [
     ["worker over backend", backendManifest, registerArgs("worker"), existsAsBackend],
