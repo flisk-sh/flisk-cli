@@ -18,6 +18,12 @@ export interface PlatformServiceNeeds {
     database: PlatformServiceNeed;
 }
 /**
+ * Resources `flisk status` should list as PostgreSQL users: a `database` resource, an explicit
+ * `dependsOn` / `database-management` opt-in, Prisma or Drizzle, or an agent whose checkpoints
+ * live in Postgres. A backend, worker or files-durability agent with `dependsOn: []` is not a user (#342).
+ */
+export declare function statusSharedPostgresUsers(resources: readonly DiscoveredResource[], inventory?: readonly DiscoveredResource[]): string[];
+/**
  * Resources that explicitly declare a `database` resource, `featuresEnabled: ["database-management"]`,
  * or a `dependsOn` reference to `postgres`, `database-management`, or a `database` resource.
  */

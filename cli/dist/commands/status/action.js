@@ -298,7 +298,7 @@ export async function statusAction(options, command) {
         // A project of local processes runs no router and no database container, so its resources use neither.
         const platformServices = nativeProject
             ? []
-            : describePlatformServices(projectRoot, discovery.resources, options);
+            : describePlatformServices(projectRoot, discovery.resources, options, all.resources);
         // `extraPorts` published through ${VAR:-default} resolve from the shell and the project .env, like Compose.
         const envLookup = projectEnvLookup(projectRoot ?? undefined);
         // Start the `tilt version` check before the synchronous listener lookup below, so the two independent

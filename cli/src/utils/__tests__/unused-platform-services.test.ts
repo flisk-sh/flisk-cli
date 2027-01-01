@@ -209,6 +209,12 @@ describe("platform services follow the resources (#2963)", () => {
     expect(used.map((service) => service.isEnabled)).toEqual([true, true]);
     expect(used[0]?.users).toEqual(["api"]);
     expect(used[0]?.reason).not.toContain("api");
+    // A backend with no dependsOn does not use Postgres; the service stays on by default (#342).
+    expect(used[1]).toMatchObject({
+      isEnabled: true,
+      users: [],
+      reason: "on: default (no resource depends on it)",
+    });
 
     const forced = describePlatformServices(
       project({ caddy: byo() }, { database: true }),
@@ -248,6 +254,47 @@ describe("platform services follow the resources (#2963)", () => {
     ]);
     expect(needs.gateway.users).toEqual(["api", "web"]);
     expect(needs.database).toMatchObject({ isNeeded: true, users: ["api"] });
+  });
+
+  it("does not list a backend, worker or files agent as a Postgres user when nothing depends on it (#342)", () => {
+    for (const resource of [
+      makeResource("bot", "agent", { dependsOn: [], agent: { durability: "files" } }),
+      makeResource("bot", "backend", { dependsOn: [] }),
+      makeResource("bot", "worker", { dependsOn: [] }),
+    ]) {
+      const root = project({ bot: { appType: resource.config?.appType, dependsOn: [] } });
+      const [, database] = describePlatformServices(root, [resource]);
+      expect(database).toMatchObject({
+        isEnabled: true,
+        users: [],
+        reason: "on: default (no resource depends on it)",
+      });
+    }
+  });
+
+  it("lists a resource that depends on postgres, Prisma, or postgres agent durability as a user", () => {
+    const viaDependsOn = describePlatformServices(
+      project({ api: { appType: "backend", dependsOn: ["postgres"] } }),
+      [makeResource("api", "backend", { dependsOn: ["postgres"] })],
+    );
+    expect(viaDependsOn[1]).toMatchObject({
+      users: ["api"],
+      reason: "on: used by 1 resource",
+    });
+
+    const prisma = describePlatformServices(
+      project({ api: { appType: "backend", featuresEnabled: ["prisma"] } }),
+      [makeResource("api", "backend", { featuresEnabled: ["prisma"] })],
+    );
+    expect(prisma[1]?.users).toEqual(["api"]);
+
+    const agent = describePlatformServices(
+      project({
+        bot: { appType: "agent", agent: { durability: "postgres" } },
+      }),
+      [makeResource("bot", "agent", { agent: { durability: "postgres" } })],
+    );
+    expect(agent[1]?.users).toEqual(["bot"]);
   });
 
   it("keeps a frontend that opts in as a database user", () => {

@@ -14,6 +14,32 @@ function wantsSharedPostgres(resource, databaseNames) {
         return true;
     return dependsOnOf(resource.config).some((name) => POSTGRES_NAMES.includes(name) || databaseNames.includes(name));
 }
+const DATABASE_CLIENT_FEATURES = ["prisma", "drizzle"];
+/**
+ * Resources `flisk status` should list as PostgreSQL users: a `database` resource, an explicit
+ * `dependsOn` / `database-management` opt-in, Prisma or Drizzle, or an agent whose checkpoints
+ * live in Postgres. A backend, worker or files-durability agent with `dependsOn: []` is not a user (#342).
+ */
+export function statusSharedPostgresUsers(resources, inventory = resources) {
+    // Database names come from the whole project so a stack filter cannot hide a database another stack owns (#342).
+    const databaseNames = inventory
+        .filter((resource) => resource.config?.appType === "database")
+        .map((resource) => resource.name);
+    return resources
+        .filter((resource) => {
+        if (databaseNames.includes(resource.name) || wantsSharedPostgres(resource, databaseNames)) {
+            return true;
+        }
+        const features = resource.config?.featuresEnabled;
+        if (Array.isArray(features) &&
+            features.some((feature) => DATABASE_CLIENT_FEATURES.includes(feature))) {
+            return true;
+        }
+        return (resource.config?.appType === "agent" && resource.config.agent?.durability === "postgres");
+    })
+        .map((resource) => resource.name)
+        .sort(byCodeUnit);
+}
 /**
  * Resources that explicitly declare a `database` resource, `featuresEnabled: ["database-management"]`,
  * or a `dependsOn` reference to `postgres`, `database-management`, or a `database` resource.

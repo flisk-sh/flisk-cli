@@ -10,7 +10,11 @@ import { FliskError } from "./errors.js";
 import { writeJsonFile } from "./file-helpers.js";
 import { isNativeProject } from "./native-service.js";
 import { findProjectRoot } from "./paths.js";
-import { evaluatePlatformServiceNeeds, needsDatabaseKeys } from "./platform-services.js";
+import {
+  evaluatePlatformServiceNeeds,
+  needsDatabaseKeys,
+  statusSharedPostgresUsers,
+} from "./platform-services.js";
 import { discoverResourcesWithProblems } from "./services.js";
 
 /**
@@ -251,6 +255,7 @@ export function describePlatformServices(
   projectRoot: string | null | undefined,
   resources: readonly DiscoveredResource[],
   options?: Record<string, unknown>,
+  inventory: readonly DiscoveredResource[] = resources,
 ): PlatformServiceReport[] {
   const caps = resolveProjectCapabilities(projectRoot ?? undefined, options);
   const declared = ((projectRoot ? readProjectJson(projectRoot)?.capabilities : undefined) ??
@@ -258,23 +263,31 @@ export function describePlatformServices(
   const needs = evaluatePlatformServiceNeeds(resources);
   const native = resources.length > 0 && isNativeProject(resources);
   const labels = { gateway: "router (Traefik)", database: "PostgreSQL" } as const;
+  // Status lists the resources that actually declare the database, not every backend-side type (#342).
+  const databaseUsers = statusSharedPostgresUsers(resources, inventory);
   return (["gateway", "database"] as const).map((capability) => {
     const isEnabled =
       caps[capability] !== false &&
       (!native || declared[capability] === true || needs[capability].isNeeded);
     const setting = `capabilities.${capability} in .flisk/project.json`;
+    const users = capability === "database" ? databaseUsers : needs[capability].users;
     let reason: string;
     if (declared[capability] === false) reason = `off: ${setting} is false`;
     else if (!isEnabled && needs[capability].isNeeded) reason = "off: turned off by a flag";
     else if (declared[capability] === true) reason = `on: ${setting} is true`;
     else if (!isEnabled) reason = `off: ${needs[capability].reason}`;
     else if (resources.length === 0) reason = "on: default, the project has no resources yet";
-    else reason = `on: ${needs[capability].reason}`;
+    else if (capability === "database") {
+      reason =
+        databaseUsers.length > 0
+          ? `on: used by ${databaseUsers.length} ${databaseUsers.length === 1 ? "resource" : "resources"}`
+          : "on: default (no resource depends on it)";
+    } else reason = `on: ${needs[capability].reason}`;
     return {
       capability,
       name: labels[capability],
       isEnabled,
-      users: needs[capability].users,
+      users,
       reason,
     };
   });

@@ -8,7 +8,7 @@ import { FliskError } from "./errors.js";
 import { writeJsonFile } from "./file-helpers.js";
 import { isNativeProject } from "./native-service.js";
 import { findProjectRoot } from "./paths.js";
-import { evaluatePlatformServiceNeeds, needsDatabaseKeys } from "./platform-services.js";
+import { evaluatePlatformServiceNeeds, needsDatabaseKeys, statusSharedPostgresUsers, } from "./platform-services.js";
 import { discoverResourcesWithProblems } from "./services.js";
 function readProjectJson(projectRoot) {
     try {
@@ -199,17 +199,20 @@ export function disableDatabaseCapability(projectRoot) {
  * Why the router and the shared Postgres run (or not) for this project (#2963): a setting in `.flisk/project.json` or a
  * flag first, then the resources that use the service.
  */
-export function describePlatformServices(projectRoot, resources, options) {
+export function describePlatformServices(projectRoot, resources, options, inventory = resources) {
     const caps = resolveProjectCapabilities(projectRoot ?? undefined, options);
     const declared = ((projectRoot ? readProjectJson(projectRoot)?.capabilities : undefined) ??
         {});
     const needs = evaluatePlatformServiceNeeds(resources);
     const native = resources.length > 0 && isNativeProject(resources);
     const labels = { gateway: "router (Traefik)", database: "PostgreSQL" };
+    // Status lists the resources that actually declare the database, not every backend-side type (#342).
+    const databaseUsers = statusSharedPostgresUsers(resources, inventory);
     return ["gateway", "database"].map((capability) => {
         const isEnabled = caps[capability] !== false &&
             (!native || declared[capability] === true || needs[capability].isNeeded);
         const setting = `capabilities.${capability} in .flisk/project.json`;
+        const users = capability === "database" ? databaseUsers : needs[capability].users;
         let reason;
         if (declared[capability] === false)
             reason = `off: ${setting} is false`;
@@ -221,13 +224,19 @@ export function describePlatformServices(projectRoot, resources, options) {
             reason = `off: ${needs[capability].reason}`;
         else if (resources.length === 0)
             reason = "on: default, the project has no resources yet";
+        else if (capability === "database") {
+            reason =
+                databaseUsers.length > 0
+                    ? `on: used by ${databaseUsers.length} ${databaseUsers.length === 1 ? "resource" : "resources"}`
+                    : "on: default (no resource depends on it)";
+        }
         else
             reason = `on: ${needs[capability].reason}`;
         return {
             capability,
             name: labels[capability],
             isEnabled,
-            users: needs[capability].users,
+            users,
             reason,
         };
     });

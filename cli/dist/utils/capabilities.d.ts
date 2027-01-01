@@ -65,4 +65,4 @@ export interface PlatformServiceReport {
  * Why the router and the shared Postgres run (or not) for this project (#2963): a setting in `.flisk/project.json` or a
  * flag first, then the resources that use the service.
  */
-export declare function describePlatformServices(projectRoot: string | null | undefined, resources: readonly DiscoveredResource[], options?: Record<string, unknown>): PlatformServiceReport[];
+export declare function describePlatformServices(projectRoot: string | null | undefined, resources: readonly DiscoveredResource[], options?: Record<string, unknown>, inventory?: readonly DiscoveredResource[]): PlatformServiceReport[];
