@@ -603,4 +603,38 @@ describe("existing resource directory with a different appName (#553)", () => {
     const parsed = JSON.parse(res.stdout) as { data: { action: string } };
     expect(parsed.data.action).toBe("unchanged");
   });
+
+  it("reports action unchanged in --dry-run --json when existing service.json is unchanged (#1573)", async () => {
+    const projectRoot = createTempProject({
+      projectJson: projectJsonFixture("test"),
+      files: {
+        "api/service.json": JSON.stringify({
+          appName: "api",
+          name: "api",
+          appType: "backend",
+          stack: "main",
+          port: 4001,
+        }),
+      },
+    });
+    await runResource(
+      ["api", "--type", "backend", "--path", "api", "--stack", "main", "--yes", "--json"],
+      projectRoot,
+    );
+    const manifestPath = join(projectRoot, "api", "service.json");
+    const before = readFileSync(manifestPath);
+
+    const preview = await runResource(
+      ["api", "--type", "backend", "--path", "api", "--stack", "main", "--dry-run", "--json"],
+      projectRoot,
+    );
+    expect(preview.status, preview.stderr).toBeUndefined();
+    const envelope = parseEnvelope(preview.stdout);
+    expect(envelope.errors).toEqual([]);
+    expect(envelope.data.dryRun).toBe(true);
+    expect(envelope.data.resource.action).toBe("unchanged");
+    expect(envelope.data.files).toEqual([]);
+    expect(envelope.data.directories).toEqual([]);
+    expect(readFileSync(manifestPath).equals(before)).toBe(true);
+  });
 });
