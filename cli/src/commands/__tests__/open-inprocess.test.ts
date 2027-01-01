@@ -156,6 +156,21 @@ describe("openFirstFrontend, in process", () => {
     expect(openUrl).not.toHaveBeenCalled();
   });
 
+  it("includes the requested resource name when run outside a project", async () => {
+    const cwd = process.cwd();
+    process.chdir(createTempDir());
+    try {
+      const pending = openFirstFrontend(undefined, { resource: "nope" });
+      await vi.runAllTimersAsync();
+      expect(await pending).toBeNull();
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(stdout).toContain('Not in a Flisk project, so "nope" cannot be opened.');
+    expect(stdout).toContain("`flisk open nope`");
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
   it("says so when the project has no frontend service", async () => {
     const root = createTempProject({ projectJson: { project: { name: "api-only" } } });
     vi.mocked(discoverResourcesWithProblems).mockReturnValue({

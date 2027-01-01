@@ -398,8 +398,21 @@ export async function openFirstFrontend(
   const report = options.isPrintOnly ? console.error : console.log;
   const projectRoot = projectRootOverride ?? findProjectRoot();
   if (!projectRoot) {
-    report(chalk.yellow("Not in a Flisk project, so there is no frontend to open."));
-    report(chalk.gray("Run `flisk project --yes` first, or `flisk open` inside a project."));
+    const resource = options.resource;
+    report(
+      chalk.yellow(
+        resource
+          ? `Not in a Flisk project, so "${resource}" cannot be opened.`
+          : "Not in a Flisk project, so there is no frontend to open.",
+      ),
+    );
+    report(
+      chalk.gray(
+        resource
+          ? `Run \`flisk project --yes\` first, or \`flisk open ${resource}\` inside a project.`
+          : "Run `flisk project --yes` first, or `flisk open` inside a project.",
+      ),
+    );
     return null;
   }
 
@@ -569,8 +582,14 @@ export const openCommand = addProjectOption(new Command("open"), "open")
         if (!projectRoot) {
           throw new JsonCommandError(
             "NOT_IN_PROJECT",
-            "Not in a Flisk project, so there is no frontend to open.",
-            ["Run `flisk project --yes` first, or `flisk open` inside a project."],
+            resource
+              ? `Not in a Flisk project, so "${resource}" cannot be opened.`
+              : "Not in a Flisk project, so there is no frontend to open.",
+            [
+              resource
+                ? `Run \`flisk project --yes\` first, or \`flisk open ${resource}\` inside a project.`
+                : "Run `flisk project --yes` first, or `flisk open` inside a project.",
+            ],
           );
         }
         const targets = await listFrontendTargets(projectRoot);
