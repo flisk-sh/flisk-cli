@@ -551,6 +551,7 @@ describe("networksCommand and helpers", () => {
 
       const output = stripVTControlCharacters(lines.join("\n"));
       expect(output).toContain("TRAEFIK NETWORKS");
+      expect(output).toContain("Domain: http://localhost");
       expect(output).not.toContain("http://localhost:80");
       expect(output).toContain("SHOP STACK");
       expect(output).toContain("DEFAULT STACK");
