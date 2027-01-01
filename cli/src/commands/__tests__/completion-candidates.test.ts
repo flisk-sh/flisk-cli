@@ -484,7 +484,7 @@ describe("shell completion candidates", () => {
     expect(valuesOf(shell, "doctor", "--scope")).toEqual(["project", "machine"]);
     expect(valuesOf(shell, "create", "--runtime")).toEqual(["local", "docker"]);
     expect(valuesOf(shell, "create", "--starter")).toEqual(Object.keys(PROJECT_TEMPLATES));
-    expect(valuesOf(shell, "demo", "--template")).toEqual(Object.keys(PROJECT_TEMPLATES));
+    expect(valuesOf(shell, "demo", "--template")).toEqual(["demo"]);
   });
 
   it.each(SHELLS)("completes every connect host in %s", (shell) => {
