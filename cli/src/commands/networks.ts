@@ -387,8 +387,7 @@ function formatNetworksHeaderSubtitle(
       // Unparseable host string: display as given without appending a duplicate port.
       return `Domain: http://${publicHost}`;
     }
-    const portSuffix = !hasExplicitPort && httpPort && httpPort !== 80 ? `:${httpPort}` : "";
-    return `Domain: http://${publicHost}${portSuffix}`;
+    return `Domain: http://${publicHost}${hasExplicitPort ? "" : portSuffix}`;
   }
   return `Domain: http://localhost${portSuffix}`;
 }
