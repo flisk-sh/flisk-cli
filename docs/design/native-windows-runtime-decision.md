@@ -1,8 +1,8 @@
 # Maintainers' Decision: Native Windows Runtime Execution
 
 **Status:** Decided (Inspection-Only for Docker stacks; amended 2026-10-31, see below)  
-**RFC Issue:** [#1757](https://github.com/flisk-sh/flisk-cli/issues/1757)  
-**Related Issues & Changes:** [#107](https://github.com/flisk-sh/flisk-cli/issues/107) (Windows/WSL2 quickstart validation), `flisk#165` (native Windows CLI foundation), [#661](https://github.com/flisk-sh/flisk-cli/issues/661) (inspection-only policy), [#1765](https://github.com/flisk-sh/flisk-cli/issues/1765) (Windows hardware validation inventory), [#1856](https://github.com/flisk-sh/flisk-cli/issues/1856) (native Windows doctor diagnostics), `flisk#1873` (native Windows demo refusal).
+**RFC Issue:** `flisk#1757`\
+**Related Issues & Changes:** `flisk#107` (Windows/WSL2 quickstart validation), `flisk#165` (native Windows CLI foundation), `flisk#661` (inspection-only policy), `flisk#1765` (Windows hardware validation inventory), `flisk#1856` (native Windows doctor diagnostics), `flisk#1873` (native Windows demo refusal).
 **Date:** 2026-10-23  
 
 > **Amendment (2026-10-31, Flisk 1.4.23):** the inspection-only boundary now applies to container stacks only. Projects whose services each declare a `command` run on native Windows as local processes (no Docker, Tilt or Linux containers), and `flisk demo` falls back to its two-service local-process demo there (`flisk#2840`). `flisk up` on a Docker project still refuses with "Landscape startup needs Ubuntu on WSL2". CI covers it in `tests/e2e/platforms/windows` W5.
@@ -15,7 +15,7 @@ Flisk currently supports macOS, Linux, and Ubuntu in WSL2 for local runtime work
 
 > `"Landscape startup needs Ubuntu on WSL2. Native Windows is inspect-only."`
 
-Issue [#1757](https://github.com/flisk-sh/flisk-cli/issues/1757) opened an RFC to formally evaluate user demand, assess technical prerequisites and blockers for native Windows runtime support, record an explicit maintainers' decision, and define an acceptance matrix for any future reconsideration.
+Issue `flisk#1757` opened an RFC to formally evaluate user demand, assess technical prerequisites and blockers for native Windows runtime support, record an explicit maintainers' decision, and define an acceptance matrix for any future reconsideration.
 
 ---
 
