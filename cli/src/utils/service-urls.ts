@@ -189,7 +189,7 @@ export function resolveServiceUrl(
 
   if (baseDomain) {
     const bareDomain = baseDomain.replace(/^(app|api)\./, "");
-    const portPart = ingressPort ? `:${ingressPort}` : "";
+    const portPart = ingressPort && ingressPort !== 80 ? `:${ingressPort}` : "";
     if (isWebUiBringYourOwn(resource)) {
       return `http://${resource.name}.${bareDomain}${portPart}`;
     }
