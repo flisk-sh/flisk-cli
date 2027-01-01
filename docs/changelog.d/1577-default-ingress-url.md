@@ -1,0 +1,1 @@
+- `flisk urls` and `flisk networks` omit the default HTTP port 80 from service routes, matching `flisk status` and `flisk up` (#1577).
