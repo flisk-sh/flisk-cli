@@ -1,0 +1,1 @@
+- `flisk status` and `flisk doctor` count a service that sets its own `databaseName` as a PostgreSQL user (#342).

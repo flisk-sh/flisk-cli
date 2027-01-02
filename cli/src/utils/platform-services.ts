@@ -36,6 +36,9 @@ function isBringYourOwn(resource: DiscoveredResource): boolean {
 function wantsSharedPostgres(resource: DiscoveredResource, databaseNames: string[]): boolean {
   const features = resource.config?.featuresEnabled;
   if (Array.isArray(features) && features.includes(DATABASE_MANAGEMENT_FEATURE)) return true;
+  // A database name someone wrote is a declaration; the generated default is never in the manifest.
+  if (typeof resource.config?.databaseName === "string" && resource.config.databaseName)
+    return true;
   return dependsOnOf(resource.config).some(
     (name) => POSTGRES_NAMES.includes(name) || databaseNames.includes(name),
   );
