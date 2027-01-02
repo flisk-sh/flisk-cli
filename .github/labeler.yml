@@ -13,6 +13,7 @@
           - "package.json"
           - "bun.lock"
           - "cli/**"
+          - "docs/commands/**"
           - "scripts/release-binaries.sh"
           - "scripts/release/**"
           - "tests/e2e/platforms/container-image/**"

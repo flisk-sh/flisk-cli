@@ -29,7 +29,7 @@ export function renderCommandReadme(readme, notesDir) {
   const files = readdirSync(notesDir, { withFileTypes: true })
     .filter((file) => file.isFile() && COMMAND_FILE.test(file.name))
     .map((file) => file.name)
-    .sort();
+    .sort((a, b) => (a < b ? -1 : 1));
   const notes = files.map((name) => readMarkdown(new URL(name, notesDir)).trimEnd());
   return template.replace(
     SECTION,
