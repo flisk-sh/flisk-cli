@@ -52,6 +52,25 @@ export declare function installSpawn(program: string, args: readonly string[]): 
     args: readonly string[];
     verbatim: boolean;
 };
+/** Stop every install child `flisk create` started. */
+export declare function stopCreateInstalls(): void;
+type RemoveTree = (path: string, options: {
+    recursive: true;
+    force: true;
+}) => void;
+/**
+ * Remove a project `flisk create` left half-installed. A folder create made is deleted; a folder that
+ * was already empty is emptied again so the same `flisk create` command can run. Returns false when
+ * removal fails, for example because a file is still locked.
+ */
+export declare function discardInterruptedCreate(projectDir: string, createdFolder: boolean, remove?: RemoveTree): boolean;
+/** Stop installers and clean up after Ctrl+C. Returns the message to print (#1427). */
+export declare function interruptCreateInstall(projectDir: string, createdFolder: boolean, remove?: RemoveTree): string;
+/**
+ * While dependency installation runs, Ctrl+C stops the installers and removes the partial project
+ * so a retry is not blocked by "already exists and is not empty" (#1427).
+ */
+export declare function withCreateInstallInterrupt<T>(projectDir: string, createdFolder: boolean, run: () => Promise<T>): Promise<T>;
 /**
  * Runs every planned step in order, marking each done. The first failure aborts with the recovery
  * message for the half-written project.
@@ -90,3 +109,4 @@ export declare function installServices(projectDir: string, answers: CreateAnswe
 export declare function startProject(invocation: CliInvocation, projectDir: string, answers: CreateAnswers, services: GeneratedService[], options?: {
     json?: boolean;
 }): void;
+export {};

@@ -1,0 +1,1 @@
+- Interrupting `flisk create` with Ctrl+C during dependency installation removes the partial project folder so the same command can be run again (#1427).

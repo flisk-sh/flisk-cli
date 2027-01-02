@@ -54,6 +54,7 @@ import {
   runPlanSteps,
   startBlockers,
   startProject,
+  withCreateInstallInterrupt,
   writeProjectReadme,
 } from "./create/install-plan.js";
 import {
@@ -78,6 +79,7 @@ export {
   claimFolder,
   createdResources,
   createJsonData,
+  discardInterruptedCreate,
   dryRunResult,
   installServices,
   renderStep,
@@ -319,8 +321,10 @@ async function runCreate(
     );
   }
 
-  // Install what the generators wrote.
-  await installServices(projectDir, answers, services);
+  // Install what the generators wrote. Ctrl+C here removes the partial folder so a retry can start clean (#1427).
+  await withCreateInstallInterrupt(projectDir, createdFolder, () =>
+    installServices(projectDir, answers, services),
+  );
   startProject(invocation, projectDir, answers, services, { json: options.json });
   return {
     data: createJsonData(answers, projectDir, steps, createdResources(projectDir), next, false),

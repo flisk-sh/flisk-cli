@@ -1,7 +1,15 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,9 +34,11 @@ import { PromptCancelled } from "../../../utils/arrow-prompt.js";
 import type { CreateAnswers, CreateStep } from "../../../utils/create-plan.js";
 import { FliskError } from "../../../utils/errors.js";
 import {
+  discardInterruptedCreate,
   dryRunResult,
   installServices,
   installSpawn,
+  interruptCreateInstall,
   renderStep,
   resolveStartIntent,
   runPlanSteps,
@@ -613,5 +623,34 @@ describe("startProject", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("discardInterruptedCreate", () => {
+  it("removes a folder create made, and empties a folder that was already there (#1427)", () => {
+    const made = join(dir, "made");
+    mkdirSync(join(made, "web"), { recursive: true });
+    writeFileSync(join(made, "web", "package.json"), "{}\n");
+    expect(discardInterruptedCreate(made, true)).toBe(true);
+    expect(() => readdirSync(made)).toThrow();
+
+    const theirs = join(dir, "theirs");
+    mkdirSync(join(theirs, "web"), { recursive: true });
+    writeFileSync(join(theirs, "web", "package.json"), "{}\n");
+    expect(discardInterruptedCreate(theirs, false)).toBe(true);
+    expect(readdirSync(theirs)).toEqual([]);
+  });
+
+  it("reports the leftover path and how to retry when removal fails (#1427)", () => {
+    const made = join(dir, "locked");
+    mkdirSync(join(made, "web"), { recursive: true });
+    writeFileSync(join(made, "web", "package.json"), "{}\n");
+    const message = interruptCreateInstall(made, true, () => {
+      throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+    });
+    expect(message).toContain(made);
+    expect(message).toContain("Could not remove");
+    expect(message).toContain("run the same flisk create command again");
+    expect(readdirSync(made)).toEqual(["web"]);
   });
 });

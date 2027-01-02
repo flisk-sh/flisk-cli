@@ -29,12 +29,12 @@ import { findProjectRoot } from "../utils/paths.js";
 import { findOnPath } from "../utils/which.js";
 import { collectAnswers, installHelp, isInteractive, } from "./create/answers.js";
 import { offerBunInstall } from "./create/install-bun.js";
-import { assertFolderIsFree, claimFolder, createdResources, createJsonData, dryRunResult, installServices, resolveStartIntent, runPlanSteps, startBlockers, startProject, writeProjectReadme, } from "./create/install-plan.js";
+import { assertFolderIsFree, claimFolder, createdResources, createJsonData, dryRunResult, installServices, resolveStartIntent, runPlanSteps, startBlockers, startProject, withCreateInstallInterrupt, writeProjectReadme, } from "./create/install-plan.js";
 import { generatedServices, localInstallPlan, nextSteps, registerLocalWorkspaces, } from "./create/recovery.js";
 import { confirmCreate } from "./create/review.js";
 // Re-exported so every import that reached the single create.ts file still works unchanged.
 export { collectAnswers, installHelp, isInteractive, } from "./create/answers.js";
-export { assertFolderIsFree, claimFolder, createdResources, createJsonData, dryRunResult, installServices, renderStep, resolveStartIntent, runPlanSteps, splitCommand, startBlockers, startProject, writeProjectReadme, } from "./create/install-plan.js";
+export { assertFolderIsFree, claimFolder, createdResources, createJsonData, discardInterruptedCreate, dryRunResult, installServices, renderStep, resolveStartIntent, runPlanSteps, splitCommand, startBlockers, startProject, writeProjectReadme, } from "./create/install-plan.js";
 export { commandFailureTail, firstPort, generatedServices, installFailureSuggestions, localInstallHint, multiInstallFailureSuggestions, nextSteps, recoveryMessage, shellWord, whereToOpen, } from "./create/recovery.js";
 export { confirmCreate, reviewLines } from "./create/review.js";
 export const createCommand = routeUsageErrorsToJson(addYesOption(new Command("create")))
@@ -189,8 +189,8 @@ async function runCreate(nameArg, options) {
             ].join(" ; ")}`,
         ]);
     }
-    // Install what the generators wrote.
-    await installServices(projectDir, answers, services);
+    // Install what the generators wrote. Ctrl+C here removes the partial folder so a retry can start clean (#1427).
+    await withCreateInstallInterrupt(projectDir, createdFolder, () => installServices(projectDir, answers, services));
     startProject(invocation, projectDir, answers, services, { json: options.json });
     return {
         data: createJsonData(answers, projectDir, steps, createdResources(projectDir), next, false),
