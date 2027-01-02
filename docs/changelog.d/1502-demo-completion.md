@@ -1,1 +1,0 @@
-- Shell completion now suggests `flisk demo` and its documented options in all four supported shells (#1502).

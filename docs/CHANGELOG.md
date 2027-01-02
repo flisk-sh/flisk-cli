@@ -4,6 +4,13 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+## 1.4.107 (2027-01-02)
+
+- Shell completion now suggests `flisk demo` and its documented options in all four supported shells (#1502).
+- `flisk status --json` and `flisk resources --json` now list each skipped `service.json` in `errors` when they exit 1 (#1574).
+- `flisk urls` and `flisk networks` omit the default HTTP port 80 from service routes (including the `url` field in `flisk networks --json` and `--json-legacy`), matching `flisk status` and `flisk up` (#1577).
+- `flisk status` no longer reports PostgreSQL as used by a resource that does not declare a database (#342).
+
 ## 1.4.106 (2026-12-31)
 
 - `flisk <starter> --no-docker` (for starters other than `demo`) now fails fast with exit code `2` and explains that `--no-docker` is only supported on `flisk demo` (#1424).
