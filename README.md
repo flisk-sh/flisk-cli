@@ -37,6 +37,8 @@ On Windows, the full app runs in Ubuntu on WSL2: follow [Start here on Windows](
 
 Prefer to install it once? Run `npm install -g @flisk-sh/flisk`, then use `flisk` instead of `npx @flisk-sh/flisk@latest`.
 
+New to building apps? [Node and React: build, ship and measure an app](https://learn.flisk.si/courses/node-react) is a free course with a certificate for the finished project.
+
 <details>
 <summary><kbd>Table of contents</kbd></summary>
 
@@ -840,7 +842,6 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 ## Docs
 
 - [Flisk 101: a 13-lab course for beginners](docs/101/README.md)
-- [Node and React: build, test and ship one app](https://learn.flisk.si/courses/node-react), a free course with a certificate for the finished project
 - [CLI command cheat sheet](cli/README.md#cheat-sheet)
 - [Mega cheat sheet](docs/cheat-sheet.md) for command examples and commonly used flags
 - [All starters: keys, Docker needs and example commands](docs/starters.md#all-starters)
