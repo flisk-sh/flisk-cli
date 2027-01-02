@@ -9,6 +9,9 @@ const SOURCE =
 const SECTION = /(^Every command and flag: [^\n]+\n\n)([\s\S]*?)(\n\n---\n)/m;
 const COMMAND_FILE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$/;
 const REGENERATE = "npm run docs:commands";
+// COMMANDS.md ships in the npm package without the docs its links point at.
+const README_URL = "https://github.com/flisk-sh/flisk-cli/blob/main/cli/README.md";
+const RELATIVE_LINK = /\]\((?![a-z][a-z0-9+.-]*:|#)([^)\s]+)\)/gi;
 
 function readMarkdown(file) {
   return readFileSync(file, "utf8").replaceAll("\r\n", "\n");
@@ -31,10 +34,9 @@ export function renderCommandReadme(readme, notesDir) {
     .map((file) => file.name)
     .sort((a, b) => (a < b ? -1 : 1));
   const notes = files.map((name) => readMarkdown(new URL(name, notesDir)).trimEnd());
-  return template.replace(
-    SECTION,
-    (_block, before, _source, after) => before + notes.join("\n\n") + after,
-  );
+  return template
+    .replace(SECTION, (_block, before, _source, after) => before + notes.join("\n\n") + after)
+    .replace(RELATIVE_LINK, (_link, href) => "](" + new URL(href, README_URL).href + ")");
 }
 
 export function generateCommandReadme(root, mode) {

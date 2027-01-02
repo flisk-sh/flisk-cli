@@ -44,10 +44,15 @@ test("renders each matching file once in command order and preserves the README 
 
   const output = new URL("cli/COMMANDS.md", root);
   generateCommandReadme(root);
-  const expected = template.replace(
-    /<!-- command-notes:start -->[\s\S]*<!-- command-notes:end -->/,
-    "Agent note.\n\nSecond paragraph.\n\nNetworks note.",
-  );
+  const expected = template
+    .replace(
+      /<!-- command-notes:start -->[\s\S]*<!-- command-notes:end -->/,
+      "Agent note.\n\nSecond paragraph.\n\nNetworks note.",
+    )
+    .replace(
+      "](../docs/cheat-sheet.md)",
+      "](https://github.com/flisk-sh/flisk-cli/blob/main/docs/cheat-sheet.md)",
+    );
   assert.equal(readFileSync(output, "utf8"), expected);
   generateCommandReadme(root);
   assert.deepEqual(readFileSync(output), Buffer.from(expected));
@@ -70,5 +75,18 @@ test("rejects a stale document and hand-written notes in the old hotspot", (t) =
   assert.throws(
     () => generateCommandReadme(root, "--check-source"),
     /docs\/commands\/<command>\.md/,
+  );
+});
+
+test("points relative links at the repository and leaves anchors and full addresses", (t) => {
+  const root = fixture(t);
+  writeFileSync(
+    new URL("docs/commands/agent.md", root),
+    "[a](../docs/with-helm.md#setup) [b](#project-commands) [c](https://flisk.si/)\n",
+  );
+  generateCommandReadme(root);
+  assert.match(
+    readFileSync(new URL("cli/COMMANDS.md", root), "utf8"),
+    /\[a\]\(https:\/\/github\.com\/flisk-sh\/flisk-cli\/blob\/main\/docs\/with-helm\.md#setup\) \[b\]\(#project-commands\) \[c\]\(https:\/\/flisk\.si\/\)/,
   );
 });
