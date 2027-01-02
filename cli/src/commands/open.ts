@@ -14,6 +14,7 @@ import {
   resolveRuntimeTiltPort,
 } from "../utils/host-port-config.js";
 import { JsonCommandError, runJsonCommand } from "../utils/json-command.js";
+import { shellQuote } from "../utils/native-container.js";
 import { isProcessAlive, readNativeRunState } from "../utils/native-runtime.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
@@ -387,6 +388,20 @@ async function waitForFrontend(
   return { ...(first ? { first } : {}), failure };
 }
 
+function notInProjectProblem(resource?: string): { message: string; suggestion: string } {
+  if (resource === undefined) {
+    return {
+      message: "Not in a Flisk project, so there is no frontend to open.",
+      suggestion: "Run `flisk project --yes` first, or `flisk open` inside a project.",
+    };
+  }
+  const quoted = shellQuote(resource);
+  return {
+    message: `Not in a Flisk project, so "${resource}" cannot be opened.`,
+    suggestion: `Run it inside the project, or pass --project <dir>: \`flisk open ${quoted} --project <dir>\`.`,
+  };
+}
+
 /**
  * Opens the first ready frontend, or prints its URL when isPrintOnly is set. Returns the URL,
  * or null when there is no ready frontend.
@@ -398,8 +413,9 @@ export async function openFirstFrontend(
   const report = options.isPrintOnly ? console.error : console.log;
   const projectRoot = projectRootOverride ?? findProjectRoot();
   if (!projectRoot) {
-    report(chalk.yellow("Not in a Flisk project, so there is no frontend to open."));
-    report(chalk.gray("Run `flisk project --yes` first, or `flisk open` inside a project."));
+    const problem = notInProjectProblem(options.resource);
+    report(chalk.yellow(problem.message));
+    report(chalk.gray(problem.suggestion));
     return null;
   }
 
@@ -567,11 +583,8 @@ export const openCommand = addProjectOption(new Command("open"), "open")
       await runJsonCommand("OPEN_FAILED", "flisk open", async () => {
         const projectRoot = findProjectRoot();
         if (!projectRoot) {
-          throw new JsonCommandError(
-            "NOT_IN_PROJECT",
-            "Not in a Flisk project, so there is no frontend to open.",
-            ["Run `flisk project --yes` first, or `flisk open` inside a project."],
-          );
+          const problem = notInProjectProblem(resource);
+          throw new JsonCommandError("NOT_IN_PROJECT", problem.message, [problem.suggestion]);
         }
         const targets = await listFrontendTargets(projectRoot);
         const namedProblem = findNamedResourceProblem({ projectRoot, name: resource, targets });

@@ -156,6 +156,36 @@ describe("openFirstFrontend, in process", () => {
     expect(openUrl).not.toHaveBeenCalled();
   });
 
+  it("includes the requested resource name when run outside a project", async () => {
+    const cwd = process.cwd();
+    process.chdir(createTempDir());
+    try {
+      const pending = openFirstFrontend(undefined, { resource: "nope" });
+      await vi.runAllTimersAsync();
+      expect(await pending).toBeNull();
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(stdout).toContain('Not in a Flisk project, so "nope" cannot be opened.');
+    expect(stdout).toContain("`flisk open nope --project <dir>`");
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
+  it("shell-quotes spaced resource names in the outside-project suggestion", async () => {
+    const cwd = process.cwd();
+    process.chdir(createTempDir());
+    try {
+      const pending = openFirstFrontend(undefined, { resource: "my web" });
+      await vi.runAllTimersAsync();
+      expect(await pending).toBeNull();
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(stdout).toContain('Not in a Flisk project, so "my web" cannot be opened.');
+    expect(stdout).toContain("`flisk open 'my web' --project <dir>`");
+    expect(openUrl).not.toHaveBeenCalled();
+  });
+
   it("says so when the project has no frontend service", async () => {
     const root = createTempProject({ projectJson: { project: { name: "api-only" } } });
     vi.mocked(discoverResourcesWithProblems).mockReturnValue({
@@ -996,6 +1026,19 @@ describe("flisk open, in process", () => {
       expect(status).toBe(1);
       expect(envelope.data).toBeNull();
       expect(envelope.errors[0]?.code).toBe("NOT_IN_PROJECT");
+      expect(openUrl).not.toHaveBeenCalled();
+    });
+
+    it("includes and shell-quotes a spaced resource name in NOT_IN_PROJECT JSON error", async () => {
+      const { envelope, status } = await runWithJson(createTempDir(), ["my web", "--json"]);
+
+      expect(status).toBe(1);
+      expect(envelope.data).toBeNull();
+      expect(envelope.errors[0]?.code).toBe("NOT_IN_PROJECT");
+      expect(envelope.errors[0]?.message).toBe(
+        'Not in a Flisk project, so "my web" cannot be opened.',
+      );
+      expect(stdout).toContain("`flisk open 'my web' --project <dir>`");
       expect(openUrl).not.toHaveBeenCalled();
     });
   });

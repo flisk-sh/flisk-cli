@@ -1,0 +1,1 @@
+- `flisk open <name>` outside a project now names the resource you asked for (#1579).
