@@ -34,7 +34,12 @@ import {
 } from "../utils/errors.js";
 import { enforceFliskVersionGate } from "../utils/flisk-version-gate.js";
 import { runJsonCommand } from "../utils/json-command.js";
-import { createMachineEnvelope, machineError, writeMachineError } from "../utils/machine-output.js";
+import {
+  createMachineEnvelope,
+  type MachineEnvelope,
+  machineError,
+  writeMachineError,
+} from "../utils/machine-output.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { addProjectOption } from "../utils/project-resolution.js";
@@ -63,6 +68,102 @@ import { regenerateAction } from "./config/regenerate-action.js";
 
 export type { RegenerateChange } from "./config/plan.js";
 export { regeneratePlan } from "./config/plan.js";
+
+/**
+ * The `flisk config verify --json` envelope. The command and the MCP `config_verify` tool both call it (#887).
+ * `warn` prints discovery warnings; the MCP tool leaves them off so stdout stays the envelope alone.
+ */
+export function configVerifyEnvelope(
+  projectRoot: string,
+  options: { diffFiles?: string[]; ignoreVersion?: boolean; warn?: boolean } = {},
+): MachineEnvelope<Record<string, unknown>> {
+  enforceFliskVersionGate(projectRoot, {
+    ignoreVersion: options.ignoreVersion,
+    json: true,
+  });
+
+  const { resources, problems } = discoverResourcesWithProblems(projectRoot);
+  if (options.warn !== false) warnAboutSkippedFiles(problems);
+  let overrides: ReturnType<typeof applyServiceLocalOverrides>["overrides"] = [];
+  let overrideErrors: string[] = [];
+  try {
+    const applied = applyServiceLocalOverrides(resources, { skipInvalidFiles: true });
+    overrides = applied.overrides;
+    overrideErrors = applied.invalidFiles;
+  } catch (error) {
+    overrideErrors = [error instanceof Error ? error.message : String(error)];
+  }
+  const manifestPaths = [...resources.map((r) => r.configPath), ...problems.map((p) => p.path)];
+  const verified = verifyMasterConfigs(projectRoot, {
+    manifestPaths,
+    diffFiles: options.diffFiles ?? [],
+  });
+  const duplicatePorts = checkDuplicateResourcePorts(projectRoot, resources);
+  const unsetEnvRefs = unsetEnvReferences(projectRoot, resources);
+  const catchAllWarning = catchAllBasePathWarning(resources);
+  const result = {
+    ...verified,
+    warnings: [
+      ...verified.warnings,
+      ...postgresVolumeWarnings(projectRoot, resources),
+      ...(duplicatePorts.didPass
+        ? []
+        : [`${duplicatePorts.message}\n    Fix: ${duplicatePorts.fix}`]),
+      ...unsetEnvRefs.map(unsetEnvWarning),
+      ...(catchAllWarning ? [catchAllWarning] : []),
+      ...(claudeGuardHookIsOrphaned(projectRoot)
+        ? [
+            ".claude/hooks/flisk-generated-guard.mjs exists but .claude/settings.json does not run it; add the hooks.PreToolUse entry from `flisk project` or delete the orphan script",
+          ]
+        : []),
+    ],
+  };
+  const sharedPostgres = evaluateSharedPlatformPostgres(projectRoot, resources);
+  const prismaConsistency = checkPrismaConsistency(projectRoot, resources);
+  const prismaOk = prismaConsistency.isSkipped === true || prismaConsistency.didPass === true;
+  const graphErrors = [
+    checkDuplicateResourceNames(projectRoot, resources),
+    checkDuplicateBasePaths(projectRoot, resources),
+    checkDependsOnShape(projectRoot, resources),
+    checkCircularDependencies(projectRoot, resources),
+    checkUnknownDependsOn(projectRoot, resources),
+    checkUnknownFeatures(projectRoot, resources),
+    checkServicePorts(projectRoot, resources),
+    checkDockerfilePorts(projectRoot, resources),
+    checkCustomDockerfiles(projectRoot, resources),
+    checkUnresolvedPlaceholders(projectRoot, resources),
+  ]
+    .filter((check) => check.didPass === false)
+    .map((check) => (check.fix ? `${check.message}\n    Fix: ${check.fix}` : check.message));
+  const sharedPostgresErrors = [...graphErrors];
+
+  return createMachineEnvelope(
+    {
+      valid: Boolean(
+        result.valid &&
+          sharedPostgresErrors.length === 0 &&
+          prismaOk &&
+          overrideErrors.length === 0,
+      ),
+      checkout: getCheckoutIdentity(projectRoot, { persist: false }),
+      errors: [
+        ...result.errors,
+        ...sharedPostgresErrors,
+        ...(prismaOk ? [] : [prismaConsistency.message]),
+        ...overrideErrors,
+      ],
+      warnings: result.warnings,
+      diffs: result.diffs,
+      diffLineLimit: result.diffLineLimit,
+      state: result.state,
+      overrides,
+      overrideErrors,
+      sharedPlatformPostgres: sharedPostgres,
+      unsetEnvReferences: unsetEnvRefs,
+    },
+    overrideErrors.map((message) => machineError("OVERRIDE_INVALID", message)),
+  );
+}
 
 /** Repeatable `--diff <file>`: opt in to a capped diff for one drifted file at a time. */
 function collectDiffFiles(value: string, previous: string[] | undefined): string[] {
@@ -232,6 +333,16 @@ export const configCommand = addProjectOption(new Command("config"), "config")
           const projectRoot = options.json ? findProjectRoot() : requireProjectRoot();
           if (!projectRoot) throw errorFactories.notInProject();
 
+          if (options.json) {
+            const envelope = configVerifyEnvelope(projectRoot, {
+              diffFiles: options.diff ?? [],
+              ignoreVersion: options.ignoreVersion,
+            });
+            console.log(JSON.stringify(envelope));
+            if (envelope.data?.valid !== true) process.exit(1);
+            return;
+          }
+
           enforceFliskVersionGate(projectRoot, {
             ignoreVersion: options.ignoreVersion,
             json: options.json,
@@ -314,48 +425,6 @@ export const configCommand = addProjectOption(new Command("config"), "config")
           // reports, so it is not repeated here; the structured `sharedPlatformPostgres` field below
           // still carries it for doctor and the dry-run summary.
           const sharedPostgresErrors = [...graphErrors];
-
-          if (options.json) {
-            console.log(
-              JSON.stringify(
-                createMachineEnvelope(
-                  {
-                    valid: Boolean(
-                      result.valid &&
-                        sharedPostgresErrors.length === 0 &&
-                        prismaOk &&
-                        overrideErrors.length === 0,
-                    ),
-                    checkout: getCheckoutIdentity(projectRoot, { persist: false }),
-                    errors: [
-                      ...result.errors,
-                      ...sharedPostgresErrors,
-                      ...(prismaOk ? [] : [prismaConsistency.message]),
-                      ...overrideErrors,
-                    ],
-                    warnings: result.warnings,
-                    diffs: result.diffs,
-                    diffLineLimit: result.diffLineLimit,
-                    state: result.state,
-                    overrides,
-                    overrideErrors,
-                    sharedPlatformPostgres: sharedPostgres,
-                    unsetEnvReferences: unsetEnvRefs,
-                  },
-                  overrideErrors.map((message) => machineError("OVERRIDE_INVALID", message)),
-                ),
-              ),
-            );
-            if (
-              !result.valid ||
-              sharedPostgresErrors.length > 0 ||
-              !prismaOk ||
-              overrideErrors.length > 0
-            ) {
-              process.exit(1);
-            }
-            return;
-          }
 
           if (!options.quiet) console.log(chalk.blue("🔍 Verifying configuration...\n"));
 

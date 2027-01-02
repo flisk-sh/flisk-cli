@@ -1,10 +1,10 @@
-import { buildConfigExplainArgs, buildConfigRegenerateArgs, buildConfigVerifyArgs, configExplainArgs, configRegenerateArgs, configVerifyArgs, summarizeConfigVerify, } from "./families/config.js";
+import { buildConfigExplainArgs, buildConfigRegenerateArgs, configExplainArgs, configRegenerateArgs, configVerifyArgs, configVerifyRun, } from "./families/config.js";
 import { buildDownArgs, DOWN_TIMEOUT_MS, downArgs } from "./families/down.js";
 import { buildLogsArgs, logsArgs } from "./families/logs.js";
-import { buildProjectEjectArgs, buildProjectImportArgs, buildProjectInfoArgs, buildProjectInitArgs, IMPORT_TIMEOUT_MS, PROJECT_INIT_TIMEOUT_MS, projectEjectArgs, projectImportArgs, projectInfoArgs, projectInitArgs, projectTemplatesRun, } from "./families/project.js";
+import { buildProjectEjectArgs, buildProjectImportArgs, buildProjectInitArgs, IMPORT_TIMEOUT_MS, PROJECT_INIT_TIMEOUT_MS, projectEjectArgs, projectImportArgs, projectInfoArgs, projectInfoRun, projectInitArgs, projectTemplatesRun, } from "./families/project.js";
 import { agentListArgs, agentSessionsArgs, buildAgentListArgs, buildAgentSessionsArgs, buildResourceCreateArgs, buildResourceRunArgs, buildToolAddArgs, resourceCreateArgs, resourceListArgs, resourceListRun, resourceRestartArgs, resourceRestartRun, resourceRunArgs, toolAddArgs, } from "./families/resource.js";
 import { buildNetworkListArgs, networkListArgs, stackAssignArgs, stackAssignRun, stackListArgs, stackListRun, } from "./families/stack.js";
-import { buildRuntimeCheckArgs, doctorArgs, doctorRun, runtimeCheckArgs, statusArgs, statusRun, } from "./families/status.js";
+import { doctorArgs, doctorRun, runtimeCheckArgs, runtimeCheckRun, statusArgs, statusRun, } from "./families/status.js";
 import { upArgs, upRun } from "./families/up.js";
 import { waitArgs, waitRun } from "./families/wait.js";
 import { viaCli } from "./run.js";
@@ -165,7 +165,7 @@ export const TOOL_TABLE = [
         description: "Project root, whether the generated master files exist (data.configured, data.missingFiles), and resource and stack counts. Read-only; a quick first call to learn whether a folder is a configured Flisk project. Use `config_verify` to check that the generated files match, and `status` for the running stack. Set projectPath when the MCP server is not running from the project root.",
         inputSchema: projectInfoArgs.inputSchema({ projectPath: true }),
         annotations: READ_ONLY,
-        run: viaCli(buildProjectInfoArgs),
+        run: projectInfoRun,
     },
     {
         name: "project_templates",
@@ -189,10 +189,7 @@ export const TOOL_TABLE = [
         description: "Check that the generated files match .flisk/project.json and that every service.json is valid. By default returns a small summary: every error line and data.diffs entries with file, state (missing or different), and changed line counts from the diff hunk (linesAdded and linesRemoved; for a missing file, linesAdded is the expected file's line count and linesRemoved is 0), without file bodies. Pass diffFiles (paths from data.diffs, e.g. .flisk/.flisk-out/Tiltfile or Tiltfile) to request diffs for those files only, capped at 200 lines each with a truncation note; the CLI equivalent is flisk config verify --diff <file>. A drifted generated file is fixed with config_regenerate. Set projectPath when the MCP server is not running from the project root.",
         inputSchema: configVerifyArgs.inputSchema({ projectPath: true }),
         annotations: READ_ONLY,
-        run: (deps) => async (args, signal) => {
-            const result = await viaCli(buildConfigVerifyArgs)(deps)(args, signal);
-            return { ...result, text: summarizeConfigVerify(result.data) };
-        },
+        run: configVerifyRun,
     },
     {
         name: "config_explain",
@@ -208,7 +205,7 @@ export const TOOL_TABLE = [
         description: "Read-only. Check that the installed Flisk CLI has its bundled runtime assets (engine, templates). Returns ok, assetRoot and what is missing; a source checkout reports ok: false because the assets exist only in a packaged install. projectPath is optional: a project-local install under its node_modules is checked too.",
         inputSchema: runtimeCheckArgs.inputSchema({ projectPath: true }),
         annotations: READ_ONLY,
-        run: viaCli(buildRuntimeCheckArgs),
+        run: runtimeCheckRun,
     },
     {
         name: "config_regenerate",

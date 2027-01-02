@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { configVerifyEnvelope } from "../../../commands/config.js";
 import { argSpec, option, positional } from "../../spec-args.js";
+import { inProcessResult, toolProjectRoot } from "../in-process.js";
 import { paths } from "../shared.js";
 /**
  * The config family: the generated-master-file commands (`config_verify`, `config_explain`, `config_regenerate`).
@@ -28,6 +30,12 @@ export const configVerifyArgs = argSpec(["config", "verify"], [
 export function buildConfigVerifyArgs(args = {}) {
     return configVerifyArgs.build(args);
 }
+/** `config_verify` without a child process (#887). */
+export const configVerifyRun = () => async (args) => {
+    const diffFiles = args.diffFiles === undefined ? [] : paths(args.diffFiles, "diffFiles");
+    const result = inProcessResult(() => configVerifyEnvelope(toolProjectRoot(args.projectPath), { diffFiles, warn: false }));
+    return { ...result, text: summarizeConfigVerify(result.data) };
+};
 /** Short human text for config_verify: structuredContent already carries the full report (#4205). */
 const VERIFY_SUMMARY_LINE_LIMIT = 60;
 export function summarizeConfigVerify(data) {

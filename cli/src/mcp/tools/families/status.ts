@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { runtimeCheckEnvelope } from "../../../commands/runtime.js";
 import type { McpToolResult } from "../../server.js";
 import { argSpec, option } from "../../spec-args.js";
+import { inProcessResult } from "../in-process.js";
 import { type RunFlisk, toToolResult, viaCli } from "../run.js";
 import { flag, projectPath } from "../shared.js";
 
@@ -82,6 +84,10 @@ export const runtimeCheckArgs = argSpec(["runtime"], ["--check-assets", "--json"
 export function buildRuntimeCheckArgs(): string[] {
   return runtimeCheckArgs.build({});
 }
+
+/** `runtime_check` without a child process (#887). */
+export const runtimeCheckRun = () => async (): Promise<McpToolResult> =>
+  inProcessResult(() => runtimeCheckEnvelope());
 
 /**
  * `flisk status --json --unhealthy` still lists every service (the flag only shortens the text output, and the envelope

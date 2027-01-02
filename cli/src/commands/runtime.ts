@@ -53,6 +53,68 @@ const REQUIRED_TEMPLATES = [
   "spec.master.hbs",
 ] as const;
 
+/** The `flisk runtime --check-assets --json` envelope, shared with the MCP `runtime_check` tool (#887). */
+export function runtimeCheckEnvelope(): ReturnType<typeof createMachineEnvelope> {
+  const candidate = findCliAssetRoot();
+  const assetRoot = candidate ? resolveAssetRoot(resolve(candidate)) : null;
+  const missing = assetRoot
+    ? REQUIRED_ASSET_PATHS.filter(({ path, directory }) => {
+        try {
+          const stats = statSync(
+            EXTENSION_NAMES.has(path)
+              ? resolveExtensionDir(assetRoot, path)
+              : path === "Tiltfile"
+                ? resolveTiltfile(assetRoot)
+                : path === SHARED_PLATFORM_TEMPLATES
+                  ? join(resolveSharedPlatformDir(assetRoot), "docker-templates")
+                  : join(assetRoot, path),
+          );
+          return directory ? !stats.isDirectory() : !stats.isFile();
+        } catch {
+          return true;
+        }
+      }).map(({ path }) => path)
+    : REQUIRED_ASSET_PATHS.map(({ path }) => path);
+  const layout = assetRoot ? inspectExtensionLayout(assetRoot) : null;
+  const layoutErrors =
+    assetRoot && layout?.kind === "mixed" ? [describeLayoutProblems(assetRoot, layout)] : [];
+  const templateErrors: string[] = [];
+
+  if (assetRoot && missing.length === 0) {
+    for (const template of REQUIRED_TEMPLATES) {
+      try {
+        loadTemplate(template);
+      } catch (error) {
+        templateErrors.push(
+          error instanceof Error ? error.message : `Failed to load template ${template}`,
+        );
+      }
+    }
+  }
+
+  const ok =
+    Boolean(assetRoot) &&
+    missing.length === 0 &&
+    layoutErrors.length === 0 &&
+    templateErrors.length === 0;
+  const errors = ok
+    ? []
+    : [
+        {
+          code: "RUNTIME_CHECK_FAILED",
+          message: [
+            assetRoot
+              ? `Incomplete Flisk runtime assets at ${assetRoot}`
+              : "Flisk runtime assets not found",
+            ...missing.map((path) => `Missing: ${path}`),
+            ...layoutErrors,
+            ...templateErrors,
+          ].join("; "),
+        },
+      ];
+  return createMachineEnvelope({ ok, assetRoot, missing, layoutErrors, templateErrors }, errors);
+}
+
 export const runtimeCommand = new Command("runtime")
   .description("Inspect the packaged Flisk runtime assets")
   .option("--check-assets", "Check bundled engine and template assets")
@@ -122,26 +184,7 @@ export const runtimeCommand = new Command("runtime")
       layoutErrors.length === 0 &&
       templateErrors.length === 0;
     if (options.json) {
-      const errors = ok
-        ? []
-        : [
-            {
-              code: "RUNTIME_CHECK_FAILED",
-              message: [
-                assetRoot
-                  ? `Incomplete Flisk runtime assets at ${assetRoot}`
-                  : "Flisk runtime assets not found",
-                ...missing.map((path) => `Missing: ${path}`),
-                ...layoutErrors,
-                ...templateErrors,
-              ].join("; "),
-            },
-          ];
-      console.log(
-        JSON.stringify(
-          createMachineEnvelope({ ok, assetRoot, missing, layoutErrors, templateErrors }, errors),
-        ),
-      );
+      console.log(JSON.stringify(runtimeCheckEnvelope()));
     } else if (ok) {
       console.log(`Flisk runtime assets found at ${assetRoot}`);
     } else {

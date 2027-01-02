@@ -1,0 +1,1 @@
+- MCP `project_info`, `config_verify` and `runtime_check` now answer in-process, like `resource_list` and `stack_list`, instead of starting a nested `flisk` process (#887).

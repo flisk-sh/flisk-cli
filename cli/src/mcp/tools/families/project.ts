@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { projectInfoEnvelope } from "../../../commands/projects.js";
 import { FliskError } from "../../../utils/errors.js";
 import { createMachineEnvelope } from "../../../utils/machine-output.js";
 import { listProjectTemplates, PROJECT_TEMPLATES } from "../../../utils/project-templates.js";
 import type { McpToolResult } from "../../server.js";
 import { argSpec, guard, mcpArg, option, positional } from "../../spec-args.js";
+import { inProcessResult, toolProjectRoot } from "../in-process.js";
 import { flag, optionalProjectName } from "../shared.js";
 
 /**
@@ -25,6 +27,12 @@ export const projectInfoArgs = argSpec(["projects"], ["--check", "--json"]);
 export function buildProjectInfoArgs(): string[] {
   return projectInfoArgs.build({});
 }
+
+/** `project_info` without a child process (#887). */
+export const projectInfoRun =
+  () =>
+  async (args: Record<string, unknown>): Promise<McpToolResult> =>
+    inProcessResult(() => projectInfoEnvelope(toolProjectRoot(args.projectPath)));
 
 /**
  * `project_templates` is data the server already has; no CLI run. Returns the same

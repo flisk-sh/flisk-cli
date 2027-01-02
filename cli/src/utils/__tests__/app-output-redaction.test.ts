@@ -461,31 +461,53 @@ describe("MCP tools", () => {
     expect(JSON.stringify(result?.data)).toContain("ENV_UNREADABLE");
   });
 
-  const configVerifyRunner = async () => ({
-    exitCode: 1,
-    stdout: JSON.stringify({
-      schemaVersion: 1,
-      data: { valid: false, errors: [`bad value ${DB_PASSWORD}`], diffs: [] },
-      errors: [],
-    }),
-    stderr: "",
-  });
+  function verifyProject(files: Record<string, string>): string {
+    const root = project({
+      ".flisk/project.json": JSON.stringify({
+        version: "1.0",
+        project: { name: "appout", version: "1.0.0" },
+        phases: {
+          pre_alpha: { name: "pre_alpha", description: "", enabledStacks: [] },
+          alpha: { name: "alpha", description: "", enabledStacks: [] },
+          beta: { name: "beta", description: "", enabledStacks: [] },
+          out_of_scope: { name: "out_of_scope", description: "", enabledStacks: [] },
+        },
+        optional_infra: {
+          monitoring: false,
+          elk: false,
+          debezium: false,
+          golden_image: false,
+          verdaccio: false,
+        },
+        discovery: { paths: ["services/*/*"] },
+      }),
+      "services/main/api/service.json": JSON.stringify({
+        appName: "api",
+        appType: "backend",
+        stack: "main",
+        port: 3000,
+        featuresEnabled: [DB_PASSWORD],
+      }),
+      ...files,
+    });
+    return root;
+  }
 
   it("redacts the config_verify text summary with the same secrets as data", async () => {
-    const root = project({ ".env": `DB_PASSWORD=${DB_PASSWORD}\n` });
-    const tools = createFliskTools(configVerifyRunner);
+    const root = verifyProject({ ".env": `DB_PASSWORD=${DB_PASSWORD}\n` });
+    const tools = createFliskTools();
     const result = await tools
       .find((tool) => tool.name === "config_verify")
       ?.handler({ projectPath: root });
-    expect(result?.text).toContain("config verify: 1 finding(s)");
+    expect(result?.text).toContain("config verify:");
     expect(result?.text).not.toContain(DB_PASSWORD);
     expect(JSON.stringify(result?.data)).not.toContain(DB_PASSWORD);
   });
 
   it("withholds the config_verify text when the project's env cannot be read", async () => {
-    const root = project({});
+    const root = verifyProject({});
     mkdirSync(join(root, ".env"));
-    const tools = createFliskTools(configVerifyRunner);
+    const tools = createFliskTools();
     const result = await tools
       .find((tool) => tool.name === "config_verify")
       ?.handler({ projectPath: root });

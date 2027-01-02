@@ -428,7 +428,8 @@ describe("confirm safeguards and output masking", () => {
           .find((t) => t.name === name)
           ?.handler({ ...args, projectPath: listDir });
         const json = JSON.stringify(result);
-        expect(json).toContain("storefront");
+        // project_info reports stack names, not resource names; the others list storefront.
+        expect(json).toContain(name === "project_info" ? "main" : "storefront");
         expect(json).not.toContain("[REDACTED]");
       } finally {
         rmSync(listDir, { recursive: true, force: true });
@@ -529,7 +530,7 @@ describe("the tool data table", () => {
     }
     // The CLI-backed rows all reached the fake runner (the rest: up, project_templates, and the rows that
     // need an argument).
-    expect(seen.length).toBeGreaterThan(TOOL_TABLE.length / 2);
+    expect(seen.length).toBeGreaterThan(TOOL_TABLE.length / 3);
   });
 
   it("forwards the AbortSignal to the CLI runner for every CLI-backed tool", async () => {
@@ -542,6 +543,9 @@ describe("the tool data table", () => {
       "up",
       "resource_list",
       "stack_list",
+      "project_info",
+      "config_verify",
+      "runtime_check",
       "project_templates",
     ]);
     const validArgsByTool: Record<string, Record<string, unknown>> = {
@@ -570,7 +574,7 @@ describe("the tool data table", () => {
 
     expect(checked).toContain("wait");
     expect(checked).toContain("status");
-    expect(checked).toContain("config_verify");
+    expect(checked).toContain("config_explain");
     expect(checked).toContain("stack_assign");
   });
 

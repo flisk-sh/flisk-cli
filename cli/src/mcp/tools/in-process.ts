@@ -37,7 +37,12 @@ export function toolProjectRoot(value: unknown): string {
 export function inProcessResult(build: () => MachineEnvelope<unknown>): McpToolResult {
   try {
     const envelope = build();
-    return { data: envelope, isError: envelope.errors.length > 0 };
+    const data = envelope.data as { ok?: unknown } | null;
+    // A skipped manifest or a failed runtime check is an error result, matching the CLI envelope (#1574, #887).
+    return {
+      data: envelope,
+      isError: envelope.errors.length > 0 || data?.ok === false,
+    };
   } catch (error) {
     const { error: machineError } = toMachineError(error);
     return { data: createMachineEnvelope(null, [machineError]), isError: true };

@@ -1,3 +1,4 @@
+import type { McpToolResult } from "../../server.js";
 /**
  * The config family: the generated-master-file commands (`config_verify`, `config_explain`, `config_regenerate`).
  * Each tool's arguments are declared once in an argSpec table bound to the command's generated spec.
@@ -6,6 +7,8 @@
 export declare const configVerifyArgs: import("../../spec-args.js").ArgSpec;
 /** `flisk config verify --json`, with a `--diff=<file>` for each drifted file the caller asks to see. */
 export declare function buildConfigVerifyArgs(args?: Record<string, unknown>): string[];
+/** `config_verify` without a child process (#887). */
+export declare const configVerifyRun: () => (args: Record<string, unknown>) => Promise<McpToolResult>;
 export declare function summarizeConfigVerify(data: unknown): string | undefined;
 /** The `config_explain` tool's arguments, bound to the `flisk config explain` spec. */
 export declare const configExplainArgs: import("../../spec-args.js").ArgSpec;

@@ -1,4 +1,8 @@
+// Copyright (c) 2026 Flisk Landscape contributors
+// SPDX-License-Identifier: MIT
+import { runtimeCheckEnvelope } from "../../../commands/runtime.js";
 import { argSpec, option } from "../../spec-args.js";
+import { inProcessResult } from "../in-process.js";
 import { toToolResult, viaCli } from "../run.js";
 import { flag, projectPath } from "../shared.js";
 /**
@@ -61,6 +65,8 @@ export const runtimeCheckArgs = argSpec(["runtime"], ["--check-assets", "--json"
 export function buildRuntimeCheckArgs() {
     return runtimeCheckArgs.build({});
 }
+/** `runtime_check` without a child process (#887). */
+export const runtimeCheckRun = () => async () => inProcessResult(() => runtimeCheckEnvelope());
 /**
  * `flisk status --json --unhealthy` still lists every service (the flag only shortens the text output, and the envelope
  * carries the names in `data.unhealthy`). For an agent that wants the broken services only, drop the others from

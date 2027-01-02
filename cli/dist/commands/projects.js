@@ -11,13 +11,34 @@ import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { findRunningFliskProjects } from "../utils/down-cleanup.js";
 import { DockerNotRespondingError, errorFactories, FliskError, requireProjectRoot, runCommand, } from "../utils/errors.js";
 import { formatBytes, formatCount } from "../utils/formatting.js";
-import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
+import { createMachineEnvelope, writeMachineError, } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { readProjectJson } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { promptConfirm } from "../utils/prompt.js";
-import { discoverResourcesFromRoot } from "../utils/services.js";
+import { discoverResourcesFromRoot, discoverResourcesWithProblems, getAllStacks, } from "../utils/services.js";
 import { findStaleProjects, pruneStaleProjects, } from "../utils/stale-projects.js";
+/**
+ * The `flisk projects --check --json` envelope for one project. The command and the MCP `project_info` tool
+ * both call it, so the tool answers in-process with the same report (#887).
+ */
+export function projectInfoEnvelope(projectRoot) {
+    readProjectJson(projectRoot, { rejectInvalid: true });
+    const outDir = join(projectRoot, ".flisk", ".flisk-out");
+    const needsMasterConfigs = projectNeedsContainerFiles(projectRoot);
+    const missing = needsMasterConfigs
+        ? MASTER_CONFIG_FILES.filter((file) => !existsSync(join(outDir, file)))
+        : [];
+    const { resources } = discoverResourcesWithProblems(projectRoot);
+    return createMachineEnvelope({
+        projectRoot,
+        configured: missing.length === 0,
+        missingFiles: missing,
+        resources: resources.length,
+        stacks: getAllStacks(resources),
+        unassignedResources: resources.filter((resource) => !resource.stack).length,
+    });
+}
 function hasDockerObjects(project) {
     return (project.containerCount > 0 ||
         project.volumeCount > 0 ||
@@ -254,6 +275,14 @@ export const projectsCommand = addProjectOption(attachNoPositionalHint(new Comma
         if (!projectRoot) {
             throw errorFactories.notInProject();
         }
+        if (options.json) {
+            const envelope = projectInfoEnvelope(projectRoot);
+            console.log(JSON.stringify(envelope));
+            if (options.check) {
+                process.exitCode = envelope.data?.configured === true ? 0 : 1;
+            }
+            return;
+        }
         readProjectJson(projectRoot, { rejectInvalid: true });
         const outDir = join(projectRoot, ".flisk", ".flisk-out");
         // A local-process project never gets the Tilt master configs (#4434): `flisk up` runs its services on the
@@ -262,21 +291,6 @@ export const projectsCommand = addProjectOption(attachNoPositionalHint(new Comma
         const missing = needsMasterConfigs
             ? MASTER_CONFIG_FILES.filter((file) => !existsSync(join(outDir, file)))
             : [];
-        if (options.json) {
-            const discovery = createDiscoveryContext();
-            console.log(JSON.stringify(createMachineEnvelope({
-                projectRoot,
-                configured: missing.length === 0,
-                missingFiles: missing,
-                resources: discovery.resources.length,
-                stacks: discovery.stackNames,
-                unassignedResources: discovery.unassignedResources.length,
-            })));
-            if (options.check) {
-                process.exitCode = missing.length === 0 ? 0 : 1;
-            }
-            return;
-        }
         console.log(chalk.blue("Project Information\n"));
         console.log(chalk.bold("Project Root:"));
         console.log(chalk.gray(`  ${projectRoot}`));

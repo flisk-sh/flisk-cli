@@ -5,9 +5,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { projectInfoEnvelope } from "../../../commands/projects.js";
 import { resourcesCommand } from "../../../commands/resources.js";
+import { runtimeCheckEnvelope } from "../../../commands/runtime.js";
 import { stacksCommand } from "../../../commands/stacks.js";
-import { createTempProject, runCommandInProcess } from "../../../test-support/index.js";
+import {
+  createTempProject,
+  projectJsonFixture,
+  runCommandInProcess,
+} from "../../../test-support/index.js";
 import { createFliskTools } from "../../tools.js";
 import { getSpawnMock, resetSpawnMock } from "./test-support.js";
 
@@ -104,5 +110,43 @@ describe("read-only MCP tools run in-process", () => {
     );
 
     expect(await names()).toContain("later");
+  });
+
+  it("project_info, config_verify and runtime_check answer in-process with the CLI envelope (#887)", async () => {
+    const root = fixture();
+    const projectInfo = await toolNamed("project_info").handler({ projectPath: root });
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(projectInfo.data).toEqual(projectInfoEnvelope(root));
+
+    const verifyRoot = createTempProject({
+      projectJson: projectJsonFixture("verify"),
+      resources: {
+        "main/api": { appType: "backend", stack: "main", schemaVersion: 1, port: 3000 },
+      },
+    });
+    const verify = await toolNamed("config_verify").handler({ projectPath: verifyRoot });
+    const verifyCli = await runCommandInProcess(
+      (await import("../../../commands/config.js")).configCommand,
+      ["verify", "--json"],
+      verifyRoot,
+    );
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(verify.data).toEqual(JSON.parse(verifyCli.stdout.trim().split("\n")[0] ?? ""));
+
+    const runtime = await toolNamed("runtime_check").handler({});
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(runtime.data).toEqual(runtimeCheckEnvelope());
+  });
+
+  it("resource_list and stack_list answer a warm call in under 30 ms (#887)", async () => {
+    const root = fixture();
+    await toolNamed("resource_list").handler({ projectPath: root });
+    await toolNamed("stack_list").handler({ projectPath: root });
+    const resourceStarted = performance.now();
+    await toolNamed("resource_list").handler({ projectPath: root });
+    expect(performance.now() - resourceStarted).toBeLessThan(30);
+    const stackStarted = performance.now();
+    await toolNamed("stack_list").handler({ projectPath: root });
+    expect(performance.now() - stackStarted).toBeLessThan(30);
   });
 });

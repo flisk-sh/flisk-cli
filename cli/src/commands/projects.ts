@@ -17,17 +17,47 @@ import {
   runCommand,
 } from "../utils/errors.js";
 import { formatBytes, formatCount } from "../utils/formatting.js";
-import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
+import {
+  createMachineEnvelope,
+  type MachineEnvelope,
+  writeMachineError,
+} from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { readProjectJson } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { promptConfirm } from "../utils/prompt.js";
-import { discoverResourcesFromRoot } from "../utils/services.js";
+import {
+  discoverResourcesFromRoot,
+  discoverResourcesWithProblems,
+  getAllStacks,
+} from "../utils/services.js";
 import {
   findStaleProjects,
   pruneStaleProjects,
   type StaleProject,
 } from "../utils/stale-projects.js";
+
+/**
+ * The `flisk projects --check --json` envelope for one project. The command and the MCP `project_info` tool
+ * both call it, so the tool answers in-process with the same report (#887).
+ */
+export function projectInfoEnvelope(projectRoot: string): MachineEnvelope<Record<string, unknown>> {
+  readProjectJson(projectRoot, { rejectInvalid: true });
+  const outDir = join(projectRoot, ".flisk", ".flisk-out");
+  const needsMasterConfigs = projectNeedsContainerFiles(projectRoot);
+  const missing = needsMasterConfigs
+    ? MASTER_CONFIG_FILES.filter((file) => !existsSync(join(outDir, file)))
+    : [];
+  const { resources } = discoverResourcesWithProblems(projectRoot);
+  return createMachineEnvelope({
+    projectRoot,
+    configured: missing.length === 0,
+    missingFiles: missing,
+    resources: resources.length,
+    stacks: getAllStacks(resources),
+    unassignedResources: resources.filter((resource) => !resource.stack).length,
+  });
+}
 
 function hasDockerObjects(project: StaleProject): boolean {
   return (
@@ -353,6 +383,15 @@ export const projectsCommand = addProjectOption(
         throw errorFactories.notInProject();
       }
 
+      if (options.json) {
+        const envelope = projectInfoEnvelope(projectRoot);
+        console.log(JSON.stringify(envelope));
+        if (options.check) {
+          process.exitCode = envelope.data?.configured === true ? 0 : 1;
+        }
+        return;
+      }
+
       readProjectJson(projectRoot, { rejectInvalid: true });
 
       const outDir = join(projectRoot, ".flisk", ".flisk-out");
@@ -362,28 +401,6 @@ export const projectsCommand = addProjectOption(
       const missing = needsMasterConfigs
         ? MASTER_CONFIG_FILES.filter((file) => !existsSync(join(outDir, file)))
         : [];
-
-      if (options.json) {
-        const discovery = createDiscoveryContext();
-
-        console.log(
-          JSON.stringify(
-            createMachineEnvelope({
-              projectRoot,
-              configured: missing.length === 0,
-              missingFiles: missing,
-              resources: discovery.resources.length,
-              stacks: discovery.stackNames,
-              unassignedResources: discovery.unassignedResources.length,
-            }),
-          ),
-        );
-
-        if (options.check) {
-          process.exitCode = missing.length === 0 ? 0 : 1;
-        }
-        return;
-      }
 
       console.log(chalk.blue("Project Information\n"));
 

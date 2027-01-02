@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { projectInfoEnvelope } from "../../../commands/projects.js";
 import { FliskError } from "../../../utils/errors.js";
 import { createMachineEnvelope } from "../../../utils/machine-output.js";
 import { listProjectTemplates, PROJECT_TEMPLATES } from "../../../utils/project-templates.js";
 import { argSpec, guard, mcpArg, option, positional } from "../../spec-args.js";
+import { inProcessResult, toolProjectRoot } from "../in-process.js";
 import { flag, optionalProjectName } from "../shared.js";
 /**
  * The project family: the project's own record (`project_info`, `project_templates`) and the commands that write into a
@@ -20,6 +22,8 @@ export const projectInfoArgs = argSpec(["projects"], ["--check", "--json"]);
 export function buildProjectInfoArgs() {
     return projectInfoArgs.build({});
 }
+/** `project_info` without a child process (#887). */
+export const projectInfoRun = () => async (args) => inProcessResult(() => projectInfoEnvelope(toolProjectRoot(args.projectPath)));
 /**
  * `project_templates` is data the server already has; no CLI run. Returns the same
  * `{schemaVersion, data:{templates}, errors}` envelope as `flisk project --list --json`.

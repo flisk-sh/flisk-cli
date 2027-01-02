@@ -12,6 +12,8 @@ export declare const IMPORT_TIMEOUT_MS = 300000;
 export declare const projectInfoArgs: import("../../spec-args.js").ArgSpec;
 /** `flisk projects --check --json`: the project at projectPath (or the server's directory), or NOT_IN_PROJECT. */
 export declare function buildProjectInfoArgs(): string[];
+/** `project_info` without a child process (#887). */
+export declare const projectInfoRun: () => (args: Record<string, unknown>) => Promise<McpToolResult>;
 /**
  * `project_templates` is data the server already has; no CLI run. Returns the same
  * `{schemaVersion, data:{templates}, errors}` envelope as `flisk project --list --json`.

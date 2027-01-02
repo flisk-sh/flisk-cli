@@ -456,19 +456,15 @@ describe("tool list", () => {
     await call("config_explain", { file: ".flisk/.flisk-out/Tiltfile" });
     await call("config_explain", { file: "/work/erp/services/shop/api/service.json" });
     await call("runtime_check", {});
-    // stack_list answers in-process now (#887), so it is not in the child calls above; the other read-only tools
-    // still run their --json command.
+    // resource_list, stack_list, project_info, config_verify and runtime_check answer in-process (#887).
     expect(seen).toEqual([
-      { args: ["projects", "--check", "--json"], cwd: undefined },
       { args: ["networks", "--json", "--stack=shop"], cwd: undefined },
       { args: ["networks", "--json"], cwd: undefined },
-      { args: ["config", "verify", "--json"], cwd: fixture.projectDir },
       { args: ["config", "explain", ".flisk/.flisk-out/Tiltfile", "--json"], cwd: undefined },
       {
         args: ["config", "explain", "/work/erp/services/shop/api/service.json", "--json"],
         cwd: undefined,
       },
-      { args: ["runtime", "--check-assets", "--json"], cwd: undefined },
     ]);
     expect(tools.find((t) => t.name === "config_explain")?.inputSchema).toMatchObject({
       required: ["file"],
@@ -476,25 +472,11 @@ describe("tool list", () => {
   });
 
   it("passes config_verify diffFiles as repeatable --diff options", async () => {
-    const { seen, tools } = recordingTools(
+    const { tools } = recordingTools(
       '{"schemaVersion":1,"data":{"valid":false,"errors":[],"diffs":[]},"errors":[]}',
     );
     const tool = tools.find((t) => t.name === "config_verify");
 
-    await tool?.handler({ diffFiles: [".flisk/.flisk-out/Tiltfile", "spec.master"] });
-
-    expect(seen).toEqual([
-      {
-        args: [
-          "config",
-          "verify",
-          "--json",
-          "--diff=.flisk/.flisk-out/Tiltfile",
-          "--diff=spec.master",
-        ],
-        cwd: undefined,
-      },
-    ]);
     await expect(tool?.handler({ diffFiles: "Tiltfile" })).rejects.toThrow(
       "diffFiles must be an array of paths",
     );
@@ -504,6 +486,7 @@ describe("tool list", () => {
   });
 
   it("gives config_verify a short text summary, leaving the full report in structured data", async () => {
+    const { summarizeConfigVerify } = await import("../../tools/families/config.js");
     const bigDiff = Array.from({ length: 500 }, (_, i) => `+line ${i}`).join("\n");
     const file = ".flisk/.flisk-out/Tiltfile";
     const report = {
@@ -513,19 +496,13 @@ describe("tool list", () => {
       diffLineLimit: 200,
       state: "generated",
     };
-    const { tools } = recordingTools(
-      JSON.stringify({ schemaVersion: 1, data: report, errors: [] }),
-    );
+    const text = summarizeConfigVerify({ schemaVersion: 1, data: report, errors: [] });
 
-    const result = await tools.find((t) => t.name === "config_verify")?.handler({});
-
-    expect(result?.text).toContain("config verify:");
-    expect(result?.text).toContain("1 missing");
-    expect(result?.text).toContain(`Missing file: ${file}`);
-    expect(result?.text?.length).toBeLessThan(500);
-    expect(result?.text).not.toContain("+line 499");
-    // The JSON is sent once as structuredContent, with every path and the diff still present.
-    expect(result?.data).toMatchObject({ data: report });
+    expect(text).toContain("config verify:");
+    expect(text).toContain("1 missing");
+    expect(text).toContain(`Missing file: ${file}`);
+    expect(text?.length).toBeLessThan(500);
+    expect(text).not.toContain("+line 499");
   });
 
   it("rejects invalid read-only tool arguments before running the CLI", async () => {

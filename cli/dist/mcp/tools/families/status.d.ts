@@ -23,6 +23,8 @@ export declare function buildStatusArgs(args: Record<string, unknown>): string[]
 export declare const runtimeCheckArgs: import("../../spec-args.js").ArgSpec;
 /** `flisk runtime --check-assets --json`. */
 export declare function buildRuntimeCheckArgs(): string[];
+/** `runtime_check` without a child process (#887). */
+export declare const runtimeCheckRun: () => () => Promise<McpToolResult>;
 /**
  * `flisk status --json --unhealthy` still lists every service (the flag only shortens the text output, and the envelope
  * carries the names in `data.unhealthy`). For an agent that wants the broken services only, drop the others from
