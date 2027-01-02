@@ -540,6 +540,11 @@ jobs:
         run: | # zizmor: ignore[adhoc-packages] packs our own checkout
           mkdir -p "$RUNNER_TEMP/cli-tarball"
           npm pack --pack-destination "$RUNNER_TEMP/cli-tarball"
+          npm run docs:commands -- --check
+          if ! tar -xOf "$(compgen -G "$RUNNER_TEMP/cli-tarball/*.tgz" | head -1)" package/cli/COMMANDS.md | cmp - cli/COMMANDS.md; then
+            echo "The packed CLI reference does not match. Run npm run docs:commands, then npm pack."
+            exit 1
+          fi
 
       # This tarball is what npm users install. Fail if it ships test files (1.4.0 did) or paths
       # outside the allowlist, misses a required runtime path, or loses "type": "module",

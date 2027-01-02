@@ -1,0 +1,1 @@
+- The npm package now includes the full CLI command reference in `cli/COMMANDS.md` (#458).
