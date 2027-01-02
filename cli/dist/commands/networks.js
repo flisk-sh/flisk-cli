@@ -276,8 +276,9 @@ function summarizeStatusWarnings(statusWarnings, serviceCount) {
 function formatNetworksHeaderSubtitle(isNative, baseDomain, httpPort, env = process.env) {
     if (isNative)
         return "Local processes (no Docker, no Tilt)";
+    const portSuffix = httpPort && httpPort !== 80 ? `:${httpPort}` : "";
     if (baseDomain)
-        return `Domain: http://${baseDomain}:${httpPort}`;
+        return `Domain: http://${baseDomain}${portSuffix}`;
     if (env.FLISK_SERVICE_BASE_URL)
         return `Base URL: ${env.FLISK_SERVICE_BASE_URL}`;
     const publicHost = env.FLISK_PUBLIC_HOST;
@@ -292,10 +293,9 @@ function formatNetworksHeaderSubtitle(isNative, baseDomain, httpPort, env = proc
             // Unparseable host string: display as given without appending a duplicate port.
             return `Domain: http://${publicHost}`;
         }
-        const portSuffix = !hasExplicitPort && httpPort && httpPort !== 80 ? `:${httpPort}` : "";
-        return `Domain: http://${publicHost}${portSuffix}`;
+        return `Domain: http://${publicHost}${hasExplicitPort ? "" : portSuffix}`;
     }
-    return `Domain: http://localhost${httpPort ? `:${httpPort}` : ""}`;
+    return `Domain: http://localhost${portSuffix}`;
 }
 export const networksCommand = addProjectOption(attachNoPositionalHint(new Command("networks")), "networks")
     .description("Show service URLs: Traefik routes, or localhost addresses in a local-process project")

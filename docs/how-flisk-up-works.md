@@ -70,15 +70,15 @@ Notice the separator `--` followed by `--focus=shop`:
 Before booting containers, `flisk up` prints the public URLs where services will be reachable. These URLs are routed by the local Traefik reverse proxy container:
 
 - **Frontend URLs**:
-  - Base URL: `appBase` (derived from the HTTP ingress port, default `http://localhost:80` or `http://localhost:8080`).
+  - Base URL: `appBase` (derived from the HTTP ingress port, `http://localhost` for port 80 or `http://localhost:8080` for port 8080).
   - Path: Taken from `service.json`'s `basePath` property (defaults to `/<service-name>`).
-  - Health probe: Appends the health path (e.g. `http://localhost:80/storefront/health`).
+  - Health probe: Appends the health path (e.g. `http://localhost/storefront/health`).
 - **Backend API URLs**:
   - Base URL: `apiBase`.
   - Path: Taken from `service.json`'s `apiPath` property (defaults to `/api/<service-name>` stripped of any `-api` suffix).
   - Sablier Deferred Tag: If a backend has Sablier cold-start deferral enabled (`sablier.enable: true`, `sablier.deferStart: true`), Flisk prints:
     ```text
-    - orders-api: http://localhost:80/api/orders/health (deferred — starts on first request)
+    - orders-api: http://localhost/api/orders/health (deferred — starts on first request)
     ```
 - Run `flisk networks` anytime to view the complete Traefik routing table across all running services.
 

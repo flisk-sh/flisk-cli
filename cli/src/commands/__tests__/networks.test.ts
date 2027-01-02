@@ -408,7 +408,7 @@ describe("networksCommand and helpers", () => {
       const output = stripVTControlCharacters(lines.join("\n"));
       expect(output).not.toContain("No routable services found");
       // With the trailing slash: the page's relative links only resolve under the prefix with it.
-      expect(output).toMatch(/http:\/\/api\.localhost:80\/api\/vote\/(\s|$)/);
+      expect(output).toMatch(/http:\/\/api\.localhost\/api\/vote\/(\s|$)/);
     });
 
     it("lists a proxied bring-your-own service at its apiPath", async () => {
@@ -422,7 +422,7 @@ describe("networksCommand and helpers", () => {
       await networksCommand.parseAsync(["node", "flisk"], { from: "node" });
 
       const output = stripVTControlCharacters(lines.join("\n"));
-      expect(output).toMatch(/http:\/\/api\.localhost:80\/ballots\/(\s|$)/);
+      expect(output).toMatch(/http:\/\/api\.localhost\/ballots\/(\s|$)/);
       expect(output).not.toContain("/api/vote");
     });
     it("lists a webUi bring-your-own service at its own host", async () => {
@@ -436,7 +436,7 @@ describe("networksCommand and helpers", () => {
       await networksCommand.parseAsync(["node", "flisk"], { from: "node" });
 
       const output = stripVTControlCharacters(lines.join("\n"));
-      expect(output).toMatch(/http:\/\/dashboard\.localhost:80(\s|$)/);
+      expect(output).toMatch(/http:\/\/dashboard\.localhost(\s|$)/);
     });
 
     it("follows FLISK_SERVICE_BASE_URL like flisk up", async () => {
@@ -551,10 +551,12 @@ describe("networksCommand and helpers", () => {
 
       const output = stripVTControlCharacters(lines.join("\n"));
       expect(output).toContain("TRAEFIK NETWORKS");
+      expect(output).toContain("Domain: http://localhost");
+      expect(output).not.toContain("http://localhost:80");
       expect(output).toContain("SHOP STACK");
       expect(output).toContain("DEFAULT STACK");
-      expect(output).toContain("http://app.localhost:80/");
-      expect(output).toContain("http://api.localhost:80/api/orders");
+      expect(output).toContain("http://app.localhost/");
+      expect(output).toContain("http://api.localhost/api/orders");
       expect(output).toContain("[stopped]");
       expect(output).toContain("export FLISK_PUBLIC_HOST=flisk-project.localhost");
     });
@@ -650,6 +652,9 @@ describe("networksCommand and helpers", () => {
       expect(jsonReport.schemaVersion).toBe(1);
       expect(jsonReport.data.services).toHaveLength(2);
       expect(
+        jsonReport.data.services.map((service: { url: string }) => service.url).sort(),
+      ).toEqual(["http://api.acme.localhost/api/orders", "http://app.acme.localhost/shop"]);
+      expect(
         (jsonReport.data.services as Array<{ path: string }>).map((service) => service.path).sort(),
       ).toEqual(["services/shop/orders-api", "services/shop/web"]);
 
@@ -661,6 +666,10 @@ describe("networksCommand and helpers", () => {
       const legacyReport = JSON.parse(lines.join("\n"));
       expect(Array.isArray(legacyReport)).toBe(true);
       expect(legacyReport).toHaveLength(2);
+      expect(legacyReport.map((service: { url: string }) => service.url).sort()).toEqual([
+        "http://api.acme.localhost/api/orders",
+        "http://app.acme.localhost/shop",
+      ]);
 
       lines.length = 0;
       networksCommand.setOptionValueWithSource("jsonLegacy", false, "default");
@@ -671,8 +680,8 @@ describe("networksCommand and helpers", () => {
         }),
       ).rejects.toThrow();
       expect(exit).toHaveBeenCalledWith(0);
-      expect(lines.join("\n")).toContain("http://app.acme.localhost:80/shop");
-      expect(lines.join("\n")).toContain("http://api.acme.localhost:80/api/orders");
+      expect(lines.join("\n")).toContain("http://app.acme.localhost/shop");
+      expect(lines.join("\n")).toContain("http://api.acme.localhost/api/orders");
     });
 
     it.each(["missing", "", " "])("rejects invalid --stack %j in text mode", async (stack) => {
