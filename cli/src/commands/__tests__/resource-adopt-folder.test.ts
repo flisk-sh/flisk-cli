@@ -85,6 +85,22 @@ describe("--register-existing on a folder without service.json (#320)", () => {
     expect(first).toMatchObject({ language: null, framework: null });
   });
 
+  it("still reports bun and hono for a local backend Flisk scaffolded, when registered again", async () => {
+    const root = project({});
+    vi.resetModules();
+    const { resourceCommand } = await import("../resource.js");
+    clearDiscoveryCache();
+    const created = await runCommandInProcess(
+      resourceCommand,
+      ["legacy", "--path", "legacy/api", "--type", "backend", "--local", "--yes", "--json"],
+      root,
+    );
+    expect(created.status ?? 0, created.stderr).toBe(0);
+    const again = await register(root, []);
+    expect(again.status ?? 0, again.stderr).toBe(0);
+    expect(JSON.parse(again.stdout).data).toMatchObject({ language: "bun", framework: "hono" });
+  });
+
   it("previews that one file and writes nothing", async () => {
     const root = project(OWN_FILES);
     const result = await register(root, ["--dry-run"]);

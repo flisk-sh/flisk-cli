@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_BACKEND_LANGUAGE } from "../backend-languages/registry.js";
 import { LOCAL_VITE_SCRIPTS, renderLocalViteConfig } from "../frontend-frameworks/local.js";
 import { FRONTEND_FRAMEWORKS } from "../frontend-frameworks/registry.js";
 import { FliskError } from "./errors.js";
@@ -165,6 +166,9 @@ export function applyLocalScaffold(input) {
     // featuresEnabled is the same kind of claim: it lists what the engine will generate, which nothing does here.
     delete serviceJson.build;
     delete serviceJson.dev;
+    // Flisk's own Bun backend says so, so a later --register-existing does not take it for an adopted folder (#1581).
+    if (resourceType === "backend" && !backendLanguage)
+        serviceJson.language = DEFAULT_BACKEND_LANGUAGE;
     serviceJson.featuresEnabled = hostGeneratedFeatures(serviceJson.featuresEnabled);
     serviceJson.command = command;
     // A worker serves no route, so a port would only have `flisk up` wait on a listener that never comes.
