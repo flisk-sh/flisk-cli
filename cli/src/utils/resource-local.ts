@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_BACKEND_LANGUAGE } from "../backend-languages/registry.js";
 import type { BackendLanguageProvider } from "../backend-languages/types.js";
 import { LOCAL_VITE_SCRIPTS, renderLocalViteConfig } from "../frontend-frameworks/local.js";
 import { FRONTEND_FRAMEWORKS } from "../frontend-frameworks/registry.js";
@@ -204,6 +205,11 @@ export function applyLocalScaffold(input: LocalScaffoldInput): string {
   delete serviceJson.dev;
   serviceJson.featuresEnabled = hostGeneratedFeatures(serviceJson.featuresEnabled);
   serviceJson.command = command;
+  // A command without a language is a folder that runs its own start command; this one is Flisk's Bun scaffold, so a
+  // later registration still reports its runtime.
+  if (resourceType === "backend" && !backendLanguage) {
+    serviceJson.language ??= DEFAULT_BACKEND_LANGUAGE;
+  }
   // A worker serves no route, so a port would only have `flisk up` wait on a listener that never comes.
   // With no port and no health path, its readiness is the process staying alive.
   if (resourceType === "worker") {

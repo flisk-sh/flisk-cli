@@ -123,6 +123,7 @@ import { runJsonCommand } from "../utils/json-command.js";
 import { isNativeContainerService, localProvides } from "../utils/native-container.js";
 import { isPortListening } from "../utils/native-runtime.js";
 import {
+  declaresCommand,
   isNativeProject,
   isNativeService,
   isSdkResource,
@@ -1467,10 +1468,12 @@ function registrationReport(
   manifest: ExistingServiceConfig,
 ): ResourceReport {
   const type = effectiveManifestType(manifest) ?? report.type;
+  // A backend with its own `command` and no `language` runs that command, so Flisk's default language does not apply.
+  const runsOwnCommand = declaresCommand(manifest) && (manifest.language ?? null) === null;
   const language =
     typeof manifest.language === "string"
       ? manifest.language
-      : type === "backend"
+      : type === "backend" && !runsOwnCommand
         ? DEFAULT_BACKEND_LANGUAGE
         : null;
   const framework =
@@ -2855,7 +2858,8 @@ export const resourceCommand = addProjectOption(
                 (resourceType === "backend" && !backendLanguage?.createFiles
                   ? DEFAULT_BACKEND_FRAMEWORK
                   : null)),
-          language: backendLanguage?.id ?? null,
+          // An adopted folder runs its own `command` and writes no language (--language is refused), so none is reported.
+          language: adoptedStart ? null : (backendLanguage?.id ?? null),
           discovered: isPathDiscovered(
             projectRoot,
             finalResourcePath,

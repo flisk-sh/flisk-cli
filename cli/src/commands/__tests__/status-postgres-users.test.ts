@@ -52,8 +52,11 @@ describe.each(["agent", "backend", "worker"] as const)(
   },
 );
 
-it("still lists a resource that depends on postgres as a PostgreSQL user", () => {
-  const cwd = project("backend", { dependsOn: ["postgres"] });
+it.each([
+  ["depends on postgres", { dependsOn: ["postgres"] }],
+  ["names its own database", { databaseName: "analytics" }],
+])("still lists a resource that %s as a PostgreSQL user", (_case, extra) => {
+  const cwd = project("backend", extra);
   const json = runFlisk(["status", "--json"], { cwd, timeout: 60_000 });
   const envelope = JSON.parse(json.stdout) as {
     data: { platformServices: Array<{ capability: string; users: string[]; reason: string }> };

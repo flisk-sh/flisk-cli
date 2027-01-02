@@ -1,0 +1,1 @@
+- Shell completion for `flisk demo --template` offers only `demo`, the one value the command accepts (#1595).
