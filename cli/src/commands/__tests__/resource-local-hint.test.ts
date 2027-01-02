@@ -193,6 +193,15 @@ describe("resource in a local-processes project (#995)", () => {
     expect(createdManifest(root, "probe-api").command).toBeTypeOf("string");
   });
 
+  it("reports the same Bun runtime when a --local backend is registered again", async () => {
+    const root = createTempProject(nativeProjectSpec());
+    const first = await runResource(root, ["probe-api", "--yes", "--local", "--json"]);
+    expect(first.status ?? 0, first.stderr).toBe(0);
+    const again = await runResource(root, ["probe-api", "--yes", "--register-existing", "--json"]);
+    expect(again.status ?? 0, again.stderr).toBe(0);
+    expect(JSON.parse(again.stdout).data).toMatchObject({ language: "bun", framework: "hono" });
+  });
+
   it("prints no warning for a --local backend, and keeps `flisk up` in the next steps", async () => {
     const root = createTempProject(nativeProjectSpec());
     const result = await runResource(root, ["probe-api", "--yes", "--local"]);

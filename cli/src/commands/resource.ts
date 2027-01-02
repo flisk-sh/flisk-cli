@@ -123,6 +123,7 @@ import { runJsonCommand } from "../utils/json-command.js";
 import { isNativeContainerService, localProvides } from "../utils/native-container.js";
 import { isPortListening } from "../utils/native-runtime.js";
 import {
+  declaresCommand,
   isNativeProject,
   isNativeService,
   isSdkResource,
@@ -1468,7 +1469,7 @@ function registrationReport(
 ): ResourceReport {
   const type = effectiveManifestType(manifest) ?? report.type;
   // A backend with its own `command` and no `language` runs that command, so Flisk's default language does not apply.
-  const runsOwnCommand = typeof manifest.command === "string" && manifest.language === undefined;
+  const runsOwnCommand = declaresCommand(manifest) && manifest.language === undefined;
   const language =
     typeof manifest.language === "string"
       ? manifest.language

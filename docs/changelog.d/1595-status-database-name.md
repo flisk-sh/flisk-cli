@@ -1,0 +1,1 @@
+- `flisk status` lists a service that sets `databaseName` as a PostgreSQL user again (#1595).

@@ -61,6 +61,10 @@ export function statusSharedPostgresUsers(
       if (databaseNames.includes(resource.name) || wantsSharedPostgres(resource, databaseNames)) {
         return true;
       }
+      // A hand-written databaseName declares a database; nothing Flisk generates writes the field.
+      if (typeof resource.config?.databaseName === "string" && resource.config.databaseName) {
+        return true;
+      }
       const features = resource.config?.featuresEnabled;
       if (
         Array.isArray(features) &&

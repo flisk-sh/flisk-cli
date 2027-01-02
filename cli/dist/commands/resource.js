@@ -28,7 +28,7 @@ import { createInfraServiceJson, defaultFrameworkOfType, frameworksOfType, INFRA
 import { runJsonCommand } from "../utils/json-command.js";
 import { isNativeContainerService, localProvides } from "../utils/native-container.js";
 import { isPortListening } from "../utils/native-runtime.js";
-import { isNativeProject, isNativeService, isSdkResource, sharedPostgresRefusal, } from "../utils/native-service.js";
+import { declaresCommand, isNativeProject, isNativeService, isSdkResource, sharedPostgresRefusal, } from "../utils/native-service.js";
 import { generateNpmLockfile, LOCKFILE_COMMAND } from "../utils/npm-lockfile.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { assignPort } from "../utils/port-assignment.js";
@@ -1049,7 +1049,7 @@ export function frameworkInventoryReport(options) {
 function registrationReport(report, manifest) {
     const type = effectiveManifestType(manifest) ?? report.type;
     // A backend with its own `command` and no `language` runs that command, so Flisk's default language does not apply.
-    const runsOwnCommand = typeof manifest.command === "string" && manifest.language === undefined;
+    const runsOwnCommand = declaresCommand(manifest) && manifest.language === undefined;
     const language = typeof manifest.language === "string"
         ? manifest.language
         : type === "backend" && !runsOwnCommand
