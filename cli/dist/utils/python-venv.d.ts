@@ -7,7 +7,7 @@ import type { DiscoveredResource } from "../types/index.js";
  * The command that creates the service's `.venv` and installs into it, run in the service folder. Windows gets the `py`
  * launcher, because `python` there is often the Microsoft Store alias.
  */
-export declare function venvInstallCommand(platform?: NodeJS.Platform): string;
+export declare function venvInstallCommand(platform?: NodeJS.Platform, cwd?: string): string;
 /** A service that names Python, or names no language and holds only Python's manifest files. */
 export declare function isPythonService(resource: DiscoveredResource, exists?: (path: string) => boolean): boolean;
 /**

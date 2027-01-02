@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+import { commandHint } from "../../../utils/command-hint.js";
 import {
   buildTiltDownArgsMock,
   describe,
@@ -31,7 +32,7 @@ describe("flisk down project selection", () => {
     try {
       const output = await downFails(elsewhere, []);
       expect(output).toContain(`a different project is running: ${project}`);
-      expect(output).toContain(`cd '${project}' && flisk down`);
+      expect(output).toContain(commandHint(["flisk down"], { cwd: project }));
       expect(output).toContain("flisk down --project");
       expect(promptConfirmMock).not.toHaveBeenCalled();
       expect(runTiltMock).not.toHaveBeenCalled();

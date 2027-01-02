@@ -102,7 +102,7 @@ describe("a local Python service's .venv (#1537)", () => {
       join(service, ".venv", "Scripts"),
     );
     expect(venvInstallCommand("win32")).toBe(
-      'py -m venv .venv && .venv\\Scripts\\pip install -e ".[dev]"',
+      'cmd /d /e:on /v:off /s /c "py -m venv .venv && .venv\\Scripts\\pip install -e .[dev]"',
     );
   });
 

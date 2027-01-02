@@ -51,6 +51,10 @@ const SHIPPED = /^(cli\/(src|templates|shared-platform-engineering)|runtime)\/|^
 // is a finding, so the list cannot go stale.
 export const INTERNAL = [
 	{
+		name: "FLISK_HINT_DIRECTORY",
+		reason: "set and read only inside the PowerShell hint that command-hint.ts prints, to pass the directory to its child cmd",
+	},
+	{
 		name: "FLISK_VERSION_MISMATCH",
 		reason: "an error code in the --json envelope (up.ts), not an environment variable",
 	},

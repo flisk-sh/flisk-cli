@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getBackendLanguage } from "../../backend-languages/registry.js";
+import { commandHint } from "../../utils/command-hint.js";
 import {
   CREATE_STACK,
   type CreateAnswers,
@@ -85,10 +86,8 @@ function formatRetryCommand(
   label: string,
   windows = isWindows(),
 ): string {
-  const dir = shellWord(retryDirectory(projectName, serviceDir, windows), windows);
-  // A child shell on Windows, as the subshell is on POSIX: the caller's folder stays put even when the install
-  // fails, and the install's exit code comes through.
-  return windows ? `cmd /s /c "cd /d ${dir} && ${label}"` : `(cd ${dir} && ${label})`;
+  const cwd = retryDirectory(projectName, serviceDir, windows);
+  return commandHint([label], { cwd, platform: windows ? "win32" : "linux", scoped: true });
 }
 
 /** Advice that fits what the tool actually said, instead of promising a retry can fix it. */
@@ -100,17 +99,17 @@ export function installFailureSuggestions(
   options: { windows?: boolean } = {},
 ): string[] {
   const windows = options.windows ?? isWindows();
-  const dir = shellWord(retryDirectory(projectName, serviceDir, windows), windows);
+  const retry = formatRetryCommand(projectName, serviceDir, label, windows);
   if (isPythonVersionMismatch(output)) {
     return [
       `This project needs the Python version in ${serviceDir}/pyproject.toml (Python 3.12+ for this template).`,
       "Install Python 3.12 or newer and use its pip, for example: python3.12 -m pip install -e '.[dev]'",
-      `Run it yourself: cd ${dir} && ${label}`,
+      `Run it yourself: ${retry}`,
     ];
   }
   return [
     "The project is created, but the install failed for the reason shown above.",
-    `Check the tool output above (network, compiler, registry or version), then retry: cd ${dir} && ${label}`,
+    `Check the tool output above (network, compiler, registry or version), then retry: ${retry}`,
   ];
 }
 
@@ -299,7 +298,7 @@ export function nextSteps(
   return [
     `cd ${answers.name}`,
     ...localInstallPlan(services).map(({ dir, install }) =>
-      dir === "." ? install : `(cd ${dir} && ${install})`,
+      dir === "." ? install : commandHint([install], { cwd: dir, scoped: true }),
     ),
     services.length === 1 ? "flisk up        # starts it" : "flisk up        # starts both",
     ...(open ? [open] : []),

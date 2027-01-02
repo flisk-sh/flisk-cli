@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import chalk from "chalk";
+import { commandHint, quotePosixWord } from "../../utils/command-hint.js";
 import { findRunningFliskProjects } from "../../utils/down-cleanup.js";
 import { errorFactories, FliskError, NotInProjectError } from "../../utils/errors.js";
 import { writeMachineError } from "../../utils/machine-output.js";
@@ -14,11 +15,6 @@ import {
   discoverResourcesFromRoot,
   discoverStacks,
 } from "../../utils/services.js";
-
-/** Quote a path for a shell hint such as `cd <path> && flisk down`. */
-function quoteForShell(path: string): string {
-  return `'${path.replace(/'/g, `'\\''`)}'`;
-}
 
 /** The stack names this project offers, for `tilt down` focus targets and artifact lookups; undefined when discovery fails. */
 export function allStackNames(): string[] | undefined {
@@ -80,10 +76,10 @@ export async function resolveDownProject(options: {
         }).catch(() => false);
       }
       if (!confirmed) {
-        const quoted = quoteForShell(root);
+        const quoted = process.platform === "win32" ? `"${root}"` : quotePosixWord(root);
         return fail(
           new FliskError(`Not in a Flisk project; a different project is running: ${root}`, [
-            `cd ${quoted} && flisk down`,
+            commandHint(["flisk down"], { cwd: root }),
             `Or run flisk down --project ${quoted} to stop it explicitly, or pass --yes.`,
           ]),
         );
