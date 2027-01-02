@@ -1,1 +1,0 @@
-- `flisk status` no longer reports PostgreSQL as used by a resource that does not declare a database (#342).

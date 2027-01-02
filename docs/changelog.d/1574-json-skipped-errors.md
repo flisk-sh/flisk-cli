@@ -1,1 +1,0 @@
-- `flisk status --json` and `flisk resources --json` now list each skipped `service.json` in `errors` when they exit 1 (#1574).
