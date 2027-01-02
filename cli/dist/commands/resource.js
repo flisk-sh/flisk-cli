@@ -1049,7 +1049,7 @@ export function frameworkInventoryReport(options) {
 function registrationReport(report, manifest) {
     const type = effectiveManifestType(manifest) ?? report.type;
     // A backend with its own `command` and no `language` runs that command, so Flisk's default language does not apply.
-    const runsOwnCommand = declaresCommand(manifest) && manifest.language === undefined;
+    const runsOwnCommand = declaresCommand(manifest) && (manifest.language ?? null) === null;
     const language = typeof manifest.language === "string"
         ? manifest.language
         : type === "backend" && !runsOwnCommand

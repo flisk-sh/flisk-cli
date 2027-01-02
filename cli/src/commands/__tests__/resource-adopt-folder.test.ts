@@ -85,6 +85,21 @@ describe("--register-existing on a folder without service.json (#320)", () => {
     expect(first).toMatchObject({ language: null, framework: null });
   });
 
+  it("treats a null language in service.json as not set", async () => {
+    const service = {
+      appName: "legacy",
+      appType: "backend",
+      stack: "app",
+      port: 5055,
+      command: "pnpm run dev",
+      language: null,
+    };
+    const root = project({ ...OWN_FILES, "legacy/api/service.json": JSON.stringify(service) });
+    const result = await register(root, []);
+    expect(result.status ?? 0, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).data).toMatchObject({ language: null, framework: null });
+  });
+
   it("previews that one file and writes nothing", async () => {
     const root = project(OWN_FILES);
     const result = await register(root, ["--dry-run"]);
