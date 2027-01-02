@@ -68,18 +68,31 @@ describe("--register-existing on a folder without service.json (#320)", () => {
       expect(JSON.parse(result.stdout).data).toMatchObject({
         action: "registered",
         framework: null,
+        language: null,
       });
     },
   );
 
+  it("reports the same null language and framework when registration runs again", async () => {
+    const root = project(OWN_FILES);
+    const first = JSON.parse((await register(root, [])).stdout).data;
+    const second = await register(root, []);
+    expect(second.status ?? 0, second.stderr).toBe(0);
+    expect(JSON.parse(second.stdout).data).toMatchObject({
+      language: null,
+      framework: null,
+    });
+    expect(first).toMatchObject({ language: null, framework: null });
+  });
+
   it("previews that one file and writes nothing", async () => {
     const root = project(OWN_FILES);
     const result = await register(root, ["--dry-run"]);
+    const preview = JSON.parse(result.stdout).data;
     expect(
-      JSON.parse(result.stdout).data.files.filter((file: { path: string }) =>
-        file.path.startsWith("legacy/"),
-      ),
+      preview.files.filter((file: { path: string }) => file.path.startsWith("legacy/")),
     ).toEqual([{ path: "legacy/api/service.json", action: "create" }]);
+    expect(preview.resource.language).toBeNull();
     expect(folder(root)).toEqual(OWN_FILES);
   });
 

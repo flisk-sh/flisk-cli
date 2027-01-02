@@ -255,7 +255,8 @@ function demoCompletionCommand(): CompletionCommand {
         .map((flag) => ({ flag, description, takesValue: usage.includes("<") })),
     ),
     subcommands: [],
-    optionValues: { "--template": Object.keys(PROJECT_TEMPLATES) },
+    // parseDemoRootOptions reads `demo` as the template, so any other --template value is a conflict.
+    optionValues: { "--template": ["demo"] },
   };
 }
 
