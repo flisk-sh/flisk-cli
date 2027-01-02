@@ -44,7 +44,7 @@ For example: a new database usually changes Tilt `.star` files, Docker/Compose `
 <summary>CLI command or generated output</summary>
 
 - Find or add tests under `cli/src/**/__tests__/`.
-- Update `cli/README.md` if a command, option, or output changed.
+- Update `docs/commands/<command>.md` for command behavior changes and `cli/README.md` if the cheat sheet needs an update.
 - Run `bun run typecheck`, `bun run lint`, and `bun run test` from the repo root.
 - If you changed anything under `cli/src/`, run `npm run check:dist` in `cli/`, then commit the changed `cli/dist/` files (use `git add -f` for new files). CI fails with "cli/dist is stale" otherwise. From a fork you may leave `cli/dist/` out: a bot rebuilds it after the merge.
 

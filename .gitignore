@@ -13,6 +13,7 @@ package-lock.json
 # Build output
 cli/dist/
 cli/dist-bundle/
+/cli/COMMANDS.md
 *.tsbuildinfo
 *.tgz
 

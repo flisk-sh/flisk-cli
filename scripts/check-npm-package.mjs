@@ -49,6 +49,7 @@ export const ALLOWED_PATHS = [
   "runtime/",
   "examples/flisk-example/",
   "docs/CHANGELOG.md",
+  "cli/COMMANDS.md",
   "LICENSE",
   "README.md",
   "package.json",

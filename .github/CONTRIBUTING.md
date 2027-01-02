@@ -301,6 +301,12 @@ npm --prefix cli run build && git add -f cli/dist cli/src/commands/command-specs
 
 New compiled files under `cli/dist/` are gitignored, so keep `git add -f cli/dist` when staging them.
 
+### Command behavior notes
+
+Add or update notes in `docs/commands/<command>.md`. Use the top-level command name in lowercase kebab case, such as `docs/commands/agent.md` for `flisk agent sessions`. Keep the cheat sheet in `cli/README.md` focused on examples and links.
+
+Run `npm run docs:commands` from the repository root to preview the full reference in `cli/COMMANDS.md`. npm packing assembles that file from the README and command notes. Git ignores the assembled file.
+
 ### Resolving merge conflicts in `cli/dist/` or `command-specs.generated.ts`
 
 Never hand-merge conflict markers in compiled output. Take `main`'s copy of the generated files, rebuild from your resolved `cli/src/` files, and re-stage:
@@ -311,7 +317,7 @@ git checkout --theirs -- cli/dist cli/src/commands/command-specs.generated.ts
 # During a rebase (`git rebase main`), use `--ours` instead of `--theirs`:
 # git checkout --ours -- cli/dist cli/src/commands/command-specs.generated.ts
 
-npm --prefix cli run build
+bun run build
 git add -f cli/dist cli/src/commands/command-specs.generated.ts
 ```
 
