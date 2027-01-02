@@ -173,4 +173,4 @@ Flisk has an automated WSL2 smoke test for GitHub-hosted `windows-2022` runners 
 - [Windows hardware checks](windows-hardware.md): Evidence from real Windows machines
 - [Troubleshooting](troubleshooting.md): General troubleshooting guide
 - [Requirements and support](../README.md#requirements-and-support): Platform support matrix
-- [Issue #107](https://github.com/flisk-sh/flisk-cli/issues/107): Windows/WSL2 quickstart test tracking
+- `flisk#107`: Windows/WSL2 quickstart test tracking
