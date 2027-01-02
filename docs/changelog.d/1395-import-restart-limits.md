@@ -1,0 +1,1 @@
+- `flisk import --dry-run` now shows each service's restart policy and CPU and memory limits (#1395).
