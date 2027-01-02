@@ -57,6 +57,10 @@ test-results/
 
 release-dist-*/
 
+# compiled Python, written next to the sources by the Tilt engine tests and runtime helpers (#1607)
+__pycache__/
+*.py[cod]
+
 # scratch file for trying Starlark changes (docs/contributing/02-feature-recipes.md)
 /try.Tiltfile
 
