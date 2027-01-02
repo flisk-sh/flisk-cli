@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { commandHint } from "./command-hint.js";
 import { ownedComposeProjects } from "./demo-reset.js";
 import { projectNameAt, readProjectRecords } from "./project-registry.js";
 
@@ -130,7 +131,9 @@ export function upOwnerRefusal(
     suggestions: [
       CHECKOUT_NAME_HINT,
       RENAME_HINT,
-      ...folders.map((folder) => `Or stop the other one first: cd ${folder} && flisk down`),
+      ...folders.map(
+        (folder) => `Or stop the other one first: ${commandHint(["flisk down"], { cwd: folder })}`,
+      ),
     ],
   };
 }

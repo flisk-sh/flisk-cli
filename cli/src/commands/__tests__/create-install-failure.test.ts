@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,7 +16,11 @@ vi.mock("node:child_process", async (importOriginal) => {
     ...actual,
     // Local installs run through spawn: stand in a child that prints the wanted output and fails, or succeeds.
     spawn: ((command: string, args: readonly string[], options: { cwd?: string }) => {
-      const fails = command === failingInstall.command || args.includes(failingInstall.command);
+      const fails =
+        basename(command, ".exe") === failingInstall.command ||
+        args.some(
+          (arg) => arg === failingInstall.command || arg.startsWith(`"${failingInstall.command} `),
+        );
       return actual.spawn(
         process.execPath,
         [
@@ -24,7 +28,7 @@ vi.mock("node:child_process", async (importOriginal) => {
           "process.stderr.write(process.env.FAKE_OUTPUT); process.exitCode = Number(process.env.FAKE_EXIT)",
         ],
         {
-          ...options,
+          cwd: options.cwd,
           env: {
             ...process.env,
             FAKE_OUTPUT: fails ? failingInstall.output : "",
@@ -148,8 +152,10 @@ describe("install failure messages", () => {
       { windows: true },
     ).join("\n");
     expect(windows).toContain("api/pyproject.toml");
-    expect(windows).toContain('cmd /s /c "cd /d cpy\\web && npm install"');
-    expect(windows).toContain('cmd /s /c "cd /d cpy\\api && pip install -e .[dev]"');
+    expect(windows).toContain('cmd /d /e:on /v:off /s /c "pushd cpy\\web && npm install"');
+    expect(windows).toContain(
+      'cmd /d /e:on /v:off /s /c "pushd cpy\\api && pip install -e .[dev]"',
+    );
   });
 });
 

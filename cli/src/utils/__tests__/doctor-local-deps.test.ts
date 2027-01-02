@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscoveredResource } from "../../types/index.js";
+import { commandHint } from "../command-hint.js";
 import {
   checkLocalServiceDependencies,
   checkWorktreeEnv,
@@ -12,6 +14,7 @@ import {
   findWorktreeEnvHint,
 } from "../doctor-local-deps.js";
 import { createDoctorReport } from "../doctor-report.js";
+import { venvInstallCommand } from "../python-venv.js";
 
 const ROOT = "/work/project";
 const windows = process.platform === "win32";
@@ -75,7 +78,9 @@ describe("findMissingLocalServiceDeps", () => {
       missing: ".venv",
     });
     expect(findings[0]?.installCommand).toContain(`${python} -m venv .venv`);
-    expect(findings[0]?.installCommand).toContain(`${pip} install -e ".[dev]"`);
+    expect(findings[0]?.installCommand).toContain(
+      `${pip} install -e ${process.platform === "win32" ? ".[dev]" : '".[dev]"'}`,
+    );
   });
 
   it("accepts a hoisted dependency directory at the project root", () => {
@@ -126,9 +131,11 @@ describe("checkLocalServiceDependencies", () => {
     expect(result.didPass).toBe(false);
     expect(result.message.split("\n")).toHaveLength(2);
     expect(result.message).toContain("api: missing node_modules - run `npm install`");
-    expect(result.message).toContain(`worker: missing .venv - run \`${python} -m venv .venv`);
-    expect(result.fix).toContain("cd services/api && npm install");
-    expect(result.fix).toContain(`cd services/worker && ${python} -m venv .venv`);
+    expect(result.message).toContain(`worker: missing .venv - run \`${venvInstallCommand()}`);
+    expect(result.fix).toContain(
+      commandHint(["npm install"], { cwd: "services/api", scoped: true }),
+    );
+    expect(result.fix).toContain(venvInstallCommand(process.platform, "services/worker"));
     expect(result.observed).toMatchObject({ kind: "local-service-deps" });
   });
 

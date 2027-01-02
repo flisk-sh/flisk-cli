@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { commandHint } from "../../../utils/command-hint.js";
 import type { CreateAnswers, CreateStep } from "../../../utils/create-plan.js";
 import {
   firstPort,
@@ -137,7 +139,7 @@ describe("nextSteps", () => {
     const services = [{ dir: "web", install: "npm install", run: "npm run dev", port: 4173 }];
     expect(nextSteps(dir, answers, services)).toEqual([
       "cd shop",
-      "(cd web && npm install)",
+      commandHint(["npm install"], { cwd: "web", scoped: true }),
       "flisk up        # starts it",
       "Then open http://localhost:4173 in your browser.",
     ]);

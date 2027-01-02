@@ -201,7 +201,7 @@ describe("installServices", () => {
     const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     try {
       await installServices(dir, localApp, [
-        { dir: "web", install: `${process.execPath} --version`, run: "npm run dev" },
+        { dir: "web", install: `"${process.execPath}" --version`, run: "npm run dev" },
       ]);
       const printed = log.mock.calls.map((call) => String(call[0]));
       expect(printed[0]).toMatch(/Installing web \(/);
@@ -289,8 +289,8 @@ describe("installServices", () => {
       expect(fliskError.message).toMatch(/2 of 2 installs did not finish \(web, api\)/);
       const suggestions = fliskError.suggestions.join("\n");
       if (process.platform === "win32") {
-        expect(suggestions).toContain(`cmd /s /c "cd /d ${localApp.name}\\web && `);
-        expect(suggestions).toContain(`cmd /s /c "cd /d ${localApp.name}\\api && `);
+        expect(suggestions).toContain("Retry web: powershell -NoProfile -EncodedCommand ");
+        expect(suggestions).toContain("Retry api: powershell -NoProfile -EncodedCommand ");
       } else {
         expect(suggestions).toContain(`(cd ${localApp.name}/web && `);
         expect(suggestions).toContain(`(cd ${localApp.name}/api && `);
@@ -351,10 +351,11 @@ describe("installServices", () => {
         .map((line) => line.replace(/^Retry [^:]+:\s*/, ""));
       expect(retryCommands).toHaveLength(2);
       if (process.platform === "win32") {
-        expect(retryCommands[0]).toContain(`cmd /s /c "cd /d ${projectName}\\web && `);
-        expect(retryCommands[0]).toContain('"arg with spaces"');
-        expect(retryCommands[1]).toContain(`cmd /s /c "cd /d ${projectName}\\api && `);
-        expect(retryCommands[1]).toContain('"arg with spaces"');
+        expect(
+          retryCommands.every((command) =>
+            command.startsWith("powershell -NoProfile -EncodedCommand "),
+          ),
+        ).toBe(true);
       } else {
         expect(retryCommands[0]).toContain(`(cd ${projectName}/web && `);
         expect(retryCommands[0]).toContain("'arg with spaces'");

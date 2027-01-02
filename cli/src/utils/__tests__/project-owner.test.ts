@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { commandHint } from "../command-hint.js";
 import {
   type DockerRun,
   findForeignContainerOwners,
@@ -163,7 +165,9 @@ describe("refusal messages", () => {
     expect(refusal?.suggestions[0]).toContain("FLISK_PROJECT_NAME");
     expect(refusal?.suggestions[0]).toContain("project.local.json");
     expect(refusal?.suggestions.join("\n")).toContain("project.name");
-    expect(refusal?.suggestions.join("\n")).toContain("cd /a/shop && flisk down");
+    expect(refusal?.suggestions.join("\n")).toContain(
+      commandHint(["flisk down"], { cwd: "/a/shop" }),
+    );
   });
 
   it("up has nothing to say without another owner", () => {

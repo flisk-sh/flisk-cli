@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
+
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -16,6 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { commandHint } from "../../utils/command-hint.js";
 
 const prompts = vi.hoisted(() => ({
   arrowText: vi.fn(),
@@ -730,11 +732,13 @@ describe("flisk create (the real CLI, no terminal)", () => {
   it("shows install and start commands after the scaffolding plan with --start", () => {
     const run = runFlisk(["create", "shop", "--dry-run", "--start"], { cwd: dirOf() });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout).toContain("cd ./shop/web && npm install");
-    expect(run.stdout).toContain("cd ./shop && flisk up");
+    expect(run.stdout).toContain(commandHint(["npm install"], { cwd: "./shop/web", scoped: true }));
+    expect(run.stdout).toContain(commandHint(["flisk up"], { cwd: "./shop", scoped: true }));
     const resource = run.stdout.indexOf("flisk resource shop-web");
-    const install = run.stdout.indexOf("cd ./shop/web && npm install");
-    const start = run.stdout.indexOf("cd ./shop && flisk up");
+    const install = run.stdout.indexOf(
+      commandHint(["npm install"], { cwd: "./shop/web", scoped: true }),
+    );
+    const start = run.stdout.indexOf(commandHint(["flisk up"], { cwd: "./shop", scoped: true }));
     expect(resource).toBeGreaterThanOrEqual(0);
     expect(install).toBeGreaterThan(resource);
     expect(start).toBeGreaterThan(install);
@@ -747,7 +751,9 @@ describe("flisk create (the real CLI, no terminal)", () => {
     });
     expect(run.status, run.stderr).toBe(0);
     const install = run.stdout.indexOf("bun install");
-    const start = run.stdout.indexOf("cd ./shop && flisk up main");
+    const start = run.stdout.indexOf(
+      commandHint(["flisk up main"], { cwd: "./shop", scoped: true }),
+    );
     expect(install).toBeGreaterThan(run.stdout.indexOf("After scaffolding:"));
     expect(start).toBeGreaterThan(install);
     expect(existsSync(join(dirOf(), "shop"))).toBe(false);
@@ -1023,7 +1029,7 @@ describe("flisk create (the real CLI, no terminal)", () => {
     ).scripts;
     expect(scripts.dev).toBe("vite");
     expect(run.stdout).toContain("cd solo");
-    expect(run.stdout).toContain("(cd web && npm install)");
+    expect(run.stdout).toContain(commandHint(["npm install"], { cwd: "web", scoped: true }));
     // flisk up hands the part the port in its service.json; a bare "npm run dev" would not.
     expect(run.stdout).toContain("flisk up");
     expect(run.stdout).not.toContain("npm run dev");
@@ -1227,7 +1233,11 @@ describe("nextSteps", () => {
       nextSteps("/x", { name: "a", runtime: "local", extras: [], frontend: "f" }, [
         { dir: "web", install: "npm install", run: "npm run dev" },
       ]),
-    ).toEqual(["cd a", "(cd web && npm install)", "flisk up        # starts it"]);
+    ).toEqual([
+      "cd a",
+      commandHint(["npm install"], { cwd: "web", scoped: true }),
+      "flisk up        # starts it",
+    ]);
   });
 });
 

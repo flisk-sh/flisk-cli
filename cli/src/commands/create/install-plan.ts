@@ -14,6 +14,7 @@ import { DEFAULT_BACKEND_LANGUAGE, getBackendLanguage } from "../../backend-lang
 import type { JsonCommandResult } from "../../types/index.js";
 import { arrowSelect, PromptCancelled } from "../../utils/arrow-prompt.js";
 import type { CliInvocation } from "../../utils/cli-invocation.js";
+import { commandHint } from "../../utils/command-hint.js";
 import { localBackendInstall } from "../../utils/create-catalog.js";
 import {
   asksToStart,
@@ -117,7 +118,7 @@ export function assertFolderIsFree(dir: string): void {
     // Only "nothing there" means the folder is free; a permission error would otherwise surface later as a raw one.
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
     throw new FliskError(`Cannot check ${dir}: ${(error as NodeJS.ErrnoException).message}`, [
-      "Check that you can read the parent folder, or pick another place: cd <folder> && flisk create <name>",
+      "Check that you can read the parent folder, or run flisk create <name> from a different folder",
     ]);
   }
   if (entry.isSymbolicLink()) {
@@ -211,17 +212,19 @@ export function dryRunResult(
         const program = splitCommand(install)[0];
         const missing = program && !findOnPath(program) ? ` (missing: ${program})` : "";
         const folder = dir === "." ? `./${answers.name}` : `./${answers.name}/${dir}`;
-        console.log(`(cd ${folder} && ${install})${missing}`);
+        console.log(`${commandHint([install], { cwd: folder, scoped: true })}${missing}`);
       }
-      console.log(`(cd ./${answers.name} && flisk up)`);
+      console.log(commandHint(["flisk up"], { cwd: `./${answers.name}`, scoped: true }));
     } else {
       // The service folders do not exist in a dry run, so they cannot be listed: the real run runs `bun install` in
       // every folder that gets a package.json, in directory order, before `flisk up <stack>`.
       const missing = findOnPath("bun") ? "" : " (missing: bun)";
       console.log(
-        `(cd ./${answers.name}/<each service folder with a package.json> && bun install)${missing}`,
+        `Run bun install in each service folder with a package.json inside ./${answers.name}${missing}.`,
       );
-      console.log(`(cd ./${answers.name} && flisk up ${CREATE_STACK})`);
+      console.log(
+        commandHint([`flisk up ${CREATE_STACK}`], { cwd: `./${answers.name}`, scoped: true }),
+      );
     }
   } else if (options.start && answers.starter) {
     console.log("This starter does not start automatically. Follow its README after creation.");

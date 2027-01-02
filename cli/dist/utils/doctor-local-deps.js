@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { getBackendLanguage } from "../backend-languages/registry.js";
+import { commandHint } from "./command-hint.js";
 import { byCodeUnit } from "./compare.js";
 import { shellQuote } from "./native-container.js";
 import { declaresCommand } from "./native-service.js";
@@ -83,7 +84,11 @@ export function checkLocalServiceDependencies(projectRoot = findProjectRoot() ??
         message: findings
             .map((finding) => `${finding.service}: missing ${finding.missing} - run \`${finding.installCommand}\` in ${finding.path}`)
             .join("\n    "),
-        fix: findings.map((finding) => `cd ${finding.path} && ${finding.installCommand}`).join("\n  "),
+        fix: findings
+            .map(({ path, missing, installCommand }) => missing === ".venv"
+            ? venvInstallCommand(process.platform, path)
+            : commandHint([installCommand], { cwd: path, scoped: true }))
+            .join("\n  "),
         observed: { kind: "local-service-deps", findings },
     };
 }

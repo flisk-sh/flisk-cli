@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { getBackendLanguage } from "../backend-languages/registry.js";
 import type { DiscoveredResource } from "../types/index.js";
+import { commandHint } from "./command-hint.js";
 import { byCodeUnit } from "./compare.js";
 
 /**
@@ -16,12 +17,20 @@ import { byCodeUnit } from "./compare.js";
  * The command that creates the service's `.venv` and installs into it, run in the service folder. Windows gets the `py`
  * launcher, because `python` there is often the Microsoft Store alias.
  */
-export function venvInstallCommand(platform: NodeJS.Platform = process.platform): string {
+export function venvInstallCommand(
+  platform: NodeJS.Platform = process.platform,
+  cwd?: string,
+): string {
   const hint = getBackendLanguage("python").installHint;
   const install = hint.split("#")[0]?.trim() ?? hint;
-  return platform === "win32"
-    ? `py -m venv .venv && ${install.replace(/^pip\b/, ".venv\\Scripts\\pip")}`
-    : `python3 -m venv .venv && ${install.replace(/^pip\b/, ".venv/bin/pip")}`;
+  const steps =
+    platform === "win32"
+      ? [
+          "py -m venv .venv",
+          install.replace(/^pip\b/, ".venv\\Scripts\\pip").replace('".[dev]"', ".[dev]"),
+        ]
+      : ["python3 -m venv .venv", install.replace(/^pip\b/, ".venv/bin/pip")];
+  return commandHint(steps, { platform, cwd, scoped: cwd !== undefined });
 }
 
 /** A service that names Python, or names no language and holds only Python's manifest files. */

@@ -10,6 +10,7 @@ import { dirname, join, resolve, win32 } from "node:path";
 import chalk from "chalk";
 import { DEFAULT_BACKEND_LANGUAGE, getBackendLanguage } from "../../backend-languages/registry.js";
 import { arrowSelect, PromptCancelled } from "../../utils/arrow-prompt.js";
+import { commandHint } from "../../utils/command-hint.js";
 import { localBackendInstall } from "../../utils/create-catalog.js";
 import { asksToStart, CREATE_STACK, describeAnswers, describeRequirements, LOCAL_BACKEND_DIR, LOCAL_FRONTEND_DIR, missingPrograms, } from "../../utils/create-plan.js";
 import { FliskError } from "../../utils/errors.js";
@@ -66,7 +67,7 @@ export function assertFolderIsFree(dir) {
         if (error.code === "ENOENT")
             return;
         throw new FliskError(`Cannot check ${dir}: ${error.message}`, [
-            "Check that you can read the parent folder, or pick another place: cd <folder> && flisk create <name>",
+            "Check that you can read the parent folder, or run flisk create <name> from a different folder",
         ]);
     }
     if (entry.isSymbolicLink()) {
@@ -154,16 +155,16 @@ export function dryRunResult(answers, projectDir, steps, options = {}) {
                 const program = splitCommand(install)[0];
                 const missing = program && !findOnPath(program) ? ` (missing: ${program})` : "";
                 const folder = dir === "." ? `./${answers.name}` : `./${answers.name}/${dir}`;
-                console.log(`(cd ${folder} && ${install})${missing}`);
+                console.log(`${commandHint([install], { cwd: folder, scoped: true })}${missing}`);
             }
-            console.log(`(cd ./${answers.name} && flisk up)`);
+            console.log(commandHint(["flisk up"], { cwd: `./${answers.name}`, scoped: true }));
         }
         else {
             // The service folders do not exist in a dry run, so they cannot be listed: the real run runs `bun install` in
             // every folder that gets a package.json, in directory order, before `flisk up <stack>`.
             const missing = findOnPath("bun") ? "" : " (missing: bun)";
-            console.log(`(cd ./${answers.name}/<each service folder with a package.json> && bun install)${missing}`);
-            console.log(`(cd ./${answers.name} && flisk up ${CREATE_STACK})`);
+            console.log(`Run bun install in each service folder with a package.json inside ./${answers.name}${missing}.`);
+            console.log(commandHint([`flisk up ${CREATE_STACK}`], { cwd: `./${answers.name}`, scoped: true }));
         }
     }
     else if (options.start && answers.starter) {

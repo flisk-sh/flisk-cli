@@ -1,0 +1,1 @@
+- Make the dependency setup, create retry, and project shutdown commands printed by Flisk pasteable in Windows PowerShell 5.1 and Command Prompt.
