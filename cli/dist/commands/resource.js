@@ -1901,14 +1901,25 @@ export const resourceCommand = addProjectOption(addResourceListHint(addYesOption
         if (shouldRegisterExisting &&
             hasServiceJson &&
             (hasTypeConflict || stackConflict || portConflict || frameworkConflict || languageConflict)) {
+            if (portConflict &&
+                !hasTypeConflict &&
+                !stackConflict &&
+                !frameworkConflict &&
+                !languageConflict) {
+                throw new FliskError(`${resourceName} already exists with port ${existingRegistrationPort}; --port ${requestedPort} does not match.`, [
+                    `Re-run with --port ${existingRegistrationPort} (or omit --port) to keep the existing resource, or pick another name.`,
+                    `Existing resource: ${finalResourcePath}`,
+                ]);
+            }
             const details = [];
             if (hasTypeConflict && existingAppType)
                 details.push(`as a ${existingAppType}`);
             if (stackConflict && typeof existingStackName === "string") {
                 details.push(`in stack ${existingStackName}`);
             }
-            if (portConflict)
-                details.push(`on port ${existingRegistrationPort}`);
+            if (portConflict) {
+                details.push(`with port ${existingRegistrationPort} (--port ${requestedPort} does not match)`);
+            }
             if (frameworkConflict) {
                 details.push(existingFramework ? `with framework ${existingFramework}` : "with no framework");
             }
